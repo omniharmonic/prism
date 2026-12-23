@@ -19,7 +19,7 @@ import { TRASH_TAG } from "@prism/core/pages";
 import { Hono } from "hono";
 import { createHash } from "node:crypto";
 import type { Context } from "hono";
-import { resolveActor } from "../auth/actor";
+import { resolveActor, type Actor } from "../auth/actor";
 import { effectiveCaps, type NoteRef } from "../permissions";
 import { resolveVaultEntry } from "../db";
 import { roleAtLeast, roleFloor } from "../roles";
@@ -56,9 +56,18 @@ const ref = (n: Note): NoteRef => ({
   visibility: n.metadata?.prism_visibility === "private" ? "private" : "workspace",
   path: n.path ?? null,
 });
-const subjectOf = (a: ReturnType<typeof resolveActor>): string | null =>
+const subjectOf = (a: Actor): string | null =>
   a.kind === "user" ? a.email : a.kind === "link" ? a.capabilityId : null;
 const ownerOnly = (c: Context) => roleAtLeast(resolveActor(c).role, "admin");
+
+/**
+ * Who may see a semantic hit: never a trashed note; an admin sees the rest; anyone else needs the
+ * `view` cap on that note. The ONE filter for every semantic search surface (this route and the
+ * Omni hook, routes/omni-search-hooks.ts).
+ */
+export function semanticCanRead(actor: Actor): (note: Note) => boolean {
+  return (note) => !(note.tags ?? []).includes(TRASH_TAG) && (roleAtLeast(actor.role, "admin") || effectiveCaps(actor.grants, ref(note), roleFloor(actor.role), subjectOf(actor)).has("view"));
+}
 
 rag.get("/search/semantic", async (c) => {
   const actor = resolveActor(c);
@@ -68,7 +77,7 @@ rag.get("/search/semantic", async (c) => {
   const limit = Math.min(requestedLimit, 100);
   let hits;
   try {
-    hits = await semanticSearch(q, limit, (note) => !(note.tags ?? []).includes(TRASH_TAG) && (roleAtLeast(actor.role, "admin") || effectiveCaps(actor.grants, ref(note), roleFloor(actor.role), subjectOf(actor)).has("view")), actor.vaultId);
+    hits = await semanticSearch(q, limit, semanticCanRead(actor), actor.vaultId);
   } catch {
     return c.json({ error: "search_error" }, 502);
   }

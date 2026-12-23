@@ -234,7 +234,7 @@ export function PublicationSettings({
                 placeholder={
                   pub.passwordRequired ? "Set a new password" : "Add a password"
                 }
-                icon={<Lock size={13} />}
+                icon={<Lock size={14} />}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && password) void setPw(password);

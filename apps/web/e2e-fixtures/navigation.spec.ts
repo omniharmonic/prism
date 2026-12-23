@@ -102,10 +102,39 @@ test("opening Tools brings its rows into view above the footer", async ({ page }
   await nav.getByRole("button", { name: "Tools", exact: true }).click();
   const last = nav.getByRole("button", { name: "Customize sidebar…", exact: true });
   await expect(last).toBeVisible();
+  // Measured against the footer's top edge — where the sidebar's scroller ends and rows are
+  // clipped — not the "New page" button inside it, whose offset varies with platform fonts.
+  const footer = nav.locator(".workspace-nav-footer");
+  const overlap = async () => {
+    const b = await last.boundingBox();
+    const f = await footer.boundingBox();
+    return b && f ? b.y + b.height - f.y : Infinity;
+  };
+  await expect.poll(overlap).toBeLessThanOrEqual(0);
+  for (const name of ["Calendar", "People", "Automations", "Map"]) await expect(nav.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+/** CI (Linux) caught the Recent row — recorded only after its access check — landing above Tools
+ *  after the reveal scroll, leaving "Customize sidebar…" under the footer. Make that late row deterministic. */
+test("Tools stays in view when rows above it arrive after it opened", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto("/e2e-fixtures/workspace.html?navigation");
+  const nav = page.locator(".workspace-navigation");
+  await expect(nav.getByRole("button", { name: "New page", exact: true })).toBeVisible();
+  await nav.getByRole("button", { name: "Tools", exact: true }).click();
+  const last = nav.getByRole("button", { name: "Customize sidebar…", exact: true });
+  await expect(last).toBeVisible();
+  // A stand-in for late content (60px, taller than the Recent section) inserted just above Tools.
+  await page.evaluate(() => {
+    const tools = document.querySelector('.workspace-navigation section[aria-label="Tools"]')!;
+    const late = document.createElement("div");
+    late.style.height = "60px";
+    tools.parentElement!.insertBefore(late, tools);
+  });
+  const footer = nav.locator(".workspace-nav-footer");
   await expect.poll(async () => {
     const b = await last.boundingBox();
-    const footer = await nav.getByRole("button", { name: "New page", exact: true }).boundingBox();
-    return b && footer ? b.y + b.height - footer.y : Infinity;
+    const f = await footer.boundingBox();
+    return b && f ? b.y + b.height - f.y : Infinity;
   }).toBeLessThanOrEqual(0);
-  for (const name of ["Calendar", "People", "Automations", "Map"]) await expect(nav.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
 });

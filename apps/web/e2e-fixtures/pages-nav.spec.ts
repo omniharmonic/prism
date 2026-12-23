@@ -108,6 +108,39 @@ test("drag and drop reparents a page and reorders siblings", async ({ page }) =>
   expect(box.height).toBeGreaterThan(0);
 });
 
+test("drag and drop moves a page into a plain folder", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url());
+  await expect(row(page, "Journal")).toBeVisible();
+  // "Journal" has no page note of its own: a plain folder row.
+  await row(page, "Plan").dragTo(row(page, "Journal"));
+  await expect.poll(() => notePath(page, "plan")).toBe("vault/Journal/Plan");
+  expect(await notePath(page, "week1")).toBe("vault/Journal/Plan/Week 1");
+  expect((await writes(page)).find((w) => w.move === "plan")).toMatchObject({ newParentPath: "vault/Journal" });
+});
+
+test("drag and drop moves a plain folder, never into itself", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url());
+  await expect(row(page, "Areas")).toBeVisible();
+  await expect(row(page, "Areas").locator("xpath=..")).toHaveAttribute("draggable", "true");
+  // Onto its own sub-folder: refused, nothing written.
+  await tree(page).getByRole("button", { name: "Expand Areas", exact: true }).click();
+  await expect(row(page, "Research")).toBeVisible();
+  const before = (await writes(page)).length;
+  await row(page, "Areas").dragTo(row(page, "Research"));
+  await page.waitForTimeout(300);
+  expect(await notePath(page, "watersheds")).toBe("vault/Areas/Research/Bioregions/Watersheds/South Platte");
+  expect((await writes(page)).length).toBe(before);
+  // Onto the middle of a page: everything under the folder moves inside it.
+  await row(page, "Journal").dragTo(row(page, "Archive"));
+  await expect.poll(() => notePath(page, "weekly")).toBe("vault/Archive/Journal/Weekly review");
+  // Onto another plain folder.
+  await row(page, "Areas").dragTo(row(page, "Projects"));
+  await expect.poll(() => notePath(page, "watersheds")).toBe("vault/Projects/Areas/Research/Bioregions/Watersheds/South Platte");
+  expect(await notePath(page, "prism")).toBe("vault/Projects/Prism");
+});
+
 test("a partial move reports what moved and finishes on retry", async ({ page }) => {
   await page.goto(url("?fail-move=week1"));
   await nav(page).getByRole("button", { name: "Page actions for Plan", exact: true }).click();

@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../ui/Skeleton";
 import { Component, type ReactNode } from "react";
 import { isChunkLoadError } from "../../lib/retryImport";
 
@@ -33,7 +34,7 @@ export class RendererBoundary extends Component<
 
   render() {
     if (this.state.error && this.state.retrying) {
-      return <p role="status" className="p-6 text-sm" style={{ color: "var(--text-secondary)" }}>Loading…</p>;
+      return <PageSkeleton label="Loading…" />;
     }
     if (this.state.error) {
       const download = isChunkLoadError(this.state.error);
@@ -51,13 +52,13 @@ export class RendererBoundary extends Component<
           <div className="mt-4 flex gap-2">
             <button
               onClick={() => this.setState({ error: null, retrying: false })}
-              className="px-3 py-1.5 rounded text-xs font-medium"
+              className="px-3 min-h-control py-1 rounded-control text-xs font-medium"
               style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
             >
               Retry
             </button>
             {download && (
-              <button onClick={() => window.location.reload()} className="px-3 py-1.5 rounded text-xs font-medium border" style={{ borderColor: "var(--glass-border)", color: "var(--text-primary)" }}>
+              <button onClick={() => window.location.reload()} className="px-3 min-h-control py-1 rounded-control text-xs font-medium border" style={{ borderColor: "var(--glass-border)", color: "var(--text-primary)" }}>
                 Reload Prism
               </button>
             )}

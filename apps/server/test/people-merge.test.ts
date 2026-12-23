@@ -165,7 +165,9 @@ test("H2 unionIdentities: append-only, existing entries verbatim, unexpected typ
   const u = unionIdentities(c, s);
   assert.deepEqual(u.patch, {
     // the WHOLE channels object: the canonical's own twitter key rides along untouched
-    channels: { twitter: "@twitter_5500012:h.test", email: ["m.example@other.test"], matrix: "@telegram_4242001:h.test" },
+    channels: { twitter: "@twitter_5500012:h.test", matrix: ["@telegram_4242001:h.test"] },
+    // Addresses go to the canonical `emails` list (2026-12-01); its own `email` is kept.
+    emails: ["m.example@other.test"],
     phone: "+1 555 010 0700",
     aliases: "Dr. Morgan (she/her), morgan-example-org",
     organizations: ["Acme, Inc.", "Org Two"],
@@ -231,7 +233,8 @@ for (const deep of [true, false])
     const c = v.notes.get("canon")!;
     assert.equal(c.metadata!.email, "morgan@example.org");
     assert.equal(c.metadata!.role, "Organizer");
-    assert.deepEqual(c.metadata!.channels, { twitter: "@twitter_5500012:h.test", email: ["m.example@other.test"], matrix: "@telegram_4242001:h.test" });
+    assert.deepEqual(c.metadata!.channels, { twitter: "@twitter_5500012:h.test", matrix: ["@telegram_4242001:h.test"] });
+    assert.deepEqual(c.metadata!.emails, ["m.example@other.test"]);
     assert.equal(c.metadata!.aliases, "Dr. Morgan (she/her), morgan-example-org");
     assert.deepEqual(c.metadata!.organizations, ["Acme, Inc.", "Org Two"]);
     assert.equal(c.metadata!.phone, "+1 555 010 0700");

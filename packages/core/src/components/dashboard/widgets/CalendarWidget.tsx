@@ -56,7 +56,7 @@ export function CalendarWidget() {
             key={event?.id || i}
             className="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-[var(--glass-hover)] transition-colors"
           >
-            <Clock size={13} style={{ color: "var(--text-muted)" }} />
+            <Clock size={14} style={{ color: "var(--text-muted)" }} />
             <span className="text-xs flex-shrink-0 w-20" style={{ color: "var(--text-secondary)" }}>
               {startTime ? clock(new Date(startTime)) : "All day"}
               {endTime && startTime ? ` - ${format(new Date(endTime), "h:mm")}` : ""}

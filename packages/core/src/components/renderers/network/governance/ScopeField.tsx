@@ -67,11 +67,11 @@ export function ScopeField({
               background: "none",
               border: "none",
               cursor: "pointer",
-              fontSize: 12,
+              fontSize: "var(--text-caption)",
               color: "var(--text-secondary)",
             }}
           >
-            {browsing ? <ChevronDown size={13} /> : <ChevronRight size={13} />} browse tags
+            {browsing ? <ChevronDown size={14} /> : <ChevronRight size={14} />} browse tags
           </button>
         )}
       </div>

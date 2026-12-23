@@ -47,6 +47,19 @@ import { commsSendEnabled } from "../comms/send-policy";
  *  comms send path, and only while Omni in Comms is on. */
 const commsDraft = (kind: string, payload: Record<string, unknown> | undefined): boolean =>
   kind === "message" && typeof payload?.commsThreadId === "string" && payload.commsThreadId.length > 0;
+/** A new-conversation draft (comms/omni-new-conversation.ts): sent only through the Comms
+ *  "new conversation" route; its switch is injected (that module imports this one). */
+const newConversationDraft = (kind: string, payload: Record<string, unknown> | undefined): boolean =>
+  kind === "message" && payload?.newConversation !== undefined && payload.newConversation !== null;
+let newConversationOn: () => boolean = () => false;
+export function setNewConversationSwitch(fn: () => boolean): void {
+  newConversationOn = fn;
+}
+/** Display only, beside a new-conversation draft: what the service will do (injected likewise). */
+let newConversationNote: (payload: Record<string, unknown>) => string | null = () => null;
+export function setNewConversationNote(fn: (payload: Record<string, unknown>) => string | null): void {
+  newConversationNote = fn;
+}
 const commsOmniOn = (): boolean => config.commsEnabled && config.commsOmniEnabled && omniConfig.enabled();
 
 export const APPROVAL_KINDS = ["email", "email-reply", "message", "calendar-rsvp", "calendar-invite", "tweet", "wallet-proposal", "action", "command", "device-sign-in"] as const;
@@ -101,6 +114,20 @@ const bool = (v: unknown, field: string): boolean | undefined => {
   return v;
 };
 const pick = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+/**
+ * An email draft's attachments as the caller named them: each by ID ONLY (a staged copy `da_…`, or an upload
+ * `u_…`), as a string or as an object with an `id`. Everything else an entry carries (name, size, sha256…) is
+ * DROPPED here: the stored facts are derived from Prism's own copy of the bytes when the draft is created
+ * (reply-context.ts → draft-attachments.ts `bindDraftAttachments`), never taken from a proposer or an edit.
+ */
+const attachmentRefs = (v: unknown): Array<{ id: string }> | undefined => {
+  if (v === undefined || v === null) return undefined;
+  if (!Array.isArray(v) || v.length > 5) throw new ApprovalInputError("attachments: a list of at most 5 attachments");
+  const ids = v.map((x) => (typeof x === "string" ? x : x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>).id : undefined));
+  if (ids.some((id) => typeof id !== "string" || !/^(da|u)_[A-Za-z0-9_-]{22}$/.test(id))) throw new ApprovalInputError("attachments: each one is named by its id (a staged attachment da_… or an upload u_…)");
+  if (new Set(ids).size !== ids.length) throw new ApprovalInputError("attachments: the same attachment is listed twice");
+  return ids.length ? (ids as string[]).map((id) => ({ id })) : undefined;
+};
 
 /**
  * Shape check per kind (the executor validates again, strictly, at send time). Only the
@@ -113,21 +140,40 @@ export function validatePayload(kind: unknown, raw: unknown): { kind: ApprovalKi
   let payload: Record<string, unknown>;
   switch (kind as ApprovalKind) {
     case "email":
-      payload = pick({ to: strList(b.to, "to", 20, true), cc: strList(b.cc, "cc", 20), subject: str(b.subject, "subject", 998), body: str(b.body, "body", 200_000) });
+      payload = pick({ to: strList(b.to, "to", 20, true), cc: strList(b.cc, "cc", 20), subject: str(b.subject, "subject", 998), body: str(b.body, "body", 200_000), attachments: attachmentRefs(b.attachments) });
       break;
     case "email-reply":
       // subject / inReplyTo / references are NOT taken from the proposer: Prism resolves them
       // from the note (applyReplyContext) before storing, so the card shows them and the
       // send is bound to them.
-      payload = pick({ noteId: str(b.noteId, "noteId", 200), expectTo: strList(b.expectTo, "expectTo", 20, true), cc: strList(b.cc, "cc", 20), body: str(b.body, "body", 200_000) });
+      payload = pick({ noteId: str(b.noteId, "noteId", 200), expectTo: strList(b.expectTo, "expectTo", 20, true), cc: strList(b.cc, "cc", 20), body: str(b.body, "body", 200_000), attachments: attachmentRefs(b.attachments) });
       break;
     case "message": {
       // A Comms reply draft names its conversation (`commsThreadId`); Prism then fills / checks the
       // room from that thread before the draft is stored (comms/omni.ts withCommsDraftContext).
       const commsThreadId = str(b.commsThreadId, "commsThreadId", 200, false);
       // A forum draft keeps its topic (fix round 1, I-1): Prism re-checks it in withCommsDraftContext.
-      payload = pick({ roomId: str(b.roomId, "roomId", 255, !commsThreadId), body: str(b.body, "body", 60_000), commsThreadId,
-        commsTopicId: commsThreadId ? str(b.commsTopicId, "commsTopicId", 64, false) : undefined });
+      // A draft may carry one Omni/Media picture or video, named by id only; the facts are bound from
+      // the file's bytes in bindDraftMedia (comms/omni-media.ts). `body` may be absent only with media.
+      const mediaIn = b.media === undefined || b.media === null ? undefined : (b.media as Record<string, unknown>);
+      if (mediaIn !== undefined && (typeof mediaIn !== "object" || Array.isArray(mediaIn))) throw new ApprovalInputError("media: must be an object");
+      if (mediaIn && !commsThreadId) throw new ApprovalInputError("media: only a Comms reply draft can carry media");
+      const mediaId = mediaIn ? str(mediaIn.attachmentId, "media.attachmentId", 40) : undefined;
+      if (mediaId !== undefined && !/^a_[A-Za-z0-9_-]{22}$/.test(mediaId)) throw new ApprovalInputError("media.attachmentId: an attachment id (a_...)");
+      // A NEW iMessage/SMS conversation names an address instead of a conversation; Prism normalises it,
+      // fixes the service and looks the name up before the draft is stored (comms/omni-new-conversation.ts).
+      if (b.newConversation !== undefined && b.newConversation !== null) {
+        const n = b.newConversation as Record<string, unknown>;
+        if (typeof n !== "object" || Array.isArray(n)) throw new ApprovalInputError("newConversation: an object {handle, network}");
+        payload = pick({
+          newConversation: pick({ handle: str(n.handle, "newConversation.handle", 320), network: str(n.network, "newConversation.network", 16, false) }),
+          body: str(b.body, "body", 60_000), roomId: str(b.roomId, "roomId", 255, false), commsThreadId, media: mediaIn,
+        });
+        break;
+      }
+      payload = pick({ roomId: str(b.roomId, "roomId", 255, !commsThreadId), body: str(b.body, "body", 60_000, mediaId === undefined), commsThreadId,
+        commsTopicId: commsThreadId ? str(b.commsTopicId, "commsTopicId", 64, false) : undefined,
+        media: mediaId ? { attachmentId: mediaId } : undefined });
       break;
     }
     case "calendar-rsvp":
@@ -211,6 +257,10 @@ export function validatePayload(kind: unknown, raw: unknown): { kind: ApprovalKi
       break;
     }
   }
+  // Files are for email drafts only. Any other draft that names some is refused, never stored without them.
+  if (kind !== "email" && kind !== "email-reply" && kind !== "command" && kind !== "device-sign-in" && b.attachments !== undefined && b.attachments !== null) {
+    throw new ApprovalInputError("attachments: only an email or an email reply can carry attachments");
+  }
   if (Buffer.byteLength(JSON.stringify(payload), "utf8") > MAX_PAYLOAD_BYTES) throw new ApprovalInputError("payload: too large");
   return { kind: kind as ApprovalKind, payload };
 }
@@ -284,11 +334,42 @@ const q = {
   staleActions: db.prepare("UPDATE omni_approvals SET status = 'unknown', result = ? WHERE kind = 'action' AND status = 'approved' AND decided_at <= ?"),
 };
 
+// ── a Comms reply draft changed (one place: every write below goes through `changed`) ─────────
+//
+// Comms cannot read Omni's event stream (client scope) and gets no Omni push, so it learns that a
+// draft of one of its conversations appeared or changed state only from its own stream. EVERY
+// function below that writes an approval row reports the row through `changed`; comms/omni.ts turns
+// a Comms draft's change into `thread.updated {reason:"omni"}` for its conversation. A new way to
+// change an approval's state belongs in this file and must call `changed` too.
+
+let draftChangeListener: (commsThreadId: string) => void = () => {};
+/** comms/omni.ts: called with a Comms draft's `commsThreadId` after its row was written. */
+export function setCommsDraftChangeListener(fn: ((commsThreadId: string) => void) | null): void {
+  draftChangeListener = fn ?? (() => {});
+}
+const commsThreadOfStmt = db.prepare("SELECT json_extract(payload, '$.commsThreadId') AS t FROM omni_approvals WHERE id = ? AND kind = 'message'");
+const expiringCommsStmt = db.prepare(
+  "SELECT DISTINCT json_extract(payload, '$.commsThreadId') AS t FROM omni_approvals WHERE status = 'pending' AND expires_at <= ? AND kind = 'message' AND json_extract(payload, '$.commsThreadId') IS NOT NULL");
+function announce(commsThreadId: unknown): void {
+  if (typeof commsThreadId !== "string" || !commsThreadId) return;
+  try {
+    draftChangeListener(commsThreadId);
+  } catch (e) {
+    // Telling Comms is never allowed to undo or fail the write that already happened.
+    console.error("omni: comms draft change not announced", (e as Error)?.name ?? "error");
+  }
+}
+/** The approval row `id` was just written (created, claimed, put back, finished or closed). */
+function changed(id: string): void {
+  announce((commsThreadOfStmt.get(id) as { t: unknown } | undefined)?.t);
+}
+
 export function createApproval(o: { owner: string; threadId: string | null; kind: ApprovalKind; payload: Record<string, unknown>; summary?: string | null; ttlMs: number; revises?: string | null }): Approval {
   const id = newId("apr");
   const now = Date.now();
   const summary = typeof o.summary === "string" ? o.summary.replace(/[\r\n]+/g, " ").slice(0, MAX_SUMMARY) : null;
   q.ins.run(id, o.owner, o.threadId, o.kind, approvalDigest(o.kind, o.payload), JSON.stringify(o.payload), summary, now, now + o.ttlMs, o.revises ?? null);
+  changed(id);
   return getApproval(o.owner, id)!;
 }
 /** Expire overdue pending approvals (lazy: called before every read/decision). An approved
@@ -296,7 +377,12 @@ export function createApproval(o: { owner: string; threadId: string | null; kind
 export const expireApprovals = (): number => {
   q.staleCommands.run(JSON.stringify({ error: "no_report", executor: "hermes-turn" }), Date.now() - COMMAND_REPORT_MS);
   q.staleActions.run(JSON.stringify({ error: "turn_lost", executor: "hermes-action-turn" }), Date.now() - COMMAND_REPORT_MS);
-  return q.expire.run(Date.now(), Date.now()).changes;
+  const now = Date.now();
+  // Read before the bulk write: afterwards the rows no longer say which ones just expired.
+  const threads = (expiringCommsStmt.all(now) as Array<{ t: unknown }>).map((r) => r.t);
+  const n = q.expire.run(now, now).changes;
+  if (n) for (const t of threads) announce(t);
+  return n;
 };
 /** How long an approved command may run before the lack of a report means "unknown". */
 const COMMAND_REPORT_MS = 2 * 60 * 60_000;
@@ -317,18 +403,23 @@ export function listApprovals(owner: string, status: ApprovalStatus | null, limi
 }
 export const threadApprovals = (threadId: string): Approval[] => (q.byThread.all(threadId) as Raw[]).map(toApproval);
 /** Claim for execution: only a pending, unexpired approval whose digest matches. */
+/** After a single-row write: report it when a row actually changed. */
+const wrote = (id: string, changes: number): boolean => {
+  if (changes > 0) changed(id);
+  return changes > 0;
+};
 export const claimApproval = (id: string, digest: string, via: string, device: string | null, key: string): boolean =>
-  q.claim.run(Date.now(), via, device, key, id, digest, Date.now()).changes > 0;
+  wrote(id, q.claim.run(Date.now(), via, device, key, id, digest, Date.now()).changes);
 /** Put a claimed approval back (the executor provably did nothing — e.g. disabled). */
-export const unclaimApproval = (id: string): void => void q.unclaim.run(id);
+export const unclaimApproval = (id: string): void => void wrote(id, q.unclaim.run(id).changes);
 export const finishApproval = (id: string, status: "sent" | "failed" | "unknown", result: Record<string, unknown>): void =>
-  void q.finish.run(status, JSON.stringify(result), id);
+  void wrote(id, q.finish.run(status, JSON.stringify(result), id).changes);
 /** Record progress on a claimed (still `approved`) approval, e.g. the turn an action runs in. */
 export const noteApprovalResult = (id: string, result: Record<string, unknown>): boolean => q.note.run(JSON.stringify(result), id).changes > 0;
 /** A thread's approved actions, oldest decision first (action-approvals.ts). */
 export const approvedThreadActions = (threadId: string): Approval[] => (q.approvedActions.all(threadId) as Raw[]).map(toApproval);
 export const closeApproval = (id: string, status: "cancelled" | "revised", via: string, device: string | null, key: string | null, supersededBy: string | null = null): boolean =>
-  q.close.run(status, Date.now(), via, device, key, supersededBy, id).changes > 0;
+  wrote(id, q.close.run(status, Date.now(), via, device, key, supersededBy, id).changes);
 
 /** Give a chat-less approval its own chat (lone-approval.ts). Never moves one that has a chat. */
 export const attachApprovalThread = (id: string, threadId: string): boolean => q.attachThread.run(threadId, id).changes > 0;
@@ -352,7 +443,74 @@ export function approvalView(a: Approval): Record<string, unknown> {
     revises: a.revises,
     executor: executorFor(a.kind, a.payload),
     originalRecipients: recipientsLookup(a),
+    // Display only: the room's readable name ("Sam on WhatsApp"); payload + digest untouched.
+    ...(a.kind === "message" ? { roomLabel: approvalRoomLabel(a) } : {}),
+    // A new-conversation draft: what the service will actually do, in words (display only).
+    ...(newConversationDraft(a.kind, a.payload) ? { serviceNote: newConversationNote(a.payload) } : {}),
+    // The earlier drafts the agent withdrew in favour of this one, and why (omni/supersede.ts).
+    ...replacesOf(a.id),
+    // A pending Comms reply draft shows where it lands (see DraftConversation).
+    ...(a.kind === "message" && a.status === "pending" && typeof a.payload?.commsThreadId === "string" ? { conversation: safeConversation(a) } : {}),
   };
+}
+
+const replacedStmt = db.prepare(
+  `SELECT a.id AS id, a.summary AS summary, a.kind AS kind,
+     (SELECT u.error FROM omni_audit u WHERE u.approval_id = a.id AND u.action = 'approval.withdraw' ORDER BY u.id DESC LIMIT 1) AS note
+   FROM omni_approvals a WHERE a.superseded_by = ? AND a.decided_via = 'agent-superseded' ORDER BY a.created_at LIMIT 5`);
+function replacesOf(id: string): { replaces?: Array<{ id: string; kind: string; summary: string | null; reason: string | null }> } {
+  const rows = replacedStmt.all(id) as Array<{ id: string; summary: string | null; kind: string; note: string | null }>;
+  if (!rows.length) return {};
+  // The audit note is "replaced by <id>[: <reason>]"; only the agent's reason is shown.
+  return { replaces: rows.map((r) => ({ id: r.id, kind: r.kind, summary: r.summary, reason: r.note?.includes(": ") ? r.note.slice(r.note.indexOf(": ") + 2) : null })) };
+}
+
+function safeConversation(a: Approval): DraftConversation | null {
+  try {
+    return conversationLookup(a);
+  } catch {
+    return null; // context is a nicety; the draft still lists
+  }
+}
+
+/** A Matrix room's readable name, for display beside its id (omni/room-labels.ts fills it). */
+export interface RoomLabel {
+  title: string;
+  /** Lowercased platform slug (`whatsapp`, `telegram`, …), or null when the source names none. */
+  platform: string | null;
+  /** "<title> on <Platform>", or just the title. */
+  label: string;
+  /** The Comms thread this room is a conversation of, when Comms knows it (the app's "Open in
+   *  Comms"). Display only: never part of the payload or its digest. Absent otherwise. */
+  commsThreadId?: string;
+}
+let roomLabelLookup: (roomId: string) => RoomLabel | null = () => null;
+export function setApprovalRoomLabelLookup(fn: (roomId: string) => RoomLabel | null): void {
+  roomLabelLookup = fn;
+}
+/** The label of a `message` draft's room, or null (unknown room, other kind, cold cache). */
+export function approvalRoomLabel(a: Pick<Approval, "kind" | "payload">): RoomLabel | null {
+  const roomId = a.kind === "message" ? a.payload?.roomId : undefined;
+  return typeof roomId === "string" ? roomLabelLookup(roomId) : null;
+}
+
+/**
+ * The conversation a Comms reply draft goes into, for the app that shows it before Approve: who,
+ * which service, a masked handle and the last few messages (comms/omni.ts fills it). Display only:
+ * never part of the payload or the digest. Null for any other draft, or when Comms is off.
+ */
+export interface DraftConversation {
+  title: string | null;
+  network: string | null;
+  kind: string | null;
+  /** An iMessage/SMS direct chat's number or address with most of it hidden ("••• ••• 0142"). */
+  handle: string | null;
+  topic: string | null;
+  recent: Array<{ at: string; who: string; self: boolean; text: string }>;
+}
+let conversationLookup: (a: Approval) => DraftConversation | null = () => null;
+export function setApprovalConversationLookup(fn: (a: Approval) => DraftConversation | null): void {
+  conversationLookup = fn;
 }
 
 /** The addresses on the item a draft answers (recipients.ts fills it from a cache it warms); null = unknown. */
@@ -365,9 +523,14 @@ export function setApprovalRecipientsLookup(fn: (a: Approval) => string[] | null
 
 /** Which existing guarded executor runs a kind, and whether it is switched on. */
 export function executorFor(kind: ApprovalKind, payload?: Record<string, unknown>): { name: string; available: boolean; enabled: boolean } {
-  const e = commsDraft(kind, payload)
+  let e = newConversationDraft(kind, payload)
+    ? { name: "comms-new-conversation", available: true, enabled: newConversationOn() }
+    : commsDraft(kind, payload)
     ? { name: "comms-send", available: true, enabled: commsOmniOn() && commsSendEnabled() }
     : executorOf(kind);
+  // Only proton_send.py can send attachments (it re-hashes each one against the approved draft). The
+  // live-actions email route has no attachment support: a draft with files must never go out without them.
+  if ((kind === "email" || kind === "email-reply") && payload?.attachments !== undefined && e.name !== "proton-send") e = { ...e, available: false, enabled: false };
   // OMNI_EXECUTORS=off wins over every family flag: nothing Omni proposes can be sent. A
   // `command` is not a send (Hermes runs its own paused call); it has its own switch.
   return kind !== "command" && kind !== "device-sign-in" && (omniConfig.executorsOff() || !omniConfig.executorKindAllowed(kind)) ? { ...e, enabled: false } : e;

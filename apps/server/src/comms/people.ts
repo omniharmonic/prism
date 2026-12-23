@@ -2,8 +2,13 @@
 // plus the bridge ghost ids of the person's DMs, and the person page (contact + every shared chat).
 //
 // Wire shapes (the Swift mirrors live in swift/PrismKit CommsModels.swift):
-//   Contact       = { phones: [{label?, value: "+E164"}], emails: [{label?, value}],
+//   Contact       = { phones: [{label?, value: "+E164", sources?}], emails: [{label?, value, sources?}],
 //                     handles: [{network, value, kind: "phone"|"username"|"userId"}] }
+//   sources       = where the number / address is known from, so a client offers only the calls
+//                   that fit: "imessage" | "sms" (a Messages chat with it), "whatsapp" | "signal"
+//                   (a bridge ghost), "email" (a mail thread), "contact" (the person note).
+//                   Always in SOURCE_ORDER; left out when nothing is known (a client then treats
+//                   the value as it did before sources existed).
 //   PersonProfile = { id, name, avatar?, noteId, ...Contact, threads: Thread[] }
 // Everything here is derived, nothing is stored: the person note is read once per request (one
 // lean note read, no listing) and the ghost ids come from comms_conversation_members.
@@ -12,8 +17,13 @@ import { config } from "../config";
 import { personKeys, looksLikeEmail } from "../identity";
 import type { AvatarRef, Network } from "./types";
 
-export interface ContactPhone { label?: string; value: string }
-export interface ContactEmail { label?: string; value: string }
+/** Where a phone number or an email address is known from (wire: `sources`). */
+export type ContactSource = "imessage" | "sms" | "whatsapp" | "signal" | "email" | "contact";
+const SOURCE_ORDER: readonly ContactSource[] = ["imessage", "sms", "whatsapp", "signal", "email", "contact"];
+export interface ContactPhone { label?: string; value: string; sources?: ContactSource[] }
+export interface ContactEmail { label?: string; value: string; sources?: ContactSource[] }
+/** A conversation member with the network of the conversation it was seen in (store.ts). */
+export interface MemberSource { memberId: string; network?: Network | null }
 export interface ContactHandle { network: Network; value: string; kind: "phone" | "username" | "userId" }
 export interface Contact { phones: ContactPhone[]; emails: ContactEmail[]; handles: ContactHandle[] }
 
@@ -49,21 +59,53 @@ export function ghostContact(mxid: string): { phone?: { value: string; label?: s
   return /^\d{4,}$/.test(id) ? { handle: { network, value: id, kind: "userId" } } : {};
 }
 
-/** A person note's own contact facts + the ghosts of the person's chats, deduplicated and bounded. */
-export function contactFor(note: Pick<Note, "metadata" | "tags" | "path" | "content" | "id"> | null, memberIds: readonly string[]): Contact {
+/**
+ * A person note's own contact facts + the ghosts of the person's chats, deduplicated and bounded.
+ * A member given with its conversation's network (`MemberSource`) tells an iMessage number from an
+ * SMS one and an iMessage address from a mail one; a bare id carries no such evidence.
+ */
+export function contactFor(note: Pick<Note, "metadata" | "tags" | "path" | "content" | "id"> | null, members: readonly (string | MemberSource)[]): Contact {
   const phones = new Map<string, ContactPhone>();
   const emails = new Map<string, ContactEmail>();
   const handles = new Map<string, ContactHandle>();
-  const addPhone = (value: string, label?: string) => {
-    const cur = phones.get(value);
-    if (!cur) phones.set(value, { ...(label ? { label } : {}), value });
+  const from = new Map<ContactPhone | ContactEmail, Set<ContactSource>>();
+  const mark = (point: ContactPhone | ContactEmail, source?: ContactSource) => {
+    if (!source) return;
+    let set = from.get(point);
+    if (!set) from.set(point, (set = new Set()));
+    set.add(source);
+  };
+  const addPhone = (value: string, label?: string, source?: ContactSource) => {
+    let cur = phones.get(value);
+    if (!cur) phones.set(value, (cur = { ...(label ? { label } : {}), value }));
     else if (!cur.label && label) cur.label = label;
+    mark(cur, source);
+  };
+  const addEmail = (value: string, source?: ContactSource) => {
+    let cur = emails.get(value);
+    if (!cur) emails.set(value, (cur = { value }));
+    mark(cur, source);
   };
   const addHandle = (h: ContactHandle) => handles.set(`${h.network}\u0000${h.kind}\u0000${h.value}`, h);
+  // Members first: a caller lists the open chat's own ids first, and they lead the contact.
+  for (const m of members) {
+    const id = typeof m === "string" ? m : m.memberId;
+    const network = typeof m === "string" ? null : m.network ?? null;
+    // iMessage/SMS handles (bluebubbles/contacts.ts bbMemberId): the number / address itself.
+    if (id.startsWith("tel:+")) { addPhone(id.slice(4), undefined, network === "imessage" || network === "sms" ? network : undefined); continue; }
+    if (id.startsWith("mailto:")) {
+      const e = id.slice(7);
+      if (looksLikeEmail(e)) addEmail(e, network === "imessage" || network === "email" ? network : undefined);
+      continue;
+    }
+    const g = ghostContact(id);
+    if (g.phone) addPhone(g.phone.value, g.phone.label, g.handle?.network === "whatsapp" || g.handle?.network === "signal" ? g.handle.network : undefined);
+    if (g.handle) addHandle(g.handle);
+  }
   if (note) {
     for (const k of personKeys(note as Note).strong) {
-      if (k.kind === "phone") addPhone(`+${k.value}`);
-      else if (k.kind === "email" && looksLikeEmail(k.value)) emails.set(k.value, { value: k.value });
+      if (k.kind === "phone") addPhone(`+${k.value}`, undefined, "contact");
+      else if (k.kind === "email" && looksLikeEmail(k.value)) addEmail(k.value, "contact");
       else if (k.kind === "telegram") addHandle({ network: "telegram", value: k.value, kind: k.value.startsWith("@") ? "username" : "userId" });
       else if (k.kind === "handle") {
         const [net, ...rest] = k.value.split(":");
@@ -73,19 +115,11 @@ export function contactFor(note: Pick<Note, "metadata" | "tags" | "path" | "cont
       }
     }
   }
-  for (const id of memberIds) {
-    // iMessage/SMS handles (bluebubbles/contacts.ts bbMemberId): the number / address itself.
-    if (id.startsWith("tel:+")) { addPhone(id.slice(4)); continue; }
-    if (id.startsWith("mailto:")) { const e = id.slice(7); if (looksLikeEmail(e)) emails.set(e, { value: e }); continue; }
-    const g = ghostContact(id);
-    if (g.phone) addPhone(g.phone.value, g.phone.label);
-    if (g.handle) addHandle(g.handle);
-  }
-  return {
-    phones: [...phones.values()].slice(0, MAX_EACH),
-    emails: [...emails.values()].slice(0, MAX_EACH),
-    handles: [...handles.values()].slice(0, MAX_EACH),
-  };
+  const out = <T extends ContactPhone | ContactEmail>(points: Iterable<T>): T[] => [...points].slice(0, MAX_EACH).map((p) => {
+    const set = from.get(p);
+    return set?.size ? { ...p, sources: SOURCE_ORDER.filter((s) => set.has(s)) } : p;
+  });
+  return { phones: out(phones.values()), emails: out(emails.values()), handles: [...handles.values()].slice(0, MAX_EACH) };
 }
 
 // ── the person note ──────────────────────────────────────────────────────────

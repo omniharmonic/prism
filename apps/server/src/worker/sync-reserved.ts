@@ -37,7 +37,7 @@ export const isReservedTag = (t: string): boolean => {
 export const RESERVED_META_KEYS = new Set([
   // skill scheduler (agent-skill notes)
   "skillName", "enabled", "intervalSecs", "runAtHour", "dependsOn", "lastRun", "executionMode",
-  "provider", "model", "structured", "runner", "sourceTags", "excludeTags", "alsoAddTags", "allowlist",
+  "provider", "model", "structured", "runner", "sourceTags", "excludeTags", "alsoAddTags", "allowlist", "hostMemoryGuard",
   // content typing (renderer / collab kind / ingest dedupe)
   "type", "sync", "calendarEventId", "threadId", "matrixRoomId", "blueBubblesChatGuid", "source_id", "event_status",
   "notion_page_id", "title",

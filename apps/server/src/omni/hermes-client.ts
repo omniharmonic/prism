@@ -52,10 +52,50 @@ export class HermesError extends Error {
     message: string,
     /** Hermes' own error code when it sent one (e.g. `session_not_found`) — never its message. */
     readonly hermesCode?: string,
+    /** Hermes' error text, bounded. Shown for ONE route only: a refused default-model change
+     *  (`setDefaultModel`), where the text is Hermes' reason for refusing a model. */
+    readonly hermesMessage?: string,
   ) {
     super(message);
     this.name = "HermesError";
   }
+}
+
+export type HermesContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+/** A turn's `message` for Hermes: the plain text, or (with pictures) the text part followed by the pictures. */
+export function contentFor(message: string, images: string[]): string | HermesContentPart[] {
+  if (!images.length) return message;
+  return [{ type: "text", text: message }, ...images.map((url): HermesContentPart => ({ type: "image_url", image_url: { url } }))];
+}
+
+/** One model for one conversation: Hermes' provider slug + its model id. */
+export interface ModelChoice {
+  provider: string;
+  model: string;
+}
+/** `GET /api/model/options`, reduced to what Omni reads. */
+export interface HermesModelOptions {
+  providers: Array<{ slug: string; name: string; authenticated: boolean; models: string[] }>;
+  /** Hermes' configured default (`model.default`), when it says. */
+  current: ModelChoice | null;
+}
+/** Tolerant: a model may be an id string or `{id}`; a row without `authenticated` is signed in. */
+export function parseModelOptions(raw: Record<string, unknown>): HermesModelOptions {
+  const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const providers: HermesModelOptions["providers"] = [];
+  for (const row of Array.isArray(raw?.providers) ? raw.providers : []) {
+    if (!row || typeof row !== "object") continue;
+    const r = row as Record<string, unknown>;
+    const slug = str(r.slug);
+    if (!slug) continue;
+    const models = (Array.isArray(r.models) ? r.models : [])
+      .map((m) => str(m) ?? (m && typeof m === "object" ? str((m as Record<string, unknown>).id) : null))
+      .filter((m): m is string => m !== null);
+    providers.push({ slug, name: str(r.name) ?? slug, authenticated: r.authenticated !== false, models });
+  }
+  const model = str(raw?.model);
+  const provider = str(raw?.provider);
+  return { providers, current: model && provider ? { provider, model } : null };
 }
 
 export interface HermesSession {
@@ -124,9 +164,12 @@ function base(): { url: string; key: string } {
 function classify(status: number, body: unknown): HermesError {
   const err = (body as { error?: unknown } | null)?.error;
   const hermesCode = err && typeof err === "object" && typeof (err as { code?: unknown }).code === "string" ? ((err as { code: string }).code) : undefined;
+  const text = err && typeof err === "object" ? (err as { message?: unknown }).message : undefined;
+  // eslint-disable-next-line no-control-regex
+  const hermesMessage = typeof text === "string" ? text.replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 300) || undefined : undefined;
   if (status === 401 || status === 403) return new HermesError("hermes_auth", 502, "Hermes refused the gateway's key", hermesCode);
   if (status === 404) return new HermesError("not_found", 404, "not found in Hermes", hermesCode);
-  if (status === 409) return new HermesError("conflict", 409, "Hermes reported a conflict", hermesCode);
+  if (status === 409) return new HermesError("conflict", 409, "Hermes reported a conflict", hermesCode, hermesMessage);
   if (status >= 400 && status < 500) return new HermesError("hermes_rejected", 400, `Hermes rejected the request (${status})`, hermesCode);
   // The cron routes answer a job they will not accept with a 500 and the reason as text
   // (`{"error": "Invalid schedule …"}`): that is the request's fault, not an outage.
@@ -245,7 +288,7 @@ export const hermes = {
    * A gap of `idleMs` with no bytes at all (Hermes sends `: keepalive` every 30 s) ends it
    * with `hermes_timeout`.
    */
-  async *chatStream(id: string, message: string, signal: AbortSignal, idleMs = omniConfig.streamIdleMs()): AsyncGenerator<HermesStreamFrame> {
+  async *chatStream(id: string, message: string, signal: AbortSignal, idleMs = omniConfig.streamIdleMs(), runtime: ModelChoice | null = null, images: string[] = []): AsyncGenerator<HermesStreamFrame> {
     const { url, key } = base();
     const ac = new AbortController();
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
@@ -273,7 +316,15 @@ export const hermes = {
         res = await doFetch(`${url}/api/sessions/${sid(id)}/chat/stream`, {
           method: "POST",
           headers: { authorization: `Bearer ${key}`, accept: "text/event-stream", "content-type": "application/json" },
-          body: JSON.stringify({ message }),
+          // `model` + `provider` + `require_model_lock`: this session's model from this turn on.
+          // The lock is what makes Hermes obey: a bare `model` + `provider` loses to the model
+          // Hermes stored on the session row at its first turn (`_select_agent_runtime`), so a
+          // switch mid-conversation was silently ignored. Hermes keeps the lock on the SESSION
+          // (its configured default is untouched) and fails the turn rather than fall back to
+          // another model. Omitted = whatever the session already holds, else Hermes' default.
+          // With pictures (`images`: `data:image/…` URLs) the message is content parts: the text, then one
+          // `image_url` part each (Hermes' session chat takes the Chat Completions vision shape).
+          body: JSON.stringify({ message: contentFor(message, images), ...(runtime ? { model: runtime.model, provider: runtime.provider, require_model_lock: true } : {}) }),
           redirect: "error",
           signal: ac.signal,
         });
@@ -362,6 +413,38 @@ export const hermes = {
       if (e instanceof HermesError && e.code === "not_found") return false;
       throw e;
     }
+  },
+  /** `GET /api/model/options`: the providers Hermes can reach and their models (its picker inventory). */
+  async modelOptions(): Promise<HermesModelOptions> {
+    const raw = await request<Record<string, unknown>>("GET", "/api/model/options");
+    return parseModelOptions(raw);
+  },
+  /**
+   * `GET /api/model/default`: is the default-model route there (the agent repo's `omni-core-patches`
+   * plugin adds it; a Hermes without it answers a plain 404)? `{exposed: true, current}` when it is.
+   */
+  async defaultModelRoute(): Promise<{ exposed: boolean; current: ModelChoice | null }> {
+    try {
+      const r = await request<Record<string, unknown>>("GET", "/api/model/default");
+      const provider = typeof r?.provider === "string" ? r.provider.trim() : "";
+      const model = typeof r?.model === "string" ? r.model.trim() : "";
+      return { exposed: true, current: provider && model ? { provider, model } : null };
+    } catch (e) {
+      if (!(e instanceof HermesError) || e.code !== "not_found") throw e;
+      // The route's own 404 (Hermes names no default) carries its code; aiohttp's has none.
+      return { exposed: e.hermesCode === "no_default_model", current: null };
+    }
+  },
+  /**
+   * `POST /api/model/default`: make this Hermes' default model through its own switch pipeline
+   * (one atomic write of its configuration). Throws `conflict` with Hermes' reason in
+   * `hermesMessage` when Hermes refuses the model; `not_found` when the route is not there.
+   */
+  async setDefaultModel(choice: ModelChoice): Promise<{ changed: boolean; after: ModelChoice | null }> {
+    const r = await request<Record<string, unknown>>("POST", "/api/model/default", { provider: choice.provider, model: choice.model }, omniConfig.defaultModelTimeoutMs());
+    const a = r?.after as Record<string, unknown> | null | undefined;
+    const after = a && typeof a.provider === "string" && typeof a.model === "string" ? { provider: a.provider, model: a.model } : null;
+    return { changed: r?.changed === true, after };
   },
   async listJobs(includeDisabled = true): Promise<HermesJob[]> {
     const r = await request<{ jobs?: HermesJob[] }>("GET", `/api/jobs${includeDisabled ? "?include_disabled=true" : ""}`);

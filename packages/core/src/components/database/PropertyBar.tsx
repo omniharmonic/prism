@@ -8,6 +8,7 @@
  * with per-field compare-and-set (metadata-only — the body is never written, and
  * on a live collaborative document the server tells the reconciler).
  */
+import { LoadingRows } from "../ui/Skeleton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Plus, Search, Check, Tag as TagIcon, X } from "lucide-react";
@@ -174,10 +175,10 @@ export function PropertyBar({ note, readOnly, onOpenAll, layout = "bar", trailin
       {(editable || canCustomize || detailsContent || (layout === "bar" && presentation.available && props.length > 0) || (onOpenAll && !trailing)) && (
         <div className="db-prop-actions db-property-toolbar">
           {(more.length > 0 || (!pinMode && layout === "bar" && presentation.available && props.length > 0)) && <button type="button" className="db-ghost focus-ring db-property-expand" aria-expanded={expanded} onClick={toggleExpanded}>
-            <ChevronRight size={13} aria-hidden="true" className="db-more-chevron" /> {expanded ? (kept.length ? "Hide extra fields" : "Hide fields") : more.length ? `Show ${more.length} more ${more.length === 1 ? "field" : "fields"}` : "Show all fields"}
+            <ChevronRight size={14} aria-hidden="true" className="db-more-chevron" /> {expanded ? (kept.length ? "Hide extra fields" : "Hide fields") : more.length ? `Show ${more.length} more ${more.length === 1 ? "field" : "fields"}` : "Show all fields"}
           </button>}
           <details className="db-properties-menu" open={layout === "panel" || undefined} onKeyDown={event => { if (layout === "bar" && event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
-            <summary className="db-ghost focus-ring">Property options <ChevronRight size={13} aria-hidden="true" /></summary>
+            <summary className="db-ghost focus-ring">Property options <ChevronRight size={14} aria-hidden="true" /></summary>
             <div className="db-properties-menu-content">
               {layout === "bar" && presentation.available && props.length > 0 && <PropertyDisplay properties={props} visible={personal?.visible ?? (pinMode ? top : props.filter(visible)).map(p => p.key)} onChange={keys => presentation.save({ visible: keys, collapsed: personal?.collapsed ?? true })} onReset={() => presentation.save(null)} />}
               {editable && (
@@ -212,7 +213,7 @@ export function PropertyBar({ note, readOnly, onOpenAll, layout = "bar", trailin
                 <CustomizeProperties tags={customTags} schemas={schemas} onSave={(tag, pinned) => schemaEdit.update(tag, { pinned })} />
               )}
               {onOpenAll && layout === "bar" && !trailing && (
-                <button type="button" className="db-ghost focus-ring" onClick={onOpenAll}>Open property panel <ChevronRight size={13} aria-hidden="true" /></button>
+                <button type="button" className="db-ghost focus-ring" onClick={onOpenAll}>Open property panel <ChevronRight size={14} aria-hidden="true" /></button>
               )}
               {detailsContent}
               {layout === "bar" && !detailsContent && !trailing && note.updatedAt && !Number.isNaN(Date.parse(note.updatedAt)) && <p className="db-property-updated-detail">Updated <time dateTime={note.updatedAt}>{fmtDateTime(new Date(note.updatedAt))}</time></p>}
@@ -259,7 +260,7 @@ function AddProperty({ empty, canCreate, canEditSchema, firstTag, existing, know
   return (
     <>
       <button ref={anchor} type="button" className="db-ghost focus-ring" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Plus size={13} aria-hidden="true" /> Add property
+        <Plus size={14} aria-hidden="true" /> Add property
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Add a property" width={300}>
         {empty.length > 0 && (
@@ -385,7 +386,7 @@ function TagChips({ note, editable }: { note: Note; editable: boolean }) {
               </button>
             </li>
           ))}
-          {all.isLoading && <li className="db-pop-empty">Loading tags…</li>}
+          {all.isLoading && <li><LoadingRows label="Loading tags…" className="px-2" /></li>}
         </ul>
         {q.trim() && !exact && (
           <button type="button" className="db-pop-create" disabled={busy} onClick={() => void toggle(q.trim())}><Plus size={14} aria-hidden="true" /> Add “{q.trim()}”</button>
@@ -477,7 +478,7 @@ function ReverseEditor({ note, tag, propertyKey, label, multiple }: { note: Note
   };
   return (
     <>
-      <button ref={anchor} type="button" className="db-ghost focus-ring" aria-haspopup="dialog" aria-expanded={open} aria-label={`Edit ${label}`} onClick={() => setOpen((o) => !o)}><Plus size={13} aria-hidden="true" /> Edit</button>
+      <button ref={anchor} type="button" className="db-ghost focus-ring" aria-haspopup="dialog" aria-expanded={open} aria-label={`Edit ${label}`} onClick={() => setOpen((o) => !o)}><Plus size={14} aria-hidden="true" /> Edit</button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label={`Edit ${label}`} width={320}>
         <div className="db-pop-search">
           <Search size={14} aria-hidden="true" />

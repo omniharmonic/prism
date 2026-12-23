@@ -198,10 +198,10 @@ function PolicyCard({ policy, ctx }: { policy: Policy; ctx: GovCtx }) {
         <div style={{ marginTop: 12, borderTop: "1px solid var(--glass-border)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
           <PolicyForm value={draft} onChange={setDraft} roleNames={roleNames} tags={ctx.tags} testId="gov-policy-form" />
           <div style={row}>
-            <Button variant="primary" onClick={() => void save()} icon={<Save size={13} />} data-testid="gov-policy-save">
+            <Button variant="primary" onClick={() => void save()} icon={<Save size={14} />} data-testid="gov-policy-save">
               {ctx.direct ? "Save rule" : "Propose this change"}
             </Button>
-            <Button variant="ghost" onClick={() => void remove()} icon={<Trash2 size={13} />} data-testid="gov-policy-delete">
+            <Button variant="ghost" onClick={() => void remove()} icon={<Trash2 size={14} />} data-testid="gov-policy-delete">
               {ctx.direct ? "Delete rule" : "Propose removal"}
             </Button>
           </div>
@@ -254,7 +254,7 @@ export function PoliciesSection({ ctx }: { ctx: GovCtx }) {
       subtitle="How many sign-offs a change needs, from whom, and whether it goes live on approval."
       testId="gov-policies"
       actions={
-        <Button size="sm" onClick={() => setAdding((a) => !a)} icon={<Plus size={13} />} data-testid="gov-policy-new">
+        <Button size="sm" onClick={() => setAdding((a) => !a)} icon={<Plus size={14} />} data-testid="gov-policy-new">
           New rule
         </Button>
       }
@@ -274,7 +274,7 @@ export function PoliciesSection({ ctx }: { ctx: GovCtx }) {
       )}
 
       {ctx.state.policies.length === 0 && !adding && (
-        <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>
+        <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", margin: 0 }}>
           No rules yet. Without one, every change falls back to the constitution's default threshold.
         </p>
       )}
@@ -283,7 +283,7 @@ export function PoliciesSection({ ctx }: { ctx: GovCtx }) {
       ))}
 
       {hints.map((h) => (
-        <p key={h} style={{ fontSize: 12, color: "var(--text-secondary)", margin: "8px 0 0" }} data-testid="gov-policy-conflict">
+        <p key={h} style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)", margin: "8px 0 0" }} data-testid="gov-policy-conflict">
           {h}
         </p>
       ))}

@@ -27,7 +27,8 @@
  *     / CHAT / PROMOTIONS / TRANSACTIONAL / DIRECT — see proton-parse.ts
  *     deriveLabels), messageCount 1, threadId (References root, skipping
  *     `@protonmail.internalid`), messageId, lastMessageAt (epoch ms), source
- *     "proton-bridge", account, mailbox, uid. No cc / starred key.
+ *     "proton-bridge", account, mailbox, uid. Cc is stored as `cc` (proton-parse.ts
+ *     noteMetadata); no starred key.
  *   - Write: GET by path → exists ? PATCH content+metadata (force) : POST. No tags
  *     on the update path, so `triaged` + importance tags survive.
  *   - Flag refresh: for the 500 most recently synced UIDs, `UID FETCH (FLAGS)`,
@@ -99,6 +100,7 @@ import { PeopleIndex, type PeopleVault } from "./people";
 import { ForwardLinker } from "../people-forward";
 import { ownerConfigFor } from "../people-owner";
 import { EMAIL_FROM, extractDisplayName, extractEmailAddress } from "./gmail";
+import { wasDeletedMail } from "../cleanup-store";
 import { isUnreadFlags, messageIdOf, noteContent, noteMetadata, notePath, parseMessage, parseMime, relabelUnread, SOURCE, NOTE_DIR } from "./proton-parse";
 
 export const PROTON_CREDENTIAL = "proton-bridge";
@@ -569,6 +571,8 @@ export interface ProtonPassOptions {
   forward?: ForwardLinker;
   /** With `forward`: also add `email-to` for direct recipients. */
   linkRecipients?: boolean;
+  /** With `forward`: also add `email-cc` for Cc recipients (PROTON_LINK_CC). */
+  linkCc?: boolean;
   /** Messages larger than this (RFC822.SIZE) are never downloaded. */
   maxMessageBytes?: number;
   now?: number;
@@ -576,6 +580,8 @@ export interface ProtonPassOptions {
   uidValidity?: Record<string, string>;
   /** Per-mailbox skip lists (in/out). */
   skips?: Record<string, MailboxSkips>;
+  /** Mail a clean-up rule deleted for good: never created again, however wide the window. */
+  wasDeleted?: (messageId: string) => boolean;
   log?: (line: string) => void;
 }
 
@@ -705,6 +711,10 @@ export async function syncProton(source: ImapSource, vault: ProtonVault, opts: P
       for (const [mid, ref] of refs) {
         const known = idx.byMid.get(mid);
         if (!known) {
+          if (opts.wasDeleted?.(mid)) {
+            res.skipped++;
+            continue;
+          }
           const s = sk.uids[String(ref.uid)];
           if (s && s.reason !== "parse-error") {
             res.skipped++;
@@ -854,7 +864,7 @@ export async function syncProton(source: ImapSource, vault: ProtonVault, opts: P
     // name never links mail. Rides in the same create.
     const plan = opts.forward
       ? await opts.forward
-          .email({ from: m.from, to: m.to, labels: metadata.labels }, { sender: !!opts.linkPeople && !links, recipients: !!opts.linkRecipients })
+          .email({ from: m.from, to: m.to, cc: m.cc, labels: metadata.labels }, { sender: !!opts.linkPeople && !links, recipients: !!opts.linkRecipients, cc: !!opts.linkCc })
           .catch(() => null)
       : null;
     if (plan?.links.length) links = [...(links ?? []), ...plan.links.filter((l) => !(links ?? []).some((x) => x.target === l.target))];
@@ -1010,14 +1020,16 @@ export async function runProtonOnce(entry: VaultEntry, opts: { force?: boolean; 
       res = await syncProton(source, vaultClient(entry.id) as unknown as ProtonVault, {
         mailboxes: config.protonMailboxes,
         sinceDays: config.protonSinceDays,
+        wasDeleted: (mid) => wasDeletedMail(entry.id, mid),
         maxPerMailbox: config.protonMaxPerPass,
         shadow: mode === "shadow",
         account: c.username,
         tz: config.protonTimezone || undefined,
         linkPeople: config.protonLinkPeople,
-        ...((config.protonLinkPeople && config.peopleQueueOnIngest) || config.protonLinkRecipients
+        ...((config.protonLinkPeople && config.peopleQueueOnIngest) || config.protonLinkRecipients || config.protonLinkCc
           ? {
               linkRecipients: config.protonLinkRecipients,
+              linkCc: config.protonLinkCc,
               forward: new ForwardLinker(vaultClient(entry.id), {
                 vaultId: entry.id,
                 origin: "ingest:proton",

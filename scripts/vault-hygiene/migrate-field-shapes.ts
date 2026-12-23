@@ -49,7 +49,7 @@ import {
 
 /** tag → fields the schema declares as lists (apps/server/src/vault-shapes.ts, minus the ingest-owned message-thread). */
 export const LIST_FIELDS: Record<string, string[]> = {
-  person: ["organizations", "projects", "aliases"],
+  person: ["organizations", "projects", "aliases", "emails"],
   organization: ["people", "projects", "aliases"],
   project: ["collaborators", "aliases", "keywords"],
   concept: ["aliases", "related", "sectors", "scales"],

@@ -16,7 +16,10 @@ import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { resolveVaultEntry, grantsForResource, isCollabUnsaved, deleteCollabSetAsideForNote, hasCollabSetAside } from "../db";
 import type { VaultEntry } from "../config";
-import { vault, vaultClient, VaultError, VaultConflictError, type Note } from "../parachute";
+import { entryHasTypes, fetchVault, vault, vaultClient, VaultError, VaultConflictError, type Note } from "../parachute";
+import { mergeTagRows } from "@prism/core/vault-types";
+import { wholeLists } from "@prism/core/list-all";
+import { fetchWithLinks, normalizeEcho, replaceObjectFields, wantsFlatLinks } from "@prism/core/vault-links";
 import { resolveActor, requestVia, type Actor } from "../auth/actor";
 import { COMMS_CLIENT_ID } from "../auth/device";
 import { requestClientId } from "../middleware/client-scope";
@@ -224,6 +227,33 @@ async function proxyToVault(c: Context) {
   return new Response(res.body, { status: res.status, headers: { "Content-Type": res.contentType } });
 }
 
+/**
+ * The owner's `GET /api/tags` (any query): the vault's answer, plus, on Parachute 0.9, the
+ * vault's types. 0.9 lists only plain tags at `/tags`; every name with fields (a type) is at
+ * `/types`, so the passthrough alone would drop `person`, `task`, `meeting`… from every tag
+ * list the owner sees. Same query on both (`include_schema` reads schemas from both). Vault
+ * 0.7.x (no `/types`), a failed `/tags`, or a non-list answer: exactly the passthrough.
+ */
+async function ownerTagsWithTypes(c: Context): Promise<Response> {
+  const res = await proxyToVault(c);
+  if (res.status !== 200) return res;
+  const entry = resolveVaultEntry(c.req.header("x-prism-vault"));
+  if (!(await entryHasTypes(entry))) return res;
+  const tags = (await res.clone().json().catch(() => null)) as unknown;
+  if (!Array.isArray(tags)) return res;
+  try {
+    const search = new URL(c.req.url).search;
+    const typesRes = await fetchVault(`${entry.url}/vault/${entry.vault}/api/types${search}`, {
+      headers: { Authorization: `Bearer ${entry.token}` },
+    });
+    const types = typesRes.ok ? ((await typesRes.json().catch(() => null)) as unknown) : null;
+    if (!Array.isArray(types)) return res;
+    return c.json(mergeTagRows(tags as Array<{ name?: string }>, types as Array<{ name?: string }>));
+  } catch {
+    return res;
+  }
+}
+
 /** Does this note-write body change the page's BODY (`content`, or the vault's `append` / `prepend`)? */
 export function writesContent(raw: string): boolean {
   let body: unknown;
@@ -328,12 +358,52 @@ interface ProxiedResponse {
 }
 
 async function forward(target: string, init: RequestInit): Promise<ProxiedResponse> {
-  const resp = await fetch(target, init);
+  const resp = await fetchFlatLinks(target, init);
   return {
     status: resp.status,
     body: await resp.text(),
     contentType: resp.headers.get("content-type") ?? "application/json",
   };
+}
+
+/** The vault call itself, with a note's `links` flat and complete from either vault version
+ *  (`@prism/core/vault-links`): 0.9 groups them and cuts them short, and every client
+ *  behind this proxy reads the flat list. A list over 0.9's 1,000-note maximum is read in full
+ *  (`@prism/core/list-all`): the web app asks for 50,000 at once. Anything else passes through untouched. */
+async function fetchFlatLinks(target: string, init: RequestInit): Promise<Response> {
+  const url = new URL(target);
+  const at = url.pathname.match(/^(\/vault\/[^/]+\/api)(\/notes(?:\/[^/]+)?)$/);
+  const base = at && url.origin + at[1];
+  if (!at || !base) return fetch(target, init);
+  if (init.method === "GET") {
+    if (wantsFlatLinks(url.searchParams)) return fetchWithLinks(wholeLists((p) => fetchVault(base + p, init)), base, at[2]!, url.searchParams);
+    return at[2] === "/notes" && url.search ? wholeLists((p) => fetch(base + p, init))(`/notes${url.search}`) : fetch(target, init);
+  }
+  const resp = await fetch(target, init.method === "PATCH" ? wholeObjects(init) : init);
+  if (!resp.ok || (init.method !== "POST" && init.method !== "PATCH")) return resp;
+  const text = await resp.text();
+  const headers = { "Content-Type": resp.headers.get("content-type") ?? "application/json" };
+  if (!/"links"\s*:\s*\{/.test(text)) return new Response(text, { status: resp.status, headers });
+  try {
+    const body = JSON.parse(text) as unknown;
+    for (const n of Array.isArray(body) ? body : [body]) normalizeEcho(n);
+    return new Response(JSON.stringify(body), { status: resp.status, headers });
+  } catch {
+    return new Response(text, { status: resp.status, headers });
+  }
+}
+
+/** The clients behind this proxy write Prism's settings objects whole (`replaceObjectFields`). */
+function wholeObjects(init: RequestInit): RequestInit {
+  if (typeof init.body !== "string" || !init.body.includes('"metadata"')) return init;
+  try {
+    const body = JSON.parse(init.body) as unknown;
+    if (!isPlainObject(body)) return init;
+    const sent = replaceObjectFields(body);
+    return sent === body ? init : { ...init, body: JSON.stringify(sent) };
+  } catch {
+    return init; // not JSON: the vault answers for it
+  }
 }
 
 /**
@@ -713,7 +783,10 @@ api.use("/notes/:id", restAssignmentHook);
 // Owner short-circuit: full vault access, token-free. Registered before the
 // authorized routes so the owner bypasses per-note filtering entirely.
 api.use("*", async (c, next) => {
-  if (roleAtLeast(resolveActor(c).role, "admin")) return proxyToVault(c);
+  if (roleAtLeast(resolveActor(c).role, "admin")) {
+    if (c.req.method === "GET" && new URL(c.req.url).pathname.replace(/^\/api/, "") === "/tags") return ownerTagsWithTypes(c);
+    return proxyToVault(c);
+  }
   await next();
 });
 

@@ -74,14 +74,14 @@ export function QuickActionsWidget({ config, readOnly }: QuickActionsWidgetProps
             key={action.id}
             disabled={readOnly && action.action === "create-note"}
             onClick={() => handleAction(action)}
-            className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-[var(--glass-hover)]"
+            className="flex items-center gap-2 px-3 py-2.5 rounded-control text-sm font-medium transition-colors hover:bg-[var(--glass-hover)]"
             style={{
               background: "var(--glass)",
               border: "1px solid var(--glass-border)",
               color: "var(--text-primary)",
             }}
           >
-            <Icon size={15} style={{ color: "var(--color-accent)" }} />
+            <Icon size={16} style={{ color: "var(--color-accent)" }} />
             {action.label}
           </button>
         );

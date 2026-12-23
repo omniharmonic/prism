@@ -310,9 +310,9 @@ function ScopedCalendarDashboard() {
                 lines INSIDE the row's fixed height, so the controls beside it stay where they are. */}
             <h2 data-testid="calendar-phone-title" className="min-w-0 flex-1 text-lg leading-[1.2] font-semibold max-[359px]:text-sm max-[359px]:leading-[1.2]" style={{ color: "var(--text-primary)", textWrap: "balance" }}>{phoneTitle}</h2>
             <RefreshButton busy={busy} onClick={refreshNow} className="size-control flex flex-shrink-0 items-center justify-center" size={18} />
-            <button aria-label="Previous period" onClick={prev} className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-lg" style={{ color: "var(--text-secondary)" }}><ChevronLeft size={20} /></button>
-            <button aria-label="Next period" onClick={next} className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-lg" style={{ color: "var(--text-secondary)" }}><ChevronRight size={20} /></button>
-            {canCreate && <button onClick={() => handleCreateClick()} title="Create event" className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-lg" style={{ color: "var(--color-accent)" }}><Plus size={20} /></button>}
+            <button aria-label="Previous period" onClick={prev} className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-control" style={{ color: "var(--text-secondary)" }}><ChevronLeft size={20} /></button>
+            <button aria-label="Next period" onClick={next} className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-control" style={{ color: "var(--text-secondary)" }}><ChevronRight size={20} /></button>
+            {canCreate && <button onClick={() => handleCreateClick()} title="Create event" className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-control" style={{ color: "var(--color-accent)" }}><Plus size={20} /></button>}
           </div>
           <div className="flex items-center gap-2">
             <div className="prism-tabs flex-1" data-inline role="group" aria-label="Calendar view" style={{ gap: 6 }}>
@@ -329,15 +329,15 @@ function ScopedCalendarDashboard() {
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h2 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>{title}</h2>
           <div className="flex items-center gap-1">
-            <button aria-label="Previous period" onClick={prev} className="focus-ring min-h-control min-w-control p-2 rounded-lg hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)" }}><ChevronLeft size={16} /></button>
-            <button aria-label="Next period" onClick={next} className="focus-ring min-h-control min-w-control p-2 rounded-lg hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)" }}><ChevronRight size={16} /></button>
+            <button aria-label="Previous period" onClick={prev} className="focus-ring min-h-control min-w-control p-2 rounded-control hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)" }}><ChevronLeft size={16} /></button>
+            <button aria-label="Next period" onClick={next} className="focus-ring min-h-control min-w-control p-2 rounded-control hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)" }}><ChevronRight size={16} /></button>
           </div>
-          <button onClick={goToday} className="focus-ring min-h-control px-3 rounded-lg text-sm hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>Today</button>
+          <button onClick={goToday} className="focus-ring min-h-control px-3 rounded-control text-sm hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>Today</button>
           <RefreshButton busy={busy} onClick={refreshNow} className="min-h-control min-w-control flex items-center justify-center p-2 hover:bg-[var(--glass-hover)] transition-colors" size={14} />
           {canCreate && (
             <button
               onClick={() => handleCreateClick()}
-              className="focus-ring min-h-control min-w-control p-2 rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
+              className="focus-ring min-h-control min-w-control p-2 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
               style={{ color: "var(--color-accent)" }}
               title="Create event"
             >
@@ -351,7 +351,7 @@ function ScopedCalendarDashboard() {
               key={v}
               aria-pressed={view === v}
               onClick={() => chooseView(v)}
-              className="focus-ring min-h-control px-3 py-1.5 rounded-lg text-sm transition-colors"
+              className="focus-ring min-h-control px-3 py-1.5 rounded-control text-sm transition-colors"
               style={{
                 background: view === v ? "var(--surface-active)" : "transparent",
                 color: view === v ? "var(--text-primary)" : "var(--text-secondary)",
@@ -377,7 +377,7 @@ function ScopedCalendarDashboard() {
             <PhoneMonthGrid days={getMonthDays(year, month)} month={month} today={today} selectedDate={monthDay} eventsByDate={eventsByDate} onSelect={setSelectedDate} />
             <section aria-label="Events on the selected day" className="space-y-3 px-4 pb-4">
               {monthDay ? <>
-                <DayHeading day={monthDay} today={today} action={canCreate ? <button onClick={() => handleCreateClick(monthDay)} aria-label="Add event on this day" className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-lg" style={{ color: "var(--color-accent)" }}><Plus size={18} /></button> : null} />
+                <DayHeading day={monthDay} today={today} action={canCreate ? <button onClick={() => handleCreateClick(monthDay)} aria-label="Add event on this day" className="focus-ring size-control flex flex-shrink-0 items-center justify-center rounded-control" style={{ color: "var(--color-accent)" }}><Plus size={18} /></button> : null} />
                 {(eventsByDate.get(dateKey(monthDay)) ?? []).length === 0 && <EmptyDay load={load} className="py-2 text-sm">No events</EmptyDay>}
                 {byStart(eventsByDate.get(dateKey(monthDay)) ?? []).map((event) => <PhoneEventCard key={event.vaultNoteId ?? event.id} event={event} day={monthDay} onClick={handleEventClick} />)}
               </> : <p className="py-2 text-sm" style={{ color: "var(--text-muted)" }}>Select a day to see its events.</p>}
@@ -420,7 +420,7 @@ function ScopedCalendarDashboard() {
                   {fmtDate(selectedDate, { weekday: "long", month: "long", day: "numeric" }, { locale: "en-US" })}
                 </div>
                 {canCreate && (
-                  <button onClick={() => handleCreateClick(selectedDate)} className="p-1 rounded hover:bg-[var(--glass-hover)]" title="Add event">
+                  <button onClick={() => handleCreateClick(selectedDate)} className="p-1 rounded-control hover:bg-[var(--glass-hover)]" title="Add event">
                     <Plus size={14} style={{ color: "var(--color-accent)" }} />
                   </button>
                 )}
@@ -447,7 +447,7 @@ function ScopedCalendarDashboard() {
 /** THE loading indicator, and the way to refresh: it turns while the vault is read or Google is
  *  being synced, and a tap asks for both. There is never a second spinner next to it. */
 function RefreshButton({ busy, onClick, className, size }: { busy: boolean; onClick: () => void; className: string; size: number }) {
-  return <button type="button" data-testid="calendar-refresh" aria-label="Refresh calendar" aria-busy={busy} title={busy ? "Refreshing…" : "Refresh calendar"} onClick={onClick} className={`focus-ring rounded-lg ${className}`} style={{ color: busy ? "var(--text-secondary)" : "var(--text-muted)" }}>
+  return <button type="button" data-testid="calendar-refresh" aria-label="Refresh calendar" aria-busy={busy} title={busy ? "Refreshing…" : "Refresh calendar"} onClick={onClick} className={`focus-ring rounded-control ${className}`} style={{ color: busy ? "var(--text-secondary)" : "var(--text-muted)" }}>
     <span aria-hidden className={`flex ${busy ? "animate-spin" : ""}`} style={{ animationDuration: "1.4s" }}><RefreshCw size={size} /></span>
   </button>;
 }
@@ -482,7 +482,7 @@ function CalendarDetailsPanel({ title, open, onClose, children }: { title: strin
   // The header stays put; the body scrolls (and is what the keyboard pushes around).
   return <dialog ref={dialog} aria-label="Calendar details" onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }} className="calendar-details-sheet fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none overflow-hidden border-0 p-0" style={{ background: "var(--bg-surface)", color: "var(--text-primary)" }}>
     <div className="flex h-full flex-col" style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)" }}>
-      <div className="flex flex-shrink-0 items-center justify-between pl-4 pr-2 pt-1"><h2 className="font-medium">{title}</h2><button aria-label="Close calendar details" className="focus-ring size-control flex items-center justify-center rounded-lg" onClick={onClose}><X size={18} /></button></div>
+      <div className="flex flex-shrink-0 items-center justify-between pl-4 pr-2 pt-1"><h2 className="font-medium">{title}</h2><button aria-label="Close calendar details" className="focus-ring size-control flex items-center justify-center rounded-control" onClick={onClose}><X size={18} /></button></div>
       <div ref={body} className="calendar-details-body min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4" style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>{children}</div>
     </div>
   </dialog>;
@@ -508,12 +508,12 @@ function MonthView({ days, month, today, selectedDate, eventsByDate, onSelect, o
           return (
             <div key={i} className="flex min-w-0 flex-col p-1 text-left"
               style={{ background: isSel ? "var(--glass-active)" : "var(--bg-surface)", minHeight: 60 }} data-outside-month={isMonth ? undefined : "true"}>
-              <button aria-label={`Select ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`} onClick={() => onSelect(day)} className="focus-ring text-xs font-medium self-end min-w-8 min-h-8 flex items-center justify-center rounded-full"
+              <button aria-label={`Select ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`} onClick={() => onSelect(day)} className="focus-ring text-xs font-medium self-end min-w-8 min-h-control flex items-center justify-center rounded-full"
                 style={{ color: isToday ? "var(--action-fg, white)" : isMonth ? "var(--text-primary)" : "var(--text-muted)", background: isToday ? "var(--action-bg, var(--color-accent))" : "transparent" }}>
                 {day.getDate()}
               </button>
               {dayEvts.slice(0, 3).map((ev, j) => (
-                <button key={ev.vaultNoteId ?? j} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(ev); }} className="focus-ring text-left text-[10px] truncate px-1 py-1 rounded mt-0.5" style={isMonth ? { background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" } : { background: "var(--glass-hover)", color: "var(--text-secondary)" }}>{ev.summary || "Event"}</button>
+                <button key={ev.vaultNoteId ?? j} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(ev); }} className="focus-ring text-left text-[10px] truncate px-1 py-1 rounded-control mt-0.5" style={isMonth ? { background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" } : { background: "var(--glass-hover)", color: "var(--text-secondary)" }}>{ev.summary || "Event"}</button>
               ))}
               {dayEvts.length > 3 && <button onClick={() => onSelect(day)} className="focus-ring text-left text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>+{dayEvts.length - 3} more</button>}
             </div>
@@ -620,7 +620,7 @@ function WeekView({ days, today, selectedDate, eventsByDate, onSelect, onEventCl
       <div className="grid grid-cols-8 border-b text-xs" style={{ borderColor: "var(--glass-border)" }}>
         <span className="p-2" style={{ color: "var(--text-muted)" }}>All day</span>
         {days.map((day) => <div key={dateKey(day)} className="min-w-0 space-y-1 border-l p-1" style={{ borderColor: "var(--glass-border)" }}>
-          {(eventsByDate.get(dateKey(day)) ?? []).filter((event) => !event.start?.dateTime).map((event) => <button key={event.vaultNoteId ?? event.id} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(event); }} className="focus-ring w-full truncate rounded px-1 py-2 text-left" style={{ background: "var(--glass-active)" }}>{event.summary || "Event"}</button>)}
+          {(eventsByDate.get(dateKey(day)) ?? []).filter((event) => !event.start?.dateTime).map((event) => <button key={event.vaultNoteId ?? event.id} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(event); }} className="focus-ring w-full truncate rounded-control px-1 py-2 text-left" style={{ background: "var(--glass-active)" }}>{event.summary || "Event"}</button>)}
         </div>)}
       </div>
       {/* Time grid */}
@@ -645,7 +645,7 @@ function WeekView({ days, today, selectedDate, eventsByDate, onSelect, onEventCl
                 {/* Event blocks */}
                 {layoutCalendarDay(dayEvts, d).map(({ event: ev, start, end, column, columns }, ei) => {
                   return (
-                    <button key={ei} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(ev); }} className="focus-ring absolute rounded px-1 py-0.5 text-left text-[10px] overflow-hidden hover:opacity-100 transition-opacity"
+                    <button key={ei} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(ev); }} className="focus-ring absolute rounded-control px-1 py-0.5 text-left text-[10px] overflow-hidden hover:opacity-100 transition-opacity"
                       style={{ top: start * 0.8 + 2, height: (end - start) * 0.8 - 4, left: `calc(${column / columns * 100}% + 2px)`, width: `calc(${100 / columns}% - 4px)`, background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", opacity: 0.9 }}>
                       <div className="font-medium truncate">{ev.summary || "Event"}</div>
                       <div className="opacity-75">{formatTime(ev.start?.dateTime)}</div>
@@ -675,7 +675,7 @@ function DayView({ load, date, today, events, onEventClick }: { load: LoadState;
     <div className="flex-1 overflow-auto">
       {events.some((event) => !event.start?.dateTime) && <div className="space-y-2 border-b p-3" style={{ borderColor: "var(--glass-border)" }}>
         <h3 className="text-xs" style={{ color: "var(--text-muted)" }}>All day</h3>
-        {events.filter((event) => !event.start?.dateTime).map((event) => <button key={event.vaultNoteId ?? event.id} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(event); }} className="interactive focus-ring block w-full rounded-lg px-3 py-2 text-left text-sm" style={{ background: "var(--glass-active)" }}>{event.summary || "Event"}</button>)}
+        {events.filter((event) => !event.start?.dateTime).map((event) => <button key={event.vaultNoteId ?? event.id} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(event); }} className="interactive focus-ring block w-full rounded-control px-3 py-2 text-left text-sm" style={{ background: "var(--glass-active)" }}>{event.summary || "Event"}</button>)}
       </div>}
       <div className="grid grid-cols-[60px_1fr]" style={{ minHeight: 24 * 48 }}>
         {/* Time labels */}
@@ -699,7 +699,7 @@ function DayView({ load, date, today, events, onEventClick }: { load: LoadState;
           {/* Event blocks */}
           {layoutCalendarDay(events, date).map(({ event: ev, start, end, column, columns }, i) => {
             return (
-              <button key={i} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(ev); }} className="focus-ring absolute rounded-md px-2 py-1 text-left overflow-hidden hover:opacity-100 transition-opacity"
+              <button key={i} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onEventClick(ev); }} className="focus-ring absolute rounded-control px-2 py-1 text-left overflow-hidden hover:opacity-100 transition-opacity"
                 style={{ top: start * 0.8, height: (end - start) * 0.8, left: `calc(${column / columns * 100}% + 4px)`, width: `calc(${100 / columns}% - 8px)`, background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", opacity: 0.9 }}>
                 <div className="text-xs font-medium truncate">{ev.summary || "Event"}</div>
                 <div className="text-[10px] opacity-80">{formatTime(ev.start?.dateTime)} – {formatTime(ev.end?.dateTime)}</div>
@@ -792,7 +792,7 @@ function EventDetailPanel({ event, onClose, onEdit, onDelete, onOpenNotes, onOpe
     <div className="min-w-0 p-4 space-y-5 max-md:px-0">
       <div className="flex items-start justify-between">
         <h3 className="min-w-0 break-words text-xl font-semibold pr-2" style={{ color: "var(--text-primary)" }}>{event.summary || "Untitled"}</h3>
-        <button aria-label="Close event details" onClick={onClose} className="focus-ring hidden md:flex min-h-control min-w-control items-center justify-center rounded-lg hover:bg-[var(--glass-hover)] flex-shrink-0">
+        <button aria-label="Close event details" onClick={onClose} className="focus-ring hidden md:flex min-h-control min-w-control items-center justify-center rounded-control hover:bg-[var(--glass-hover)] flex-shrink-0">
           <X size={14} style={{ color: "var(--text-muted)" }} />
         </button>
       </div>
@@ -822,7 +822,7 @@ function EventDetailPanel({ event, onClose, onEdit, onDelete, onOpenNotes, onOpe
         <div className="flex items-center gap-2 flex-wrap" data-testid="event-rsvp">
           {!rsvpNA && <span className="text-sm" style={{ color: "var(--text-muted)" }}>RSVP</span>}
           {!rsvpNA && (["accepted", "tentative", "declined"] as RsvpResponse[]).map((r) => (
-            <button key={r} onClick={() => rsvp(r)} className="focus-ring min-h-control min-w-control px-3 py-1.5 rounded-lg text-sm transition-colors hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
+            <button key={r} onClick={() => rsvp(r)} className="focus-ring min-h-control min-w-control px-3 py-1.5 rounded-control text-sm transition-colors hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
               {r === "accepted" ? "Yes" : r === "tentative" ? "Maybe" : "No"}
             </button>
           ))}
@@ -872,19 +872,19 @@ function EventDetailPanel({ event, onClose, onEdit, onDelete, onOpenNotes, onOpe
 
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-2 pt-4" style={{ borderTop: "1px solid var(--glass-border)" }}>
-        <button onClick={onOpenNotes} className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-colors hover:bg-[var(--glass-hover)]" style={{ color: "var(--color-accent)", border: "1px solid var(--glass-border)" }}>
+        <button onClick={onOpenNotes} className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control text-sm transition-colors hover:bg-[var(--glass-hover)]" style={{ color: "var(--color-accent)", border: "1px solid var(--glass-border)" }}>
           <FileText size={12} /> Meeting Notes
         </button>
         {canMutate && (
           <>
-            <button onClick={onEdit} className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-colors hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
+            <button onClick={onEdit} className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control text-sm transition-colors hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
               <Pencil size={12} /> Edit
             </button>
             <button
               onClick={() => (isDesktop ? void onDelete(true) : setConfirmDelete(true))}
               aria-label="Delete event"
               title="Delete event"
-              className="focus-ring flex min-h-control min-w-control items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-colors hover:bg-[var(--glass-hover)]"
+              className="focus-ring flex min-h-control min-w-control items-center justify-center gap-2 px-3 py-1.5 rounded-control text-sm transition-colors hover:bg-[var(--glass-hover)]"
               style={{ color: "var(--color-danger)", border: "1px solid var(--glass-border)" }}
             >
               <Trash2 size={12} />
@@ -907,12 +907,12 @@ function EventDetailPanel({ event, onClose, onEdit, onDelete, onOpenNotes, onOpe
             <button
               onClick={() => void doDelete()}
               disabled={deleting}
-              className="focus-ring min-h-control px-3 py-1.5 rounded-lg text-sm font-medium disabled:opacity-50"
+              className="focus-ring min-h-control px-3 py-1.5 rounded-control text-sm font-medium disabled:opacity-50"
               style={{ background: "var(--danger-bg, var(--color-danger))", color: "#fff" }}
             >
               {deleting ? "Deleting..." : "Delete this occurrence"}
             </button>
-            <button onClick={() => { setConfirmDelete(false); setDeleteError(null); }} disabled={deleting} className="focus-ring min-h-control px-3 py-1.5 rounded-lg text-sm" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
+            <button onClick={() => { setConfirmDelete(false); setDeleteError(null); }} disabled={deleting} className="focus-ring min-h-control px-3 py-1.5 rounded-control text-sm" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
               Cancel
             </button>
           </div>
@@ -925,7 +925,7 @@ function EventDetailPanel({ event, onClose, onEdit, onDelete, onOpenNotes, onOpe
               <button
                 onClick={() => void doDelete("all")}
                 disabled={deleting}
-                className="focus-ring min-h-control px-3 py-1.5 rounded-lg text-sm font-medium disabled:opacity-50"
+                className="focus-ring min-h-control px-3 py-1.5 rounded-control text-sm font-medium disabled:opacity-50"
                 style={{ background: "var(--danger-bg, var(--color-danger))", color: "#fff" }}
                 data-testid="delete-all-occurrences"
               >
@@ -1039,7 +1039,7 @@ function EventFormPanel({ event, defaultDate, onClose, onSaved, live }: {
       {/* Phone: the sheet's own header names the form and closes it. */}
       <div className="hidden md:flex items-center justify-between">
         <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{isEdit ? "Edit event" : "New event"}</h3>
-        <button type="button" aria-label="Close event details" onClick={onClose} className="focus-ring size-control flex items-center justify-center rounded-[var(--control-radius)] hover:bg-[var(--glass-hover)]">
+        <button type="button" aria-label="Close event details" onClick={onClose} className="focus-ring size-control flex items-center justify-center rounded-control hover:bg-[var(--glass-hover)]">
           <X size={16} style={{ color: "var(--text-muted)" }} />
         </button>
       </div>
@@ -1108,7 +1108,7 @@ function EventFormPanel({ event, defaultDate, onClose, onSaved, live }: {
           type="button"
           onClick={() => void handleSave(true)}
           disabled={saving}
-          className="focus-ring w-full min-h-control rounded-[var(--control-radius)] px-3 text-sm font-medium disabled:opacity-50"
+          className="focus-ring w-full min-h-control rounded-control px-3 text-sm font-medium disabled:opacity-50"
           style={{ background: "var(--danger-bg, var(--color-danger))", color: "#fff" }}
           data-testid="update-all-occurrences"
         >

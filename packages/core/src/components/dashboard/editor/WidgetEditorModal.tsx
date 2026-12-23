@@ -271,7 +271,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
         <div className="w-48 flex-shrink-0 p-3 space-y-1 overflow-y-auto" style={{ borderRight: "1px solid var(--glass-border)", background: "var(--glass)" }}>
           {isNew && (
             <button onClick={() => setShowTemplates(true)}
-              className="w-full text-left px-2.5 py-2 rounded-lg text-sm mb-2"
+              className="w-full text-left px-2.5 py-2 rounded-control text-sm mb-2"
               style={{ background: showTemplates ? "var(--color-accent)" : "var(--glass-hover)", color: showTemplates ? "white" : "var(--text-primary)" }}>
               ✨ Templates
             </button>
@@ -282,9 +282,9 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
             const isActive = widgetType === wt.id && !showTemplates;
             return (
               <button key={wt.id} onClick={() => handleTypeChange(wt.id)}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-control text-sm transition-colors"
                 style={{ background: isActive ? "var(--color-accent)" : "transparent", color: isActive ? "white" : "var(--text-primary)" }}>
-                <Icon size={15} /> {wt.label}
+                <Icon size={16} /> {wt.label}
               </button>
             );
           })}
@@ -294,7 +294,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
         <div className="flex-1 flex flex-col min-w-0">
           <div className="flex items-center justify-between px-5 py-3 flex-shrink-0" style={{ borderBottom: "1px solid var(--glass-border)" }}>
             <span className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{showTemplates ? "Choose a Template" : isNew ? "Add Widget" : "Edit Widget"}</span>
-            <button onClick={onClose} className="p-1 rounded hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}><X size={16} /></button>
+            <button onClick={onClose} className="p-1 rounded-control hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}><X size={16} /></button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-5 space-y-5">
@@ -314,7 +314,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                 {/* Title */}
                 <Section label="Widget Title">
                   <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="My Widget"
-                    className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+                    className="w-full min-h-control rounded-control px-3 text-sm outline-none"
                     style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }} />
                 </Section>
 
@@ -359,7 +359,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                               next[i] = { field: e.target.value, value: "" };
                               setMetadataFilterEntries(next);
                             }}
-                            className="h-8 rounded-lg px-2 text-xs outline-none"
+                            className="min-h-control rounded-control px-2 text-xs outline-none"
                             style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", minWidth: 110 }}>
                             <option value="" style={{ background: "var(--bg-elevated)" }}>Field...</option>
                             {discoveredFields.map((f) => (
@@ -384,11 +384,11 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                             />
                           </div>
                           <button onClick={() => setMetadataFilterEntries(metadataFilterEntries.filter((_, j) => j !== i))}
-                            className="p-1.5 rounded hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}><X size={12} /></button>
+                            className="p-1.5 rounded-control hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}><X size={12} /></button>
                         </div>
                       ))}
                       <button onClick={() => setMetadataFilterEntries([...metadataFilterEntries, { field: "", value: "" }])}
-                        className="text-xs px-2 py-1 rounded hover:bg-[var(--glass-hover)]" style={{ color: "var(--color-accent)" }}>
+                        className="text-xs px-2 py-1 rounded-control hover:bg-[var(--glass-hover)]" style={{ color: "var(--color-accent)" }}>
                         + Add filter
                       </button>
                     </div>
@@ -399,7 +399,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                   <div className="flex flex-wrap gap-1.5">
                     {DATE_PRESETS.map((dp) => (
                       <button key={dp.value} onClick={() => setDatePreset(dp.value)}
-                        className="px-3 py-1 rounded-lg text-xs transition-colors"
+                        className="px-3 min-h-control py-1 rounded-control text-xs transition-colors"
                         style={{ background: datePreset === dp.value ? "var(--color-accent)" : "var(--glass)", color: datePreset === dp.value ? "white" : "var(--text-primary)", border: "1px solid var(--glass-border)" }}>
                         {dp.label}
                       </button>
@@ -412,7 +412,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                   <Section label="Sort By">
                     <div className="flex gap-2">
                       <select value={sortField} onChange={(e) => setSortField(e.target.value)}
-                        className="flex-1 h-8 rounded-lg px-3 text-sm outline-none"
+                        className="flex-1 min-h-control rounded-control px-3 text-sm outline-none"
                         style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}>
                         <option value="createdAt" style={{ background: "var(--bg-elevated)" }}>Created</option>
                         <option value="updatedAt" style={{ background: "var(--bg-elevated)" }}>Updated</option>
@@ -436,13 +436,13 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                 {["board", "chart"].includes(widgetType) && (
                   <Section label="Group By">
                     <select value={groupField} onChange={(e) => setGroupField(e.target.value)}
-                      className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+                      className="w-full min-h-control rounded-control px-3 text-sm outline-none"
                       style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}>
                       {COMMON_FIELDS.map((f) => <option key={f.value} value={f.value} style={{ background: "var(--bg-elevated)" }}>{f.label}</option>)}
                     </select>
                     {widgetType === "board" && (
                       <input value={groupOrder} onChange={(e) => setGroupOrder(e.target.value)} placeholder="Column order (comma separated)"
-                        className="w-full h-8 rounded-lg px-3 text-sm outline-none mt-2"
+                        className="w-full min-h-control rounded-control px-3 text-sm outline-none mt-2"
                         style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }} />
                     )}
                   </Section>
@@ -461,7 +461,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                             if (isSelected) setColumns(columns.filter((c) => c.field !== f.value));
                             else setColumns([...columns, { field: f.value, label: f.label }]);
                           }}
-                            className="px-2.5 py-1 rounded-lg text-xs transition-colors"
+                            className="px-2.5 min-h-control py-1 rounded-control text-xs transition-colors"
                             style={{ background: isSelected ? "var(--color-accent)" : "var(--glass)", color: isSelected ? "white" : "var(--text-primary)", border: "1px solid var(--glass-border)" }}>
                             {f.label}
                           </button>
@@ -482,7 +482,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                             if (isSelected) setCardFields(cardFields.filter((v) => v !== f.value));
                             else setCardFields([...cardFields, f.value]);
                           }}
-                            className="px-2.5 py-1 rounded-lg text-xs transition-colors"
+                            className="px-2.5 min-h-control py-1 rounded-control text-xs transition-colors"
                             style={{ background: isSelected ? "var(--color-accent)" : "var(--glass)", color: isSelected ? "white" : "var(--text-primary)", border: "1px solid var(--glass-border)" }}>
                             {f.label}
                           </button>
@@ -505,7 +505,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                     <div className="flex gap-2">
                       {(["bar", "donut"] as const).map((ct) => (
                         <button key={ct} onClick={() => setChartType(ct)}
-                          className="flex-1 py-2 rounded-lg text-sm transition-colors text-center"
+                          className="flex-1 py-2 rounded-control text-sm transition-colors text-center"
                           style={{ background: chartType === ct ? "var(--color-accent)" : "var(--glass)", color: chartType === ct ? "white" : "var(--text-primary)", border: "1px solid var(--glass-border)" }}>
                           {ct === "bar" ? "Bar Chart" : "Donut Chart"}
                         </button>
@@ -521,7 +521,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                       <div className="flex flex-wrap gap-1.5 mb-3">
                         {([["count", "Total Count"], ["count-where", "Count Where"], ["percentage-where", "Percentage Where"]] as const).map(([val, label]) => (
                           <button key={val} onClick={() => setAggregateType(val)}
-                            className="px-3 py-1.5 rounded-lg text-xs transition-colors"
+                            className="px-3 min-h-control py-1 rounded-control text-xs transition-colors"
                             style={{ background: aggregateType === val ? "var(--color-accent)" : "var(--glass)", color: aggregateType === val ? "white" : "var(--text-primary)", border: "1px solid var(--glass-border)" }}>
                             {label}
                           </button>
@@ -530,12 +530,12 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                       {aggregateType !== "count" && (
                         <div className="flex gap-2">
                           <select value={conditionField} onChange={(e) => setConditionField(e.target.value)}
-                            className="flex-1 h-8 rounded-lg px-3 text-sm outline-none"
+                            className="flex-1 min-h-control rounded-control px-3 text-sm outline-none"
                             style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}>
                             {COMMON_FIELDS.map((f) => <option key={f.value} value={f.value} style={{ background: "var(--bg-elevated)" }}>{f.label}</option>)}
                           </select>
                           <select value={conditionValue} onChange={(e) => setConditionValue(e.target.value)}
-                            className="flex-1 h-8 rounded-lg px-3 text-sm outline-none"
+                            className="flex-1 min-h-control rounded-control px-3 text-sm outline-none"
                             style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}>
                             {(conditionField === "priority" ? PRIORITY_VALUES : STATUS_VALUES).map((v) => (
                               <option key={v} value={v} style={{ background: "var(--bg-elevated)" }}>{v}</option>
@@ -548,7 +548,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                       <div className="flex gap-2">
                         {ACCENT_COLORS.map((c) => (
                           <button key={c.value} onClick={() => setAccentColor(c.value)}
-                            className="flex-1 py-1.5 rounded-lg text-xs text-center transition-colors"
+                            className="flex-1 py-1.5 rounded-control text-xs text-center transition-colors"
                             style={{ background: accentColor === c.value ? c.color : "var(--glass)", color: accentColor === c.value ? "white" : "var(--text-primary)", border: "1px solid var(--glass-border)" }}>
                             {c.label}
                           </button>
@@ -562,7 +562,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                 {widgetType === "progress" && (
                   <Section label="Label">
                     <input value={labelTemplate} onChange={(e) => setLabelTemplate(e.target.value)}
-                      className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+                      className="w-full min-h-control rounded-control px-3 text-sm outline-none"
                       style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }} />
                     <div className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>Use {"{done}"}, {"{total}"}, {"{percent}"}</div>
                   </Section>
@@ -572,7 +572,7 @@ export function WidgetEditorModal({ initial, onSave, onClose }: WidgetEditorModa
                 {widgetType === "timeline" && (
                   <Section label="Date Field">
                     <select value={dateField} onChange={(e) => setDateField(e.target.value)}
-                      className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+                      className="w-full min-h-control rounded-control px-3 text-sm outline-none"
                       style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}>
                       <option value="createdAt" style={{ background: "var(--bg-elevated)" }}>Created Date</option>
                       <option value="updatedAt" style={{ background: "var(--bg-elevated)" }}>Updated Date</option>
@@ -635,7 +635,7 @@ function Autocomplete({ placeholder, options, value, onSelect, onChange }: {
           }
         }}
         placeholder={placeholder}
-        className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+        className="w-full min-h-control rounded-control px-3 text-sm outline-none"
         style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
       />
       {focused && filtered.length > 0 && (

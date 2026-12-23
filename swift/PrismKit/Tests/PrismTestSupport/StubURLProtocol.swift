@@ -9,6 +9,10 @@ public enum StubAnswer: Sendable {
     /// Announce a redirect to the loading system (as a real server's 3xx would).
     case redirect(status: Int, to: String)
     case failure(URLError.Code)
+    /// A gated response: the head and `chunks` are sent, then the body stays open (never
+    /// finishes). `onStop` runs when the loading system stops the load, which is what a
+    /// server sees as the client closing the connection.
+    case open(status: Int, headers: [String: String] = [:], chunks: [Data], onStop: @Sendable () -> Void)
 
     public static func json(_ status: Int, _ body: String, headers: [String: String] = [:]) -> StubAnswer {
         var h = headers
@@ -95,7 +99,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    private let onStop = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+    override func stopLoading() { onStop.withLock { stop in defer { stop = nil }; return stop }?() }
 
     override func startLoading() {
         guard let url = request.url, let client else { return }
@@ -136,6 +141,11 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             for chunk in chunks { client.urlProtocol(self, didLoad: chunk) }
             client.urlProtocolDidFinishLoading(self)
+        case .open(let status, let headers, let chunks, let stop):
+            onStop.withLock { $0 = stop }
+            let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+            client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            for chunk in chunks { client.urlProtocol(self, didLoad: chunk) }
         }
     }
 }

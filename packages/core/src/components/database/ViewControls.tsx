@@ -178,21 +178,21 @@ export function FilterEditor({ filter, props, onChange }: { filter?: QueryFilter
                 <option value="all">all</option>
                 <option value="any">any</option>
               </select>
-              <button type="button" className="db-icon-btn" aria-label={`Remove group ${gi + 1}`} onClick={() => setGroups(groups.filter((_, j) => j !== gi))}><Trash2 size={13} /></button>
+              <button type="button" className="db-icon-btn" aria-label={`Remove group ${gi + 1}`} onClick={() => setGroups(groups.filter((_, j) => j !== gi))}><Trash2 size={14} /></button>
             </div>
             {g.conditions.map((c, i) => (
               <ConditionRow key={i} c={c} i={i} prefix={`Group ${gi + 1} condition `} targets={targets}
                 onChange={(patch) => setG({ conditions: g.conditions.map((x, j) => (j === i ? { ...x, ...patch } : x)) })}
                 onRemove={() => setG({ conditions: g.conditions.filter((_, j) => j !== i) })} />
             ))}
-            <button type="button" className="db-ghost" onClick={() => setG({ conditions: [...g.conditions, fresh()] })}><Plus size={13} aria-hidden="true" /> Add condition to group {gi + 1}</button>
+            <button type="button" className="db-ghost" onClick={() => setG({ conditions: [...g.conditions, fresh()] })}><Plus size={14} aria-hidden="true" /> Add condition to group {gi + 1}</button>
           </fieldset>
         );
       })}
       {!terms && <p className="db-pop-empty">No filters. Every row is shown.</p>}
       <div className="db-settings-row">
-        <button type="button" className="db-ghost" onClick={() => set([...f.conditions, fresh()])}><Plus size={13} aria-hidden="true" /> Add filter</button>
-        {groups.length < 5 && <button type="button" className="db-ghost" onClick={() => setGroups([...groups, { match: "any", conditions: [fresh()] }])}><Plus size={13} aria-hidden="true" /> New filter group</button>}
+        <button type="button" className="db-ghost" onClick={() => set([...f.conditions, fresh()])}><Plus size={14} aria-hidden="true" /> Add filter</button>
+        {groups.length < 5 && <button type="button" className="db-ghost" onClick={() => setGroups([...groups, { match: "any", conditions: [fresh()] }])}><Plus size={14} aria-hidden="true" /> New filter group</button>}
         {terms > 0 && <button type="button" className="db-ghost" onClick={() => onChange(undefined)}>Clear all</button>}
       </div>
     </div>
@@ -219,7 +219,7 @@ export function SortEditor({ sort, props, onChange }: { sort?: QuerySort[]; prop
       ))}
       {!list.length && <p className="db-pop-empty">Newest pages first.</p>}
       {list.length < 3 && (
-        <button type="button" className="db-ghost" onClick={() => set([...list, { key: targets[1]?.key ?? "$title", dir: "asc" }])}><Plus size={13} aria-hidden="true" /> Add sort</button>
+        <button type="button" className="db-ghost" onClick={() => set([...list, { key: targets[1]?.key ?? "$title", dir: "asc" }])}><Plus size={14} aria-hidden="true" /> Add sort</button>
       )}
     </div>
   );
@@ -350,7 +350,7 @@ export function ViewSettings({ view, props, canDelete, onChange, onDelete, tabs,
       )}
       {tabs && (
         <div className="db-settings-row" role="group" aria-label="View tab">
-          <button type="button" className="db-ghost" disabled={!tabs.canDuplicate} onClick={tabs.onDuplicate}><Copy size={13} aria-hidden="true" /> Duplicate view</button>
+          <button type="button" className="db-ghost" disabled={!tabs.canDuplicate} onClick={tabs.onDuplicate}><Copy size={14} aria-hidden="true" /> Duplicate view</button>
           <span style={{ display: "inline-flex", gap: 2 }}>
             <button type="button" className="db-icon-btn" aria-label="Move view left" disabled={tabs.index <= 0} onClick={() => tabs.onMove(tabs.index - 1)}><ArrowLeft size={14} aria-hidden="true" /></button>
             <button type="button" className="db-icon-btn" aria-label="Move view right" disabled={tabs.index >= tabs.count - 1} onClick={() => tabs.onMove(tabs.index + 1)}><ArrowRight size={14} aria-hidden="true" /></button>
@@ -358,7 +358,7 @@ export function ViewSettings({ view, props, canDelete, onChange, onDelete, tabs,
         </div>
       )}
       {canDelete && (
-        <button type="button" className="db-ghost" style={{ color: "var(--color-danger)" }} onClick={onDelete}><Trash2 size={13} aria-hidden="true" /> Delete view</button>
+        <button type="button" className="db-ghost" style={{ color: "var(--color-danger)" }} onClick={onDelete}><Trash2 size={14} aria-hidden="true" /> Delete view</button>
       )}
     </div>
   );

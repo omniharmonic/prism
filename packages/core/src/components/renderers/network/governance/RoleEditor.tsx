@@ -86,7 +86,7 @@ export function RoleForm({
               {group.caps.map((cap) => (
                 <label
                   key={cap}
-                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, cursor: "pointer", color: "var(--text-primary)" }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "var(--text-sm)", cursor: "pointer", color: "var(--text-primary)" }}
                 >
                   <input
                     type="checkbox"
@@ -107,7 +107,7 @@ export function RoleForm({
           {POWER_ORDER.map((p) => (
             <label
               key={p}
-              style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, cursor: "pointer", color: "var(--text-primary)" }}
+              style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "var(--text-sm)", cursor: "pointer", color: "var(--text-primary)" }}
             >
               <input
                 type="checkbox"
@@ -125,12 +125,12 @@ export function RoleForm({
         <Field text="May staff these roles (without an amendment)">
           <div style={{ ...row, gap: 12 }}>
             {roleNames.filter((n) => n && n !== value.name).length === 0 ? (
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>No other roles to staff yet.</span>
+              <span style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)" }}>No other roles to staff yet.</span>
             ) : (
               roleNames
                 .filter((n) => n && n !== value.name)
                 .map((n) => (
-                  <label key={n} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, cursor: "pointer", color: "var(--text-primary)" }}>
+                  <label key={n} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "var(--text-sm)", cursor: "pointer", color: "var(--text-primary)" }}>
                     <input
                       type="checkbox"
                       aria-label={`staff ${n}`}
@@ -181,7 +181,7 @@ function RoleMembers({ role, ctx }: { role: Role; ctx: GovCtx }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <Field text={`Members (${holders.length})`}>
         <div style={{ ...row, gap: 6 }}>
-          {holders.length === 0 && <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Nobody holds this role yet.</span>}
+          {holders.length === 0 && <span style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)" }}>Nobody holds this role yet.</span>}
           {holders.map((m) => (
             <Chip key={`${m.subject}-${m.role}`} onRemove={() => void remove(m)} testId="gov-role-member">
               {m.subject}
@@ -206,7 +206,7 @@ function RoleMembers({ role, ctx }: { role: Role; ctx: GovCtx }) {
             ))}
           </datalist>
         )}
-        <Button onClick={() => void add()} disabled={!email.trim()} icon={<UserPlus size={13} />} data-testid="gov-member-add">
+        <Button onClick={() => void add()} disabled={!email.trim()} icon={<UserPlus size={14} />} data-testid="gov-member-add">
           Add to {role.name}
         </Button>
       </div>
@@ -270,10 +270,10 @@ function RoleCard({ role, ctx }: { role: Role; ctx: GovCtx }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 14, borderTop: "1px solid var(--glass-border)", paddingTop: 12 }}>
           <RoleForm value={draft} onChange={setDraft} tags={ctx.tags} roleNames={roleNames} testId="gov-role-form" />
           <div style={row}>
-            <Button variant="primary" onClick={() => void save()} icon={<Save size={13} />} data-testid="gov-role-save">
+            <Button variant="primary" onClick={() => void save()} icon={<Save size={14} />} data-testid="gov-role-save">
               {ctx.direct ? "Save role" : "Propose this change"}
             </Button>
-            <Button variant="ghost" onClick={() => void remove()} icon={<Trash2 size={13} />} data-testid="gov-role-delete">
+            <Button variant="ghost" onClick={() => void remove()} icon={<Trash2 size={14} />} data-testid="gov-role-delete">
               {ctx.direct ? "Delete role" : "Propose removal"}
             </Button>
           </div>
@@ -311,7 +311,7 @@ export function RolesSection({ ctx }: { ctx: GovCtx }) {
       subtitle="Who may do what. A role's capabilities become real access the moment the constitution is ratified; its powers say what its holders may do to the commons itself."
       testId="gov-roles"
       actions={
-        <Button size="sm" onClick={() => setAdding((a) => !a)} icon={<Plus size={13} />} data-testid="gov-role-new">
+        <Button size="sm" onClick={() => setAdding((a) => !a)} icon={<Plus size={14} />} data-testid="gov-role-new">
           New role
         </Button>
       }
@@ -331,7 +331,7 @@ export function RolesSection({ ctx }: { ctx: GovCtx }) {
       )}
 
       {ctx.state.roles.length === 0 && !adding && (
-        <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>
+        <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", margin: 0 }}>
           No roles yet — a commons needs at least one before it can be ratified.
         </p>
       )}

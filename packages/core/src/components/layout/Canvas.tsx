@@ -14,7 +14,7 @@ import { TagView } from "../navigation/TagView";
 import { TabBar } from "./TabBar";
 import { RendererBoundary } from "./RendererBoundary";
 import { reviewMode } from "../../lib/governance/review";
-import { Skeleton } from "../ui/Skeleton";
+import { PageSkeleton } from "../ui/Skeleton";
 import type { Note } from "../../lib/types";
 import { isLocked, pageStyleOf } from "../../lib/pages/model";
 import { LockedBanner } from "../pages/LockedBanner";
@@ -300,15 +300,15 @@ export function Canvas() {
         ) : isTagView ? (
           <TagView tag={activeTab.noteId.replace("tag:", "")} />
         ) : !isVirtual && isLoading ? (
-          <LoadingSkeleton />
+          <PageSkeleton />
         ) : !isVirtual && isError && !note ? (
           <div role="alert" className="mx-auto max-w-lg px-6 pt-16 text-center">
             <h2 className="text-lg font-medium">{accessUnavailable ? "Document unavailable" : "Couldn’t open this document"}</h2>
             <p className="mt-3 text-sm text-[var(--text-secondary)]">{accessUnavailable ? "Your access may have changed, or this document may have been moved or removed." : "Check your connection and try again. Your saved work has not been changed."}</p>
             {accessUnavailable && canRequestAccess && parachuteNoteId && <div className="mt-5"><RequestAccessButton noteId={parachuteNoteId} /></div>}
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <button type="button" disabled={isFetching} onClick={() => { void refetch(); }} className="focus-ring min-h-control rounded-lg border border-[var(--border-subtle)] px-4 text-sm">{isFetching ? "Checking document…" : "Retry document"}</button>
-              <button type="button" onClick={() => activeTab && useUIStore.getState().closeTab(activeTab.id)} className="focus-ring min-h-control rounded-lg px-4 text-sm text-[var(--text-secondary)]">Close tab</button>
+              <button type="button" disabled={isFetching} onClick={() => { void refetch(); }} className="focus-ring min-h-control rounded-control border border-[var(--border-subtle)] px-4 text-sm">{isFetching ? "Checking document…" : "Retry document"}</button>
+              <button type="button" onClick={() => activeTab && useUIStore.getState().closeTab(activeTab.id)} className="focus-ring min-h-control rounded-control px-4 text-sm text-[var(--text-secondary)]">Close tab</button>
             </div>
           </div>
         ) : effectiveNote && isLiveDoc ? (
@@ -324,7 +324,7 @@ export function Canvas() {
             {locked && <LockedBanner note={effectiveNote} />}
             {!reviewClaimed && <RemoteUpdateBar host={remoteHost} />}
             <RemoteUpdateContext.Provider value={remoteHost}>
-              <Suspense fallback={<LoadingSkeleton />}>
+              <Suspense fallback={<PageSkeleton />}>
                 <Renderer
                   note={effectiveNote}
                   onSave={locked ? undefined : handleSave}
@@ -367,18 +367,6 @@ function EmptyState() {
           Pick one from the sidebar, or press <kbd>&#8984;K</kbd> to search
         </p>
       </div>
-    </div>
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className="space-y-3 max-w-2xl mx-auto pt-12 px-6">
-      <Skeleton width="60%" height={28} />
-      <Skeleton width="100%" height={16} />
-      <Skeleton width="90%" height={16} />
-      <Skeleton width="75%" height={16} />
-      <Skeleton width="85%" height={16} />
     </div>
   );
 }

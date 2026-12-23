@@ -384,11 +384,13 @@ test("PATCH /api/notes/:id: what the rule costs — nothing (no vault call of an
   assert.deepEqual(await gets({ website: "https://example.com/a", source: "https://example.org/b" }), { status: 200, before: [], schemas: 0 });
   assert.deepEqual(await gets({ website: null, source: "" }), { status: 200, before: [], schemas: 0 });
   // A URL-named key carrying something else: ONE lean read (no content, only that key + the access keys) and the cached schemas.
+  // A cold schema cache also asks the vault once whether it has Parachute 0.9's `/types`
+  // (`@prism/core/vault-types`; this fake is 0.7.9, so 404); the answer is kept for minutes.
   const refused = await gets({ website: "nope", memo: "text beside it" });
-  assert.deepEqual([refused.status, refused.before], [400, ["b1?include_content=false&include_metadata=website,prism_creator,prism_visibility"]]);
+  assert.deepEqual([refused.status, refused.before], [400, ["b1?include_content=false&include_metadata=website,prism_creator,prism_visibility", "types?"]]);
   assert.equal(refused.schemas, 1, "the schemas are read once…");
   const bare = await gets({ website: "example.com/needs-its-scheme" });
-  assert.deepEqual([bare.status, bare.before.length, bare.schemas], [200, 1, 0], "…and come from the cache afterwards");
+  assert.deepEqual([bare.status, bare.before.length, bare.schemas], [200, 1, 0], "…and come from the cache afterwards (the /types answer too)");
   assert.equal(stored("b1").website, "https://example.com/needs-its-scheme");
 });
 

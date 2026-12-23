@@ -139,21 +139,61 @@ public struct OmniClient: Sendable {
         return a.thread
     }
 
+    // MARK: Models (one conversation's model)
+
+    /// The models a conversation may be switched to. `enabled == false` = no picker on this server.
+    public func models() async throws -> ModelMenu {
+        try await transport.send(.get("\(Self.base)/models"))
+    }
+
+    /// Choose the model for ONE conversation; `nil` = back to the agent's default. Never changes
+    /// the agent's default for other conversations. Errors: `model_not_allowed`, `model_unavailable`,
+    /// `model_choice_off`.
+    public func setThreadModel(_ id: String, _ choice: ModelChoice?) async throws -> OmniThread {
+        struct Body: Encodable {
+            let model: ModelChoice?
+            func encode(to encoder: any Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(model, forKey: .model) // an explicit null clears the choice
+            }
+            enum CodingKeys: String, CodingKey { case model }
+        }
+        struct Answer: Decodable { let thread: OmniThread }
+        let a: Answer = try await transport.send(.json("PATCH", "\(Self.base)/threads/\(try Self.segment(id))", body: Body(model: choice)))
+        return a.thread
+    }
+
+    /// Make `choice` the agent's DEFAULT model: what Telegram, scheduled jobs, meetings and every
+    /// conversation without its own choice use. Owner on a signed-in device only. A 409 means the
+    /// old default is still in place (`hermes_refused`, `hermes_failed`, `default_model_not_applied`,
+    /// `default_model_busy`, `model_unavailable`, `default_model_off`, `model_choice_off`) and its
+    /// `detail` says why; a 5xx (`default_model_inconsistent`) means re-read ``models()``.
+    public func setDefaultModel(_ choice: ModelChoice) async throws -> DefaultModelChange {
+        try await transport.send(.json("PUT", "\(Self.base)/models/default", body: choice))
+    }
+
     // MARK: Turns
 
     /// Send a message into a thread. Pass an ``IdempotencyKey`` and RESEND THE SAME KEY
     /// when retrying after ``PrismError/outcomeUnknown(_:)``: the server then answers the
     /// turn it already started instead of starting another.
-    public func startTurn(threadID: String, text: String, noteIDs: [String] = [], idempotencyKey: IdempotencyKey? = nil) async throws -> TurnStart {
+    ///
+    /// `attachmentIDs`: up to four uploads (``uploadImage(_:filename:)``) sent with the message; the
+    /// text may then be empty. `model_no_vision` (422): this conversation's model cannot read pictures.
+    public func startTurn(threadID: String, text: String, noteIDs: [String] = [], spoken: Bool = false, attachmentIDs: [String] = [], idempotencyKey: IdempotencyKey? = nil) async throws -> TurnStart {
         struct Body: Encodable {
             let text: String
             let noteIds: [String]?
+            /// Present only when true: an unspoken turn's body is exactly what it always was.
+            let spoken: Bool?
+            /// Present only when there are attachments.
+            let attachmentIds: [String]?
         }
         struct Answer: Decodable {
             let turnId: String
             let status: String?
         }
-        let request = try PrismRequest.json("POST", "\(Self.base)/threads/\(try Self.segment(threadID))/turns", body: Body(text: text, noteIds: noteIDs.isEmpty ? nil : noteIDs), idempotencyKey: idempotencyKey)
+        let request = try PrismRequest.json("POST", "\(Self.base)/threads/\(try Self.segment(threadID))/turns", body: Body(text: text, noteIds: noteIDs.isEmpty ? nil : noteIDs, spoken: spoken ? true : nil, attachmentIds: attachmentIDs.isEmpty ? nil : attachmentIDs), idempotencyKey: idempotencyKey)
         let r = try await transport.sendRaw(request)
         switch r.status {
         case 200..<300:
@@ -302,7 +342,9 @@ public struct OmniClient: Sendable {
             let approval: Approval
             let turnId: String?
         }
-        let request = try PrismRequest.json("POST", "\(Self.base)/approvals/\(try Self.segment(shown.id))/decision", body: Body(decision: decision.rawValue, digest: shown.digest, feedback: feedback), idempotencyKey: idempotencyKey)
+        var request = try PrismRequest.json("POST", "\(Self.base)/approvals/\(try Self.segment(shown.id))/decision", body: Body(decision: decision.rawValue, digest: shown.digest, feedback: feedback), idempotencyKey: idempotencyKey)
+        // This build shows an email draft's files before Approve (DraftAttachments.swift).
+        request.headers["X-Omni-Features"] = Self.features
         let r = try await transport.sendRaw(request)
         // 200 decided/replayed · 422 failed (provably not sent) · 502 unknown — each with {approval}.
         if r.isSuccess || r.status == 422 || r.status == 502, let a = try? r.decode(Answer.self) {

@@ -118,11 +118,13 @@ final class CommsClientTests: XCTestCase {
 
     func testThreadDetailContact() async throws {
         let (comms, _) = try make { _ in
-            .json(200, #"{"thread":{"id":"th_1","title":"T","titleSource":"person","avatar":null,"kind":"dm","networks":["whatsapp"],"lastActivityAt":"2026-11-21T10:00:00Z","unread":{"count":0,"trusted":true},"folder":"inbox","urgency":null,"pinned":false,"muted":false,"channels":[]},"capabilities":null,"members":[{"id":"@a:x","name":"A","personId":"p_a"}],"contact":{"phones":[{"value":"+15550100"}]}}"#)
+            .json(200, #"{"thread":{"id":"th_1","title":"T","titleSource":"person","avatar":null,"kind":"dm","networks":["whatsapp"],"lastActivityAt":"2026-11-21T10:00:00Z","unread":{"count":0,"trusted":true},"folder":"inbox","urgency":null,"pinned":false,"muted":false,"channels":[]},"capabilities":null,"members":[{"id":"@a:x","name":"A","personId":"p_a"}],"contact":{"phones":[{"value":"+15550100"},{"value":"+15550101","sources":["imessage","sms",7]},{"value":"+15550102","sources":"bad"},{"value":"+15550103","sources":[]}],"emails":[{"value":"a@example.test","sources":["contact"]}]}}"#)
         }
         let d = try await comms.thread(id: "th_1")
         XCTAssertEqual(d.contact?.phones.first?.value, "+15550100")
-        XCTAssertEqual(d.contact?.emails, [])
+        // Sources ride along; absent, empty or malformed ones are nil and never drop the number.
+        XCTAssertEqual(d.contact?.phones.map(\.sources), [nil, ["imessage", "sms"], nil, nil])
+        XCTAssertEqual(d.contact?.emails, [CommsContactPoint(value: "a@example.test", sources: ["contact"])])
         XCTAssertEqual(d.members.first?.personId, "p_a")
         XCTAssertNil(d.thread.status)
     }

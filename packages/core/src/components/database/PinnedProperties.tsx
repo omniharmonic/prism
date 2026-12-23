@@ -64,7 +64,7 @@ export function CustomizeProperties({ tags, schemas, onSave }: {
   return (
     <>
       <button ref={anchor} type="button" className="db-ghost focus-ring" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <SlidersHorizontal size={13} aria-hidden="true" /> Customize…
+        <SlidersHorizontal size={14} aria-hidden="true" /> Customize…
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Customize properties" width={340}>
         {tags.length > 1 && (
@@ -87,7 +87,7 @@ export function CustomizeProperties({ tags, schemas, onSave }: {
                 onDragEnd={() => setDragging(null)}
                 onDragOver={(e) => { if (dragging && on && dragging !== p.key) e.preventDefault(); }}
                 onDrop={(e) => { e.preventDefault(); if (dragging && on) move(dragging, index); setDragging(null); }}>
-                <span className="db-pin-grip" aria-hidden="true">{on && <GripVertical size={13} />}</span>
+                <span className="db-pin-grip" aria-hidden="true">{on && <GripVertical size={14} />}</span>
                 <label className="db-pin-check">
                   <input type="checkbox" checked={on} disabled={!on && full} aria-label={`Show ${p.label} at top`}
                     onChange={(e) => save(e.target.checked ? [...pinned, p.key] : pinned.filter((k) => k !== p.key), e.target.checked ? `${p.label} is shown at the top` : `${p.label} is no longer shown at the top`)} />
@@ -95,8 +95,8 @@ export function CustomizeProperties({ tags, schemas, onSave }: {
                 </label>
                 {on && (
                   <span className="db-pin-moves">
-                    <button type="button" className="focus-ring" aria-label={`Move ${p.label} up`} aria-disabled={index === 0} onClick={() => move(p.key, index - 1)}><ArrowUp size={13} aria-hidden="true" /></button>
-                    <button type="button" className="focus-ring" aria-label={`Move ${p.label} down`} aria-disabled={index === pinned.length - 1} onClick={() => move(p.key, index + 1)}><ArrowDown size={13} aria-hidden="true" /></button>
+                    <button type="button" className="focus-ring" aria-label={`Move ${p.label} up`} aria-disabled={index === 0} onClick={() => move(p.key, index - 1)}><ArrowUp size={14} aria-hidden="true" /></button>
+                    <button type="button" className="focus-ring" aria-label={`Move ${p.label} down`} aria-disabled={index === pinned.length - 1} onClick={() => move(p.key, index + 1)}><ArrowDown size={14} aria-hidden="true" /></button>
                   </span>
                 )}
               </li>

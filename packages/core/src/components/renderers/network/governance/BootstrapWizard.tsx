@@ -163,7 +163,7 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
                 </Button>
               </div>
               <p style={{ ...sentence, margin: "6px 0 0" }}>{t.summary}</p>
-              <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: "6px 0 0" }}>{t.feel}</p>
+              <p style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)", margin: "6px 0 0" }}>{t.feel}</p>
             </div>
           ))}
         </div>
@@ -172,7 +172,7 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
       {/* ── step 2: argue with it ────────────────────────────────────────────── */}
       {step === 2 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }} data-testid="gov-wizard-step2">
-          <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0 }}>
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", margin: 0 }}>
             Starting from <b>{chosen?.name}</b>. Nothing here is fixed — change any of it before you save.
           </p>
 
@@ -255,7 +255,7 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {members.map((m, i) => (
                   <div key={`${m.subject}-${i}`} style={row}>
-                    <span style={{ fontSize: 13, color: "var(--text-primary)", minWidth: 220 }}>{m.subject}</span>
+                    <span style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", minWidth: 220 }}>{m.subject}</span>
                     <select
                       value={m.role}
                       onChange={(e) => setMembers((cur) => cur.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))}
@@ -316,7 +316,7 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
             <Button variant="ghost" onClick={() => setStep(1)}>
               Back
             </Button>
-            <Button variant="primary" loading={busy} onClick={() => void applyDraft()} icon={<ArrowRight size={13} />} data-testid="gov-wizard-save">
+            <Button variant="primary" loading={busy} onClick={() => void applyDraft()} icon={<ArrowRight size={14} />} data-testid="gov-wizard-save">
               Save draft &amp; review
             </Button>
           </div>
@@ -347,8 +347,8 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
             <Field text="Readiness">
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 {checks.map((c) => (
-                  <div key={c.text} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }} data-testid="gov-ratify-check">
-                    {c.ok ? <CheckIcon size={13} color="var(--color-success, #2e7d32)" /> : <X size={13} color="var(--color-danger, #c0392b)" />}
+                  <div key={c.text} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", color: "var(--text-primary)" }} data-testid="gov-ratify-check">
+                    {c.ok ? <CheckIcon size={14} color="var(--color-success, #2e7d32)" /> : <X size={14} color="var(--color-danger, #c0392b)" />}
                     {c.text}
                   </div>
                 ))}
@@ -361,8 +361,8 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
               <Field text="The server refused to ratify this constitution">
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   {problems.map((p) => (
-                    <div key={p} style={{ display: "flex", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }}>
-                      <X size={13} color="var(--color-danger, #c0392b)" /> {p}
+                    <div key={p} style={{ display: "flex", gap: 6, fontSize: "var(--text-sm)", color: "var(--text-primary)" }}>
+                      <X size={14} color="var(--color-danger, #c0392b)" /> {p}
                     </div>
                   ))}
                 </div>
@@ -373,14 +373,14 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
           <div style={{ ...subCard, borderColor: "var(--color-warning, #f57c00)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
               <Lock size={14} />
-              <strong style={{ fontSize: 13.5, color: "var(--text-primary)" }}>Ratifying cannot be undone</strong>
+              <strong style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)" }}>Ratifying cannot be undone</strong>
             </div>
             <p style={{ ...sentence, margin: "0 0 10px" }}>
               From the moment you ratify, nobody can change these rules directly — not another admin, not you. Every
               change, including switching governance back off, needs an amendment that clears the rule above. If the
               people who can approve amendments become unreachable, the constitution stays exactly as it is.
             </p>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, cursor: "pointer", color: "var(--text-primary)" }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", cursor: "pointer", color: "var(--text-primary)" }}>
               <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} data-testid="gov-ratify-understood" />
               I understand this is one-way.
             </label>
@@ -395,7 +395,7 @@ export function BootstrapWizard({ ctx }: { ctx: GovCtx }) {
               loading={busy}
               disabled={!understood || !allGreen}
               onClick={() => void ratify()}
-              icon={<Lock size={13} />}
+              icon={<Lock size={14} />}
               data-testid="gov-ratify"
             >
               Enable &amp; lock

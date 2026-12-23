@@ -185,20 +185,20 @@ export function HumanSuggestionComposer({
           width: "min(340px, calc(100vw - 16px))",
         }),
         padding: 12,
-        borderRadius: 12,
+        borderRadius: "var(--radius-lg)",
         border: "1px solid var(--glass-border)",
         background: "var(--bg-surface, #1a1a1f)",
         boxShadow: "0 12px 32px rgba(0,0,0,0.3)",
         display: "grid",
         gap: 10,
-        fontSize: 13,
+        fontSize: "var(--text-sm)",
         color: "var(--text-primary)",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <strong style={{ fontSize: 13 }}>{kind === "comment" ? "Comment" : "Suggest an edit"}</strong>
+        <strong style={{ fontSize: "var(--text-sm)" }}>{kind === "comment" ? "Comment" : "Suggest an edit"}</strong>
         <button type="button" aria-label="Close" onClick={onClose} style={{ border: 0, background: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}>
-          <X size={15} />
+          <X size={16} />
         </button>
       </div>
       {anchor ? (
@@ -220,7 +220,7 @@ export function HumanSuggestionComposer({
               aria-checked={action === a.id}
               disabled={!!pending}
               onClick={() => setAction(a.id)}
-              style={{ minHeight: 30, padding: "4px 9px", borderRadius: 7, fontSize: 12, cursor: "pointer", border: `1px solid ${action === a.id ? "var(--color-accent)" : "var(--glass-border)"}`, background: action === a.id ? "color-mix(in srgb, var(--color-accent) 12%, transparent)" : "transparent", color: action === a.id ? "var(--color-accent)" : "var(--text-secondary)", fontWeight: action === a.id ? 600 : 500 }}
+              style={{ minHeight: 30, padding: "4px 9px", borderRadius: "var(--radius-md)", fontSize: "var(--text-caption)", cursor: "pointer", border: `1px solid ${action === a.id ? "var(--color-accent)" : "var(--glass-border)"}`, background: action === a.id ? "color-mix(in srgb, var(--color-accent) 12%, transparent)" : "transparent", color: action === a.id ? "var(--color-accent)" : "var(--text-secondary)", fontWeight: action === a.id ? 600 : 500 }}
             >
               {a.label}
             </button>
@@ -243,7 +243,7 @@ export function HumanSuggestionComposer({
               }
             }}
             placeholder={action === "replace" ? "Replace with…" : "Text to insert…"}
-            style={{ minHeight: 36, fontSize: 16, padding: "6px 10px", borderRadius: 8, border: "1px solid var(--glass-border)", background: "var(--glass, transparent)", color: "var(--text-primary)", outline: "none" }}
+            style={{ minHeight: 36, fontSize: 16, padding: "6px 10px", borderRadius: "var(--radius-md)", border: "1px solid var(--glass-border)", background: "var(--glass, transparent)", color: "var(--text-primary)", outline: "none" }}
           />
         ) : (
           <textarea
@@ -258,20 +258,20 @@ export function HumanSuggestionComposer({
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit(false);
             }}
             placeholder="Add a comment…"
-            style={{ resize: "vertical", fontSize: 16, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--glass-border)", background: "var(--glass, transparent)", color: "var(--text-primary)", outline: "none" }}
+            style={{ resize: "vertical", fontSize: 16, padding: "8px 10px", borderRadius: "var(--radius-md)", border: "1px solid var(--glass-border)", background: "var(--glass, transparent)", color: "var(--text-primary)", outline: "none" }}
           />
         ))}
-      {single && anchor && <p style={{ margin: 0, fontSize: 12, color: "var(--text-muted)" }}>One paragraph at a time, a single line. An editor reviews it before it changes the page.</p>}
-      {problem && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "var(--color-danger, #ef4444)" }}>{problem}</p>}
-      {error && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "var(--color-danger, #ef4444)" }}>{error}</p>}
+      {single && anchor && <p style={{ margin: 0, fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>One paragraph at a time, a single line. An editor reviews it before it changes the page.</p>}
+      {problem && <p role="alert" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-danger, #ef4444)" }}>{problem}</p>}
+      {error && <p role="alert" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-danger, #ef4444)" }}>{error}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
         {!anchor && !pending && (
-          <button type="button" onClick={() => void capture()} style={{ minHeight: 32, padding: "5px 10px", borderRadius: 7, border: "1px solid var(--glass-border)", background: "transparent", color: "var(--text-primary)", cursor: "pointer", fontSize: 12.5 }}>
+          <button type="button" onClick={() => void capture()} style={{ minHeight: 32, padding: "5px 10px", borderRadius: "var(--radius-md)", border: "1px solid var(--glass-border)", background: "transparent", color: "var(--text-primary)", cursor: "pointer", fontSize: "var(--text-sm)" }}>
             Use current selection
           </button>
         )}
         {canRetry && pending ? (
-          <button type="button" disabled={busy} onClick={() => void submit(true)} style={{ minHeight: 32, padding: "5px 12px", borderRadius: 7, border: "none", background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", fontWeight: 600, cursor: "pointer", fontSize: 12.5 }}>
+          <button type="button" disabled={busy} onClick={() => void submit(true)} style={{ minHeight: 32, padding: "5px 12px", borderRadius: "var(--radius-md)", border: "none", background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", fontWeight: 600, cursor: "pointer", fontSize: "var(--text-sm)" }}>
             {busy ? "Retrying…" : "Retry"}
           </button>
         ) : (
@@ -279,7 +279,7 @@ export function HumanSuggestionComposer({
             type="button"
             disabled={busy || !anchor || !!problem || empty || !channel.ready}
             onClick={() => void submit(false)}
-            style={{ minHeight: 32, padding: "5px 12px", borderRadius: 7, border: "none", background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", fontWeight: 600, cursor: "pointer", fontSize: 12.5, opacity: busy || !anchor || !!problem || empty || !channel.ready ? 0.5 : 1 }}
+            style={{ minHeight: 32, padding: "5px 12px", borderRadius: "var(--radius-md)", border: "none", background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", fontWeight: 600, cursor: "pointer", fontSize: "var(--text-sm)", opacity: busy || !anchor || !!problem || empty || !channel.ready ? 0.5 : 1 }}
           >
             {busy ? "Sending…" : kind === "comment" ? "Comment" : "Suggest"}
           </button>

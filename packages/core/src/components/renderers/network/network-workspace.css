@@ -3,7 +3,7 @@
 .network-workspace-header { grid-column:1/-1; padding:20px 24px 16px; border-bottom:1px solid var(--glass-border); }
 .network-workspace-nav { min-height:0; padding:16px 12px; overflow:auto; background:var(--material-solid,var(--bg-sidebar)); border-right:1px solid var(--glass-border); }
 .network-workspace-nav .prism-tabs { display:flex; flex-direction:column; gap:4px; box-shadow:none; overflow:visible; }
-.network-workspace-nav .prism-tab { justify-content:flex-start; width:100%; min-height:44px; padding:0 12px; border:0; border-radius:8px; text-align:left; transition:background var(--motion-fast,120ms),color var(--motion-fast,120ms); }
+.network-workspace-nav .prism-tab { justify-content:flex-start; width:100%; min-height:44px; padding:0 12px; border:0; border-radius:var(--control-radius); text-align:left; transition:background var(--motion-fast,var(--motion-fast)),color var(--motion-fast,var(--motion-fast)); }
 .network-workspace-nav .prism-tab[aria-selected="true"] { background:var(--glass-hover); }
 .network-workspace-content { min-height:0; min-width:0; overflow:auto; padding:20px 24px 32px; }
 @media(max-width:767px) {

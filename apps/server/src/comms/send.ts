@@ -611,5 +611,7 @@ export async function capabilitiesBody(creds: MatrixCreds | null): Promise<Recor
     send: { enabled, maxAttachmentBytes: await maxAttachmentBytes(enabled ? creds : null) },
     // Omni in Comms (Phase 4): the client shows @Omni, drafts and Needs you only when this is true.
     omni: { enabled: config.commsEnabled && config.commsOmniEnabled && omniConfig.enabled() },
+    // Link previews (comms/link-previews.ts): the app offers "Show link previews" only when true.
+    linkPreviews: { enabled: config.commsLinkPreviewsEnabled },
   };
 }

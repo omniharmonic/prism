@@ -10,6 +10,9 @@ import { canonicalTagsStrict } from "./tags";
 import { config, type VaultEntry } from "./config";
 import { resolveVaultEntry } from "./db";
 import { shapeMetadata } from "./vault-shapes";
+import { mergeTagRows, vaultHasTypes } from "@prism/core/vault-types";
+import { wholeLists } from "@prism/core/list-all";
+import { fetchWithLinks, normalizeEcho, replaceObjectFields } from "@prism/core/vault-links";
 
 export interface Note {
   id: string;
@@ -49,11 +52,20 @@ export interface NoteLinkInput {
 /** Path-conflict mode for `createNote` (vault#555). */
 export type IfExists = "error" | "ignore" | "update" | "replace";
 
-/** A hydrated link as `include_links` returns it (extra summary fields ignored). */
+/** One link, flat, as vault 0.7.x returns it. This client gives the same from 0.9 (`@prism/core/vault-links`). */
 export interface NoteLink {
   sourceId: string;
   targetId: string;
   relationship: string;
+}
+
+/**
+ * Does this vault entry have Parachute 0.9's type API (`/api/types`)? The one shared
+ * probe (`@prism/core/vault-types`): a 404 means vault 0.7.x, where every schema read
+ * and write stays on `/api/tags` exactly as before.
+ */
+export function entryHasTypes(entry: Pick<VaultEntry, "url" | "vault" | "token">): Promise<boolean> {
+  return vaultHasTypes(`${entry.url}/vault/${entry.vault}/api`, fetchVault, { Authorization: `Bearer ${entry.token}` });
 }
 
 /**
@@ -175,27 +187,33 @@ export function vaultClient(vaultId?: string, opts: { /** Abort any single vault
     return resp;
   }
 
+  /** A list is always whole: vault 0.9 returns at most 1,000 notes and the rest is then read in
+   *  pages. A part is never handed out: workers create what they do not see in a list and remove
+   *  what is missing from it (2026-12-21: chats filed twice). */
+  const whole = wholeLists(req);
+
   return {
   async listNotes(opts: { tags?: string[]; pathPrefix?: string; limit?: number; includeContent?: boolean; includeLinks?: boolean; orderBy?: "updated_at" | "created_at"; includeMetadata?: string[] } = {}): Promise<Note[]> {
     const sp = new URLSearchParams({ limit: String(opts.limit ?? 50000), sort: "desc" });
-    if (opts.orderBy) sp.set("order_by", opts.orderBy);
+    // Creation time is the vault's own order; 0.7.x refuses it by name (400, "not indexed").
+    if (opts.orderBy && opts.orderBy !== "created_at") sp.set("order_by", opts.orderBy);
     if (opts.includeContent) sp.set("include_content", "true");
-    // Each note then carries `links` ({sourceId,targetId,relationship}[]), hydrated
-    // in a constant number of vault queries per page (vault ≥0.7.x).
-    if (opts.includeLinks) sp.set("include_links", "true");
     // Field-filtered metadata (vault ≥0.7.x `include_metadata=a,b`): the tree projection
     // needs ~4 keys, not every note's full metadata blob.
     if (opts.includeMetadata?.length) sp.set("include_metadata", opts.includeMetadata.join(","));
     if (opts.pathPrefix) sp.set("path_prefix", opts.pathPrefix);
     for (const t of sinkTags(opts.tags ?? [])) sp.append("tag", t);
-    return (await req(`/notes?${sp.toString()}`)).json() as Promise<Note[]>;
+    // Each note then carries ALL its `links` ({sourceId,targetId,relationship}[]), on
+    // vault 0.7.x and on 0.9, which groups them and cuts them short unless asked in slices.
+    if (opts.includeLinks) return (await fetchWithLinks(whole, apiBase(), "/notes", sp)).json() as Promise<Note[]>;
+    return (await whole(`/notes?${sp.toString()}`)).json() as Promise<Note[]>;
   },
 
   async getNote(id: string, opts?: { includeLinks?: boolean; /** false = a lean read: no body (and, with `includeMetadata`, only those metadata keys). */ includeContent?: boolean; includeMetadata?: string[] }): Promise<Note> {
     const sp = new URLSearchParams();
-    if (opts?.includeLinks) sp.set("include_links", "true");
     if (opts?.includeContent === false) sp.set("include_content", "false");
     if (opts?.includeMetadata?.length) sp.set("include_metadata", opts.includeMetadata.join(","));
+    if (opts?.includeLinks) return (await fetchWithLinks(req, apiBase(), `/notes/${encodeURIComponent(id)}`, sp)).json() as Promise<Note>;
     const q = sp.toString();
     return (await req(`/notes/${encodeURIComponent(id)}${q ? `?${q}` : ""}`)).json() as Promise<Note>;
   },
@@ -226,7 +244,7 @@ export function vaultClient(vaultId?: string, opts: { /** Abort any single vault
     if (params.tags !== undefined) body.tags = sinkTags(params.tags);
     if (params.links !== undefined) body.links = params.links;
     if (params.ifExists !== undefined) body.if_exists = params.ifExists;
-    return (await req(`/notes`, { method: "POST", body: JSON.stringify(body) })).json() as Promise<Note & { existed?: boolean }>;
+    return normalizeEcho((await (await req(`/notes`, { method: "POST", body: JSON.stringify(body) })).json()) as Note & { existed?: boolean });
   },
 
   async updateNote(
@@ -252,7 +270,7 @@ export function vaultClient(vaultId?: string, opts: { /** Abort any single vault
     }
     if (params.ifUpdatedAt !== undefined) body.if_updated_at = params.ifUpdatedAt;
     if (body.if_updated_at === undefined) body.force = true;
-    return (await req(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) })).json() as Promise<Note>;
+    return normalizeEcho((await (await req(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(replaceObjectFields(body)) })).json()) as Note);
   },
 
   async addTags(id: string, tags: string[]): Promise<void> {
@@ -301,9 +319,15 @@ export function vaultClient(vaultId?: string, opts: { /** Abort any single vault
     return (await req(`/notes?${sp.toString()}`)).json() as Promise<Note[]>;
   },
 
+  /** Every tag with its count. On Parachute 0.9 `/tags` lists plain tags only, so the
+   *  types (`/types`, every name with fields) are merged in; 0.7.x is unchanged. */
   async getTags(): Promise<Array<{ tag: string; count: number }>> {
-    const raw = (await req(`/tags`)).json() as Promise<Array<{ name?: string; tag?: string; count: number }>>;
-    return (await raw).map((t) => ({ tag: t.tag ?? t.name ?? "", count: t.count }));
+    type Row = { name?: string; tag?: string; count: number };
+    const [tags, types] = await Promise.all([
+      req(`/tags`).then((r) => r.json() as Promise<Row[]>),
+      entryHasTypes(entry).then((has) => (has ? req(`/types`).then((r) => r.json() as Promise<Row[]>) : [])),
+    ]);
+    return mergeTagRows(tags, types).map((t) => ({ tag: t.tag ?? t.name ?? "", count: t.count }));
   },
 
   /** Vault reachability. BOUNDED: a vault that does not answer within

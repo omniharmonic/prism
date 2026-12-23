@@ -17,6 +17,7 @@ import { detectDuplicates, type DuplicatePair } from "./people-merge";
 import { PERSON_IDENTITY_KEYS } from "./people-metadata";
 import { cachedDerived, cachedPeople, invalidatePeople } from "./people-cache";
 import { docNameFor, isDocLive, markReconciled } from "./collab";
+import { withoutNotDuplicates } from "./people-not-duplicates";
 
 /** A vault client whose every call is abandoned after PEOPLE_VAULT_TIMEOUT_MS. */
 export const peopleVault = (vaultId: string) => vaultClient(vaultId, { timeoutMs: config.peopleVaultTimeoutMs });
@@ -25,8 +26,13 @@ export const peopleVault = (vaultId: string) => vaultClient(vaultId, { timeoutMs
 export const loadPeopleListing = (vaultId: string) => (): Promise<Note[]> => peopleVault(vaultId).listNotes({ tags: ["person"], includeLinks: true, includeMetadata: PERSON_IDENTITY_KEYS });
 export const peopleListing = (vaultId: string, fresh = false): Promise<Note[]> => cachedPeople(vaultId, loadPeopleListing(vaultId), { fresh });
 
-/** Detected duplicate pairs: one detection per cached listing. */
-export const duplicatePairs = (vaultId: string): Promise<DuplicatePair[]> => cachedDerived(vaultId, loadPeopleListing(vaultId), "duplicates", detectDuplicates);
+/**
+ * Detected duplicate pairs: one detection per cached listing, minus the pairs the
+ * owner ruled "not the same person" (read fresh on every call, so a decision
+ * applies at once, without waiting for the cache).
+ */
+export const duplicatePairs = async (vaultId: string): Promise<DuplicatePair[]> =>
+  withoutNotDuplicates(vaultId, await cachedDerived(vaultId, loadPeopleListing(vaultId), "duplicates", detectDuplicates));
 
 /** The job's pacing, time-outs and limits from config — the same for a run the owner starts and a scheduled one. */
 export const linkJobTuning = () => ({

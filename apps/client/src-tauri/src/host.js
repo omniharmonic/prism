@@ -303,11 +303,14 @@
   // may not have mounted yet), and announced with a payload-free DOM event so
   // the path can only come from this frozen object. Kept in memory only: a
   // link that nobody took before a reload is the shell's to deliver again.
+  // Returns true when this page has the path: the shell keeps a link until a
+  // page says so (links.rs), so one handed to a page on its way out is not lost.
   var pendingLink = null;
   function openLink(path) {
-    if (typeof path !== "string" || path.length > 256 || path.charAt(0) !== "/") return;
+    if (typeof path !== "string" || path.length > 256 || path.charAt(0) !== "/") return false;
     pendingLink = path;
     window.dispatchEvent(new CustomEvent("prism:open-link"));
+    return true;
   }
   function takePendingLink() {
     var p = pendingLink;

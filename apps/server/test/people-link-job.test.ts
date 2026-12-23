@@ -518,7 +518,8 @@ test("owner phase: unresolved owner does nothing; its tombstones' links come hom
   const o = await runJob(v, { dryRun: false, owner: { ...OWNER, emails: ["owner@example.test", "second@owner.test"], person: "vault/people/Owner Person" } });
   assert.deepEqual(v.out("k9"), ["assigned-to->p-owner"], "the owner's tombstone gave its link back");
   assert.equal(o.report.owner.extra.ownerTombstones, 1);
-  assert.deepEqual(v.notes.get("p-owner")!.metadata!.channels, { matrix: "@telegram_5559999:h.test", email: ["second@owner.test"] }, "the complete channels object, appended to");
+  assert.deepEqual(v.notes.get("p-owner")!.metadata!.channels, { matrix: "@telegram_5559999:h.test" }, "channels untouched: the address went to emails");
+  assert.deepEqual(v.notes.get("p-owner")!.metadata!.emails, ["alias@owner.test", "second@owner.test"], "the owner's second address appended to emails");
   assert.deepEqual(v.out("th9"), ["messages-with->p-blake"], "a puppet id inherited from the owner's stub never links the owner");
   assert.deepEqual(o.report.threads.queuedByReason, { "name-only": 3 }, "th5, th6 and th10's counterparts — never a row asking whether a nickname is the owner");
   assert.ok((o.report.threads.skipped.owner ?? 0) >= 1);
@@ -786,4 +787,24 @@ test("owner route: set / get / clear the owner person per vault; only a live per
 
   assert.equal((await adminApi.request("/people/owner", { method: "DELETE", headers: owner() })).status, 200);
   assert.equal((await get()).configured.source, "env");
+});
+
+test("email-cc: the emails phase links exact Cc addresses (never twice, never the owner or a role mailbox), and excludeCc turns it off", async () => {
+  const mk = () => {
+    const v = new MemVault();
+    seed(v);
+    v.put(person("p-cora", "Cora Lane", { email: "cora@example.test" }));
+    v.put({ id: "ecc", path: "vault/messages/email/cc", tags: ["email"], metadata: { from: "owner@example.test", to: "cora@example.test", cc: "Alex Example <alex@example.test>, cora@example.test, owner@example.test, team@acme.test", labels: ["INBOX", "DIRECT"] } });
+    return v;
+  };
+  const v = mk();
+  const j = await runJob(v, { dryRun: false, phases: ["emails"] });
+  assert.deepEqual(v.out("ecc").sort(), ["email-cc->p-alex", "email-to->p-cora"]);
+  assert.ok((j.report.emails.skipped["role-address-claimed"] ?? 0) >= 1, "the claimed role mailbox in Cc is counted, not linked");
+  const again = await runJob(v, { dryRun: false, phases: ["emails"] });
+  assert.deepEqual(v.out("ecc").sort(), ["email-cc->p-alex", "email-to->p-cora"], "idempotent");
+  assert.equal(again.report.emails.wouldLink, 0);
+  const off = mk();
+  await runJob(off, { dryRun: false, phases: ["emails"], excludeCc: true });
+  assert.deepEqual(off.out("ecc"), ["email-to->p-cora"]);
 });

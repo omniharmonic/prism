@@ -68,8 +68,8 @@ const one = (v: unknown): string[] => (typeof v === "string" && v.length > 0 ? [
  * (they are on the card) and are passed to the script explicitly, so they are bound too:
  * a note edited after approval cannot change what is sent.
  */
-export function emailSendDigest(kind: "email" | "email-reply", p: Record<string, unknown>): string {
-  return sendDigest("email", [
+export function emailSendDigest(kind: "email" | "email-reply", p: Record<string, unknown>, attach: ReadonlyArray<string> = []): string {
+  const fields: Array<readonly [string, ReadonlyArray<string>]> = [
     ["to", kind === "email" ? strs(p.to) : strs(p.expectTo)],
     ["cc", strs(p.cc)],
     ["subject", one(p.subject)],
@@ -77,7 +77,13 @@ export function emailSendDigest(kind: "email" | "email-reply", p: Record<string,
     ["in_reply_to", kind === "email-reply" ? one(p.inReplyTo) : []],
     ["references", kind === "email-reply" ? one(p.references) : []],
     ["body", one(p.body)],
-  ]);
+  ];
+  // `attach`: the raw `--attach` argv values (draft-attachments.ts `attachArgs`), in order: each names one
+  // file's path, sha256, size, name and type. Hashed ONLY when there is at least one, after the body: a draft
+  // without attachments keeps the digest it always had (an older proton_send.py still verifies it), and one
+  // with attachments can never share a digest with one without.
+  if (attach.length) fields.push(["attachments", attach]);
+  return sendDigest("email", fields);
 }
 /** Digest of an approved tweet, exactly as omni_tweet_send.py receives it. */
 export const tweetSendDigest = (text: string): string => sendDigest("tweet", [["text", [text]]]);

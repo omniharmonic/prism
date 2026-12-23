@@ -11,8 +11,9 @@ import { config } from "../src/config";
 import { resolveVaultEntry } from "../src/db";
 import { putSecret } from "../src/secrets";
 import { issueDeviceToken } from "../src/auth/device";
-import { mintMediaToken, setCommsMediaFetcherForTests, clampThumb, MEDIA_TOKEN_BUCKET_MS } from "../src/comms/media";
-import { withIdentityEncoding } from "../src/comms/media-route";
+import { mintMediaToken, setCommsMediaFetcherForTests, clampThumb, MEDIA_TOKEN_BUCKET_MS, vaultAttachmentRef, parseVaultRef, isMediaRef, verifyMediaToken } from "../src/comms/media";
+import { setDraftMediaDepsForTests } from "../src/comms/omni-media";
+import { withIdentityEncoding, setVaultHeadersTimeoutForTests } from "../src/comms/media-route";
 import { consumeRateLimit } from "../src/middleware/ratelimit";
 import { MatrixClient } from "../src/worker/matrix";
 import { resetDb, makeSession, sessionCookie } from "./helpers";
@@ -430,4 +431,141 @@ test("?format=m4a: playable audio passes unchanged; no ffmpeg → 503 transcode_
   try { left = readdirSync(dir).filter((f) => !f.endsWith(".m4a")); } catch { /* no dir */ }
   assert.deepEqual(left, []);
   await _clearAudioCacheForTests();
+});
+
+// ── Omni media from the vault (vault://attachment/<id>) ─────────────────────────────────────
+
+const VID = "a_AAAAAAAAAAAAAAAAAAAAAA";
+const PNG_BYTES = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(300, 5)]);
+
+test("a vault ref round-trips; a malformed one is not a media ref", () => {
+  const ref = vaultAttachmentRef(VID)!;
+  assert.equal(ref, `vault://attachment/${VID}`);
+  assert.equal(parseVaultRef(ref), VID);
+  assert.ok(isMediaRef(ref));
+  for (const bad of ["vault://attachment/../x", "vault://attachment/a_short", `vault://attachment/${VID}x`, `vault://attachment/${VID}/`, `vault://attachment/${VID}?x=1`, "vault://other/" + VID, `VAULT://attachment/${VID}`, ""]) {
+    assert.equal(parseVaultRef(bad), null, bad);
+    assert.ok(!isMediaRef(bad), bad);
+  }
+  assert.equal(vaultAttachmentRef("../x"), null);
+  assert.equal(vaultAttachmentRef("a_short"), null);
+  assert.throws(() => mintMediaToken("vault://attachment/../x", { email: config.ownerEmail }));
+});
+
+test("a vault token is bound to the device like an mxc one", () => {
+  const a = issueDeviceToken(config.ownerEmail, "A", "omni-native");
+  const b = issueDeviceToken(config.ownerEmail, "B", "omni-native");
+  const token = mintMediaToken(vaultAttachmentRef(VID)!, { email: config.ownerEmail, deviceId: a.id });
+  const ok = verifyMediaToken(token, { deviceId: a.id });
+  assert.ok(ok.ok && ok.claims.mxc === `vault://attachment/${VID}`);
+  assert.deepEqual(verifyMediaToken(token, { deviceId: b.id }), { ok: false, status: 403 });
+  assert.deepEqual(verifyMediaToken(token, {}), { ok: false, status: 403 });
+});
+
+type Opened = { range: string | null }[];
+function fakeVault(files: Record<string, { bytes: Buffer; path?: string | null; trashed?: boolean }>, opened: Opened = []): void {
+  setDraftMediaDepsForTests({
+    async readAttachment(id) {
+      const f = files[id];
+      if (!f) return null;
+      return { row: { id, name: "p.png", mime: "image/png", size: f.bytes.length, status: "live" as never, vault_id: "v" }, note: f.path === null ? null : { path: f.path ?? "Omni/Media/p", trashed: !!f.trashed } };
+    },
+    async openBytes(row, range) {
+      opened.push({ range });
+      const all = files[row.id]!.bytes;
+      const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
+      if (!m) return new Response(new Uint8Array(all), { status: 200, headers: { "content-length": String(all.length), "content-type": "text/html" } });
+      const start = m[1] ? Number(m[1]) : Math.max(0, all.length - Number(m[2]));
+      const end = Math.min(m[1] && m[2] ? Number(m[2]) : all.length - 1, all.length - 1);
+      if (start >= all.length) return new Response(null, { status: 416 });
+      const part = all.subarray(start, end + 1);
+      return new Response(new Uint8Array(part), { status: 206, headers: { "content-length": String(part.length), "content-range": `bytes ${start}-${end}/${all.length}` } });
+    },
+  });
+}
+afterEach(() => setDraftMediaDepsForTests(null));
+const vaultToken = (id = VID, actor: { email: string; deviceId?: string } = { email: config.ownerEmail }) => mintMediaToken(vaultAttachmentRef(id)!, actor);
+
+test("a vault token serves the bytes with the sniffed type, hardened", async () => {
+  fakeVault({ [VID]: { bytes: PNG_BYTES } });
+  const r = await get(vaultToken());
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "image/png", "typed by the bytes, not the vault's header");
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(r.headers.get("content-security-policy"), "default-src 'none'; sandbox");
+  assert.equal(r.headers.get("content-disposition"), null);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), PNG_BYTES);
+  assert.equal(calls.length, 0, "no Matrix call");
+});
+
+test("a vault token honours Range with 206 and still sniffs from the head", async () => {
+  const opened: Opened = [];
+  fakeVault({ [VID]: { bytes: PNG_BYTES } }, opened);
+  const r = await get(vaultToken(), { ...sessionHeaders(), range: "bytes=10-19" });
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get("content-type"), "image/png");
+  assert.equal(r.headers.get("content-range"), `bytes 10-19/${PNG_BYTES.length}`);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), PNG_BYTES.subarray(10, 20));
+  assert.equal(opened.at(-1)!.range, "bytes=10-19");
+  assert.equal((await get(vaultToken(), { ...sessionHeaders(), range: `bytes=${PNG_BYTES.length + 5}-` })).status, 416);
+});
+
+test("unrecognised vault bytes are an inert download", async () => {
+  fakeVault({ [VID]: { bytes: Buffer.from("just some words, not a picture at all") } });
+  const r = await get(vaultToken());
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "application/octet-stream");
+  assert.equal(r.headers.get("content-disposition"), "attachment");
+  fakeVault({ [VID]: { bytes: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>") } });
+  assert.equal((await get(vaultToken())).status, 415);
+});
+
+test("unknown, trashed, note-less or non-Omni/Media attachments are 404", async () => {
+  const other = "a_BBBBBBBBBBBBBBBBBBBBBB", gone = "a_CCCCCCCCCCCCCCCCCCCCCC", nonote = "a_DDDDDDDDDDDDDDDDDDDDDD", unknown = "a_EEEEEEEEEEEEEEEEEEEEEE";
+  fakeVault({ [VID]: { bytes: PNG_BYTES, trashed: true }, [other]: { bytes: PNG_BYTES, path: "Notes/x" }, [nonote]: { bytes: PNG_BYTES, path: null }, [gone]: { bytes: PNG_BYTES } });
+  for (const id of [VID, other, nonote, unknown]) {
+    const r = await get(vaultToken(id));
+    assert.equal(r.status, 404, id);
+    assert.deepEqual(await r.json(), { error: "media_unavailable" });
+  }
+  assert.equal((await get(vaultToken(gone))).status, 200);
+});
+
+test("a vault token from another device is 403 and reads nothing", async () => {
+  const opened: Opened = [];
+  fakeVault({ [VID]: { bytes: PNG_BYTES } }, opened);
+  const a = issueDeviceToken(config.ownerEmail, "A", "omni-native");
+  const b = issueDeviceToken(config.ownerEmail, "B", "omni-native");
+  const token = vaultToken(VID, { email: config.ownerEmail, deviceId: a.id });
+  assert.equal((await get(token, { authorization: `Bearer ${b.token}` })).status, 403);
+  assert.equal(opened.length, 0);
+  assert.equal((await get(token, { authorization: `Bearer ${a.token}` })).status, 200);
+});
+
+test("a vault open that never answers is a 502 within the headers deadline, and a late body is cancelled", async () => {
+  let cancelled = false;
+  let release!: (r: Response | null) => void;
+  setDraftMediaDepsForTests({
+    async readAttachment(id) { return { row: { id, name: "p.png", mime: "image/png", size: 9, status: "live" as never, vault_id: "v" }, note: { path: "Omni/Media/p", trashed: false } }; },
+    openBytes: () => new Promise((res) => { release = res; }),
+  });
+  setVaultHeadersTimeoutForTests(30);
+  try {
+    const r = await get(vaultToken());
+    assert.equal(r.status, 502);
+    release(new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 200 }));
+    await new Promise((res) => setTimeout(res, 20));
+    assert.equal(cancelled, true);
+  } finally { setVaultHeadersTimeoutForTests(null); }
+});
+
+test("refresh never re-mints a vault token; an mxc token still refreshes", async () => {
+  fakeVault({ [VID]: { bytes: PNG_BYTES } });
+  const vault = mintMediaToken(vaultAttachmentRef(VID)!, { email: config.ownerEmail }, { now: Date.now() - 8 * 3_600_000 });
+  const live = mintMediaToken(vaultAttachmentRef(VID)!, { email: config.ownerEmail });
+  const mxc = mintMediaToken(MXC, { email: config.ownerEmail }, { now: Date.now() - 8 * 3_600_000 });
+  const out = ((await (await refresh([vault, live, mxc])).json()) as { tokens: Record<string, string | null> }).tokens;
+  assert.equal(out[vault], null);
+  assert.equal(out[live], null);
+  assert.ok(out[mxc]);
 });

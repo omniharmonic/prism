@@ -65,10 +65,10 @@ export function AccountMenu() {
           style={{ position: "absolute", left: 6, right: 6, bottom: "calc(100% + 4px)", padding: 4, borderRadius: "var(--radius-md)", border: "1px solid var(--border-subtle)", zIndex: 30 }}>
           <button type="button" role="menuitem" className={item} style={itemStyle}
             onClick={() => { setOpen(false); useUIStore.getState().setSettingsOpen(true); }}>
-            <Settings2 size={15} style={{ color: "var(--text-muted)" }} /> Settings
+            <Settings2 size={16} style={{ color: "var(--text-muted)" }} /> Settings
           </button>
           <button type="button" role="menuitem" className={item} style={itemStyle} disabled={busy} onClick={() => void signOut()}>
-            <LogOut size={15} style={{ color: "var(--text-muted)" }} /> {busy ? "Signing out…" : "Sign out"}
+            <LogOut size={16} style={{ color: "var(--text-muted)" }} /> {busy ? "Signing out…" : "Sign out"}
           </button>
         </div>
       )}

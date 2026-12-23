@@ -12,6 +12,7 @@
  * page (`DatabaseBlock` → `<DatabasePage embedded>`): a compact header linking to
  * the database, the chosen view first, and everything else unchanged.
  */
+import { LoadingRows } from "../ui/Skeleton";
 import "./database.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -427,9 +428,9 @@ export function DatabasePage({ note, readOnly, embedded }: RendererProps & {
       {embedded ? (
         <header className="db-block-head">
           <button type="button" className="db-block-title focus-ring" onClick={() => openFull({ id: note.id, path: note.path, metadata: { ...(note.metadata ?? {}), prism_type: "database" }, tags: note.tags ?? [], createdAt: note.createdAt, updatedAt: note.updatedAt })}>
-            <span aria-hidden="true">{typeof note.metadata?.icon === "string" ? note.metadata.icon : <Database size={15} />}</span>
+            <span aria-hidden="true">{typeof note.metadata?.icon === "string" ? note.metadata.icon : <Database size={16} />}</span>
             {title}
-            <ArrowUpRight size={13} aria-hidden="true" className="db-muted-icon" />
+            <ArrowUpRight size={14} aria-hidden="true" className="db-muted-icon" />
           </button>
         </header>
       ) : (
@@ -519,7 +520,7 @@ export function DatabasePage({ note, readOnly, embedded }: RendererProps & {
               <p role="status" className="db-refresh-note">These pages could not be refreshed. Showing what was last loaded. <button type="button" className="db-ghost" onClick={() => void rowsQuery.refetch()}>Try again</button></p>
             )}
             {rowsQuery.isLoading ? (
-              <div className="db-state" role="status">Loading pages…</div>
+              <LoadingRows label="Loading pages…" rows={6} className="db-loading" />
             ) : rowsQuery.isError && !rowsQuery.data ? (
               <div className="db-state" role="alert"><h2>Pages could not be loaded</h2><p>Check your connection and try again.</p><button type="button" className="db-control" onClick={() => void rowsQuery.refetch()}>Retry</button></div>
             ) : !rows.length && view.type !== "calendar" && view.type !== "board" ? (
@@ -624,7 +625,7 @@ function SetupDatabase({ canEdit, onPick, onImport }: { canEdit: boolean; onPick
       <input list="db-setup-tags" className="db-control" aria-label="Source tag" placeholder="Tag, e.g. task" value={value} onChange={(e) => setValue(e.target.value)} />
       <datalist id="db-setup-tags">{tags.map((t) => <option key={t.tag} value={t.tag}>{t.count}</option>)}</datalist>
       <button type="submit" className="db-primary" disabled={!value.trim()}>Create database</button>
-      {onImport && <button type="button" className="db-ghost" onClick={onImport}><Upload size={13} aria-hidden="true" /> Or import a CSV as its rows…</button>}
+      {onImport && <button type="button" className="db-ghost" onClick={onImport}><Upload size={14} aria-hidden="true" /> Or import a CSV as its rows…</button>}
     </form>
   );
 }

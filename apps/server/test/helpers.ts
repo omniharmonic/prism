@@ -462,7 +462,14 @@ export function installFakeVault(): FakeVault {
           existing.tags = [...set];
         }
         if (typeof b.content === "string") existing.content = b.content;
-        if (b.metadata && typeof b.metadata === "object") existing.metadata = mergeMetadata(existing.metadata, b.metadata as Record<string, unknown>);
+        if (b.metadata && typeof b.metadata === "object") {
+          existing.metadata = mergeMetadata(existing.metadata, b.metadata as Record<string, unknown>);
+          // Vault 0.9: a field named here is stored as sent (`null` still deletes it), never merged into.
+          for (const k of Array.isArray(b.replace_fields) ? (b.replace_fields as string[]) : []) {
+            const v = (b.metadata as Record<string, unknown>)[k];
+            if (v !== undefined && v !== null) existing.metadata[k] = structuredClone(v);
+          }
+        }
         if (typeof b.path === "string") existing.path = vaultPath(b.path);
         existing.updatedAt = new Date(2026, 5, 1, 0, 0, seq++).toISOString();
         return json(existing);
@@ -498,14 +505,16 @@ export function resetDb(): void {
       "DELETE FROM github_sync_configs; DELETE FROM notion_db_sync_configs; DELETE FROM sync_audit;" +
       "DELETE FROM identity_candidates;" + // created by src/identity-store.ts (imported above)
       "DELETE FROM people_agent_decisions; DELETE FROM people_merge_recommendations;" + // src/people-agent-store.ts
+      "DELETE FROM people_not_duplicates;" + // src/people-not-duplicates.ts
       "DELETE FROM page_preferences;" +
       "DELETE FROM block_append_receipts;" + // src/pages.ts, src/routes/blocks.ts
       "DELETE FROM comms_conversations; DELETE FROM comms_threads; DELETE FROM comms_thread_members; DELETE FROM comms_messages; DELETE FROM comms_events; DELETE FROM comms_timeline_cursors; DELETE FROM comms_timeline_windows; DELETE FROM comms_timeline_pending; DELETE FROM comms_edit_previews; DELETE FROM comms_owner_senders; DELETE FROM comms_owner_blocks; DELETE FROM comms_projection_evidence; DELETE FROM comms_conversation_members; DELETE FROM comms_sends; DELETE FROM comms_echo_ids; DELETE FROM comms_receipts;" + // src/db.ts comms projection + send ledger
       "DELETE FROM comms_read_markers; DELETE FROM comms_thread_verdicts; DELETE FROM comms_notify_log; DELETE FROM comms_apns_tokens;" + // Sprint Task 1 read state + notifications
       "DELETE FROM comms_folders; DELETE FROM comms_folder_members; DELETE FROM comms_status_undo;" + // Sprint Task 9 folders + status undo
-      "DELETE FROM comms_thread_redirects; DELETE FROM comms_forum_threads; DELETE FROM comms_forum_cursors; DELETE FROM comms_forum_merge_log; DELETE FROM comms_topic_read_markers; DELETE FROM comms_omni_dismissed;" + // Telegram forums
+      "DELETE FROM comms_thread_redirects; DELETE FROM comms_forum_threads; DELETE FROM comms_forum_cursors; DELETE FROM comms_forum_merge_log; DELETE FROM comms_topic_read_markers; DELETE FROM comms_omni_dismissed; DELETE FROM comms_omni_links;" + // Telegram forums
       "DELETE FROM comms_email_messages; DELETE FROM comms_email_sent;" + // Task 3 email (final review M6)
       "DELETE FROM comms_search_rows; DELETE FROM comms_search_fts; DELETE FROM comms_search_sources; DELETE FROM comms_search_media; DELETE FROM comms_search_counts; DELETE FROM comms_tidy_ignored; DELETE FROM comms_tidy_actions;" + // Task 4 search + tidy
+      "DELETE FROM comms_link_candidates; DELETE FROM comms_link_previews;" + // link previews
       "DELETE FROM bluebubbles_seen; DELETE FROM bluebubbles_tapbacks; DELETE FROM bluebubbles_chats; DELETE FROM bluebubbles_chat_service; DELETE FROM bluebubbles_send;" + // src/db.ts BlueBubbles connector
       TRANSCRIPT_LINK_TABLES.map((t) => `DELETE FROM ${t};`).join(" "),
   );

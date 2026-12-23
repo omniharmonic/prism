@@ -79,7 +79,7 @@ export function OpenDocuments() {
         }}
       >
         <span>{openTabs.length} {openTabs.length === 1 ? "tab" : "tabs"}</span>
-        <ChevronDown size={15} />
+        <ChevronDown size={16} />
       </button>
       {open && (
         <dialog
@@ -93,7 +93,7 @@ export function OpenDocuments() {
             width: 420,
             maxWidth: "calc(100vw - 16px)",
             border: "1px solid var(--glass-border)",
-            borderRadius: 12,
+            borderRadius: "var(--radius-lg)",
             background: "var(--bg-base)",
             color: "var(--text-primary)",
             boxShadow: "0 16px 48px rgba(0,0,0,.2)",
@@ -144,7 +144,7 @@ export function OpenDocuments() {
                 aria-label="Close open documents"
                 onClick={() => setOpen(false)}
               >
-                <X size={17} />
+                <X size={18} />
               </button>
             </div>
             <label
@@ -199,7 +199,7 @@ export function OpenDocuments() {
                         className="flex w-4 shrink-0 justify-center"
                         style={{ color: "var(--text-secondary)" }}
                       >
-                        {active ? <Check size={15} /> : null}
+                        {active ? <Check size={16} /> : null}
                       </span>
                       <span
                         className="min-w-0 break-words"
@@ -226,7 +226,7 @@ export function OpenDocuments() {
                       disabled={index === 0}
                       onClick={(event) => move(tab.id, -1, event.currentTarget)}
                     >
-                      <ArrowUp size={15} />
+                      <ArrowUp size={16} />
                     </button>
                     <button
                       className="interactive focus-ring flex size-control shrink-0 items-center justify-center disabled:opacity-30"
@@ -235,7 +235,7 @@ export function OpenDocuments() {
                       disabled={index === openTabs.length - 1}
                       onClick={(event) => move(tab.id, 1, event.currentTarget)}
                     >
-                      <ArrowDown size={15} />
+                      <ArrowDown size={16} />
                     </button>
                     <button
                       className="interactive focus-ring flex size-control shrink-0 items-center justify-center"
@@ -247,7 +247,7 @@ export function OpenDocuments() {
                         search.current?.focus();
                       }}
                     >
-                      <X size={15} />
+                      <X size={16} />
                     </button>
                   </li>
                 );

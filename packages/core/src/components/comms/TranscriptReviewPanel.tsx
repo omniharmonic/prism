@@ -373,7 +373,7 @@ export function TranscriptReviewPanel({
       <div className="flex min-w-0 items-start gap-2">
         <button
           onClick={() => onOpen(item.id, item.title)}
-          className="focus-ring flex min-h-control min-w-0 flex-1 items-start gap-2 rounded-lg p-2 text-left text-sm"
+          className="focus-ring flex min-h-control min-w-0 flex-1 items-start gap-2 rounded-control p-2 text-left text-sm"
         >
           <FileText size={16} className="mt-0.5 shrink-0" />
           <span className="min-w-0 break-words [overflow-wrap:anywhere]">
@@ -391,9 +391,9 @@ export function TranscriptReviewPanel({
             onClick={() => begin(item, candidate ? "link" : "unlink")}
           >
             {candidate ? (
-              <Link2 size={15} aria-hidden="true" />
+              <Link2 size={16} aria-hidden="true" />
             ) : (
-              <Unlink size={15} aria-hidden="true" />
+              <Unlink size={16} aria-hidden="true" />
             )}
             <span className="sr-only">{candidate ? "Link" : "Unlink"}</span>
           </button>
@@ -483,14 +483,14 @@ export function TranscriptReviewPanel({
                   onChange={(event) => setSearch(event.target.value)}
                   disabled={busy || pending || !!draft}
                   placeholder="Search recordings…"
-                  className="min-h-control min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-xs"
+                  className="min-h-control min-w-0 flex-1 rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-xs"
                 />
                 <button
                   aria-label="Search transcripts"
                   className={control}
                   disabled={blocked || !!draft}
                 >
-                  <Search size={15} />
+                  <Search size={16} />
                 </button>
               </form>
               {data?.candidates.map((item) => row(item, true))}
@@ -560,7 +560,7 @@ export function TranscriptReviewPanel({
               required
               maxLength={500}
               rows={3}
-              className="w-full min-w-0 resize-y rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] p-2 text-sm"
+              className="w-full min-w-0 resize-y rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] p-2 text-sm"
               placeholder="Explain why this is the correct meeting…"
             />
           </div>
@@ -662,7 +662,7 @@ export function TranscriptReviewPanel({
                   readOnly
                   value={JSON.stringify(request.current)}
                   onFocus={(event) => event.currentTarget.select()}
-                  className="w-full min-w-0 rounded-lg border p-2 text-xs"
+                  className="w-full min-w-0 rounded-control border p-2 text-xs"
                   rows={5}
                 />
               )}
@@ -671,7 +671,7 @@ export function TranscriptReviewPanel({
         </div>
       )}
       {error && (
-        <p role="alert" className="text-xs text-[var(--color-error)]">
+        <p role="alert" className="text-xs text-[var(--color-danger)]">
           {error}
         </p>
       )}

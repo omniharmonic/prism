@@ -35,6 +35,7 @@
  */
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { fetchWholeList } from "@prism/core/list-all";
 import type { Note } from "../src/parachute";
 
 function arg(name: string): string | undefined {
@@ -87,7 +88,7 @@ async function main() {
       const sp = new URLSearchParams({ limit: "50000", sort: "desc" });
       if (opts.includeContent) sp.set("include_content", "true");
       for (const t of opts.tags ?? []) sp.append("tag", t);
-      const r = await fetch(`${base}/notes?${sp}`, { headers });
+      const r = await fetchWholeList((p) => fetch(base + p, { headers }), sp);
       if (!r.ok) throw new Error(`GET /notes → ${r.status}`);
       return (await r.json()) as Note[];
     },

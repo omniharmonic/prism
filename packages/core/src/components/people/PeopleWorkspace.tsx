@@ -14,6 +14,8 @@ import {
   Users,
 } from "lucide-react";
 import { useVaultClient } from "../../data/VaultClientContext";
+import { useHostServices } from "../../data/HostServicesContext";
+import { isDesktop } from "../../lib/platform";
 import { useAgentChatStore } from "../../lib/agent/chatStore";
 import { useUIStore } from "../../app/stores/ui";
 import { inferContentType } from "../../lib/schemas/content-types";
@@ -91,6 +93,8 @@ function PeopleView({
 }) {
   const client = useVaultClient();
   const openTab = useUIStore((s) => s.openTab);
+  // People review is the server owner's (host services exist for the owner only, on a server-backed shell).
+  const canReview = !!useHostServices() && !isDesktop;
   const [id, setId] = useState(initialId);
   const returnTarget = useRef<HTMLButtonElement | null>(null);
   const profileHeading = useRef<HTMLHeadingElement | null>(null);
@@ -215,9 +219,14 @@ function PeopleView({
           <header>
             <h1>People</h1>
             <p>Conversations and work, connected.</p>
+            {canReview && (
+              <button type="button" className={`${control} mt-3`} onClick={() => openTab("people-review", "People review", "people-review" as never)}>
+                Review duplicates and links
+              </button>
+            )}
           </header>
           <label className="prism-people-search">
-            <Search size={17} aria-hidden="true" />
+            <Search size={18} aria-hidden="true" />
             <span className="sr-only">Find people</span>
             <input
               value={search}
@@ -325,7 +334,7 @@ function PeopleView({
               {error && (
                 <p
                   role="alert"
-                  className="mb-4 text-sm text-[var(--color-error)]"
+                  className="mb-4 text-sm text-[var(--color-danger)]"
                 >
                   {error}
                 </p>
@@ -437,7 +446,7 @@ function PeopleView({
                                 </span>
                               )}
                             </span>
-                            <ChevronRight size={17} aria-hidden="true" />
+                            <ChevronRight size={18} aria-hidden="true" />
                           </button>
                         );
                       })}

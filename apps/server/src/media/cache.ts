@@ -85,6 +85,12 @@ export class DiskCache {
     await this.evict();
   }
 
+  /** Is `key` cached and unexpired right now? (In-memory index only; false before the index is loaded.) */
+  has(key: string): boolean {
+    const e = this.index.get(key);
+    return !!e && e.expiresAt > this.now();
+  }
+
   async get(key: string): Promise<{ meta: CacheMeta; body: Buffer } | null> {
     await this.ready();
     const e = this.index.get(key);

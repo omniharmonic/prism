@@ -212,10 +212,10 @@ function AmendmentComposer({ ctx }: { ctx: GovCtx }) {
         <button
           type="button"
           onClick={() => setAdvanced((a) => !a)}
-          style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "var(--text-secondary)", alignSelf: "flex-start" }}
+          style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", fontSize: "var(--text-caption)", color: "var(--text-secondary)", alignSelf: "flex-start" }}
           data-testid="gov-amend-advanced-toggle"
         >
-          {advanced ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Advanced: write the change as JSON
+          {advanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Advanced: write the change as JSON
         </button>
         {advanced && (
           <textarea
@@ -227,9 +227,9 @@ function AmendmentComposer({ ctx }: { ctx: GovCtx }) {
               width: "100%",
               minHeight: 110,
               fontFamily: "ui-monospace, monospace",
-              fontSize: 12,
+              fontSize: "var(--text-caption)",
               padding: 8,
-              borderRadius: 8,
+              borderRadius: "var(--radius-md)",
               background: "var(--glass)",
               color: "var(--text-primary)",
               border: "1px solid var(--glass-border)",
@@ -238,7 +238,7 @@ function AmendmentComposer({ ctx }: { ctx: GovCtx }) {
         )}
 
         <div>
-          <Button variant="primary" onClick={() => void submit()} icon={<Send size={13} />} data-testid="gov-amend-open">
+          <Button variant="primary" onClick={() => void submit()} icon={<Send size={14} />} data-testid="gov-amend-open">
             Open this amendment
           </Button>
         </div>
@@ -303,11 +303,11 @@ function Diff({ current, proposed }: { current: string | null; proposed: string 
     maxHeight: 220,
     overflow: "auto",
     padding: 10,
-    borderRadius: 8,
+    borderRadius: "var(--radius-md)",
     border: "1px solid var(--glass-border)",
     background: "var(--glass)",
     fontFamily: "ui-monospace, monospace",
-    fontSize: 12,
+    fontSize: "var(--text-caption)",
     whiteSpace: "pre-wrap",
     color: "var(--text-primary)",
   };
@@ -315,12 +315,12 @@ function Diff({ current, proposed }: { current: string | null; proposed: string 
     <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }} data-testid="gov-proposal-diff">
       {current !== null && (
         <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Currently</div>
+          <div style={{ fontSize: "var(--text-xs)", fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>Currently</div>
           <div style={pane}>{current || "(empty)"}</div>
         </div>
       )}
       <div style={{ flex: 1, minWidth: 220 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>
+        <div style={{ fontSize: "var(--text-xs)", fontWeight: 600, color: "var(--text-secondary)", marginBottom: 4 }}>
           {current === null ? "Proposed (the current text isn't readable by you)" : "Proposed"}
         </div>
         <div style={pane}>{proposed || "(empty)"}</div>
@@ -372,7 +372,7 @@ function ProposalCard({
   return (
     <div style={{ ...subCard, marginBottom: 10 }} data-testid="gov-proposal-card">
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <strong style={{ fontSize: 13.5, color: "var(--text-primary)" }} data-testid="gov-proposal-title">
+        <strong style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)" }} data-testid="gov-proposal-title">
           {describe(proposal, payload, ctx.state)}
         </strong>
         <Badge variant={open ? "warning" : staged ? "info" : "default"}>{proposal.state}</Badge>
@@ -380,7 +380,7 @@ function ProposalCard({
         {evaluation && <Progress value={evaluation.approvals} needed={evaluation.needed} testId="gov-proposal-progress" />}
       </div>
 
-      <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
+      <div style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)", marginTop: 4 }}>
         proposed by {proposal.openedBy} · {ago(proposal.openedAt)}
         {evaluation ? ` · ${pluralRole(evaluation.policy.eligibleRole)} decide this` : ""}
         {evaluation && evaluation.policy.quorum > 0
@@ -404,7 +404,7 @@ function ProposalCard({
       {detail && detail.votes.length > 0 && (
         <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 4 }} data-testid="gov-proposal-votes">
           {detail.votes.map((v) => (
-            <div key={`${v.voter}-${v.at}`} style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+            <div key={`${v.voter}-${v.at}`} style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)" }}>
               {v.vote === "approve" ? "✓" : "✗"} {v.voter}
               {v.reason ? ` — “${v.reason}”` : ""}
             </div>
@@ -417,10 +417,10 @@ function ProposalCard({
           {open && (
             <>
               <Input placeholder="reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: 200 }} data-testid="gov-vote-reason" />
-              <Button size="sm" icon={<Check size={13} />} onClick={() => void act(() => ctx.run(() => govApi.vote(proposal.id, "approve", reason)))} data-testid="gov-approve">
+              <Button size="sm" icon={<Check size={14} />} onClick={() => void act(() => ctx.run(() => govApi.vote(proposal.id, "approve", reason)))} data-testid="gov-approve">
                 Approve
               </Button>
-              <Button size="sm" variant="ghost" icon={<X size={13} />} onClick={() => void act(() => ctx.run(() => govApi.vote(proposal.id, "reject", reason)))} data-testid="gov-reject">
+              <Button size="sm" variant="ghost" icon={<X size={14} />} onClick={() => void act(() => ctx.run(() => govApi.vote(proposal.id, "reject", reason)))} data-testid="gov-reject">
                 Reject
               </Button>
               <Button
@@ -435,7 +435,7 @@ function ProposalCard({
             </>
           )}
           {staged && (
-            <Button size="sm" variant="primary" icon={<Upload size={13} />} onClick={() => void act(() => ctx.run(() => govApi.publish(proposal.id)))} data-testid="gov-publish">
+            <Button size="sm" variant="primary" icon={<Upload size={14} />} onClick={() => void act(() => ctx.run(() => govApi.publish(proposal.id)))} data-testid="gov-publish">
               Publish
             </Button>
           )}
@@ -443,7 +443,7 @@ function ProposalCard({
               a stale one) — the server enforces this; showing it to nobody else
               keeps the card from offering a button that can only 403. */}
           {(ctx.me?.subject === proposal.openedBy || ctx.me?.workspaceRole === "owner") && (
-            <Button size="sm" variant="ghost" icon={<Undo2 size={13} />} onClick={() => void act(() => ctx.run(() => govApi.withdraw(proposal.id)))} data-testid="gov-withdraw">
+            <Button size="sm" variant="ghost" icon={<Undo2 size={14} />} onClick={() => void act(() => ctx.run(() => govApi.withdraw(proposal.id)))} data-testid="gov-withdraw">
               Withdraw
             </Button>
           )}
@@ -471,13 +471,13 @@ function heldRoleNames(ctx: GovCtx): Set<string> {
 function GroupHeading({ text, count, testId }: { text: string; count: number; testId: string }) {
   return (
     <div
-      style={{ display: "flex", alignItems: "center", gap: 6, margin: "6px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}
+      style={{ display: "flex", alignItems: "center", gap: 6, margin: "6px 0 8px", fontSize: "var(--text-caption)", fontWeight: 600, color: "var(--text-secondary)" }}
       data-testid={testId}
     >
       <span>{text}</span>
       <span
         style={{
-          fontSize: 11,
+          fontSize: "var(--text-xs)",
           padding: "1px 7px",
           borderRadius: 999,
           border: "1px solid var(--glass-border)",
@@ -557,7 +557,7 @@ export function ProposalsSection({
       }
       testId="gov-proposals"
     >
-      {live.length === 0 && <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>Nothing is waiting on a decision.</p>}
+      {live.length === 0 && <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", margin: 0 }}>Nothing is waiting on a decision.</p>}
 
       {liveContent.length > 0 && (
         <div data-testid="gov-group-content">
@@ -581,9 +581,9 @@ export function ProposalsSection({
 
       {closed.length > 0 && (
         <details style={{ marginTop: 8 }}>
-          <summary style={{ cursor: "pointer", fontSize: 12.5, color: "var(--text-secondary)" }}>Settled ({closed.length})</summary>
+          <summary style={{ cursor: "pointer", fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>Settled ({closed.length})</summary>
           {closed.map((p) => (
-            <div key={p.id} style={{ fontSize: 12.5, color: "var(--text-secondary)", padding: "6px 0", borderBottom: "1px solid var(--glass-border)" }}>
+            <div key={p.id} style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", padding: "6px 0", borderBottom: "1px solid var(--glass-border)" }}>
               {describe(p, null, ctx.state)} — {p.state} · {ago(p.openedAt)}
             </div>
           ))}

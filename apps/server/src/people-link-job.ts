@@ -21,7 +21,8 @@
  *   repoint    — links held by a merged stub move to its canonical person
  *                (same relationship, same direction). A vault-managed `wikilink`
  *                can't move, so the canonical gets a `references` link beside it.
- *   emails     — `email-from` (sender) and `email-to` (direct `To` recipients),
+ *   emails     — `email-from` (sender), `email-to` (direct `To` recipients) and
+ *                `email-cc` (`Cc` recipients; off with `excludeCc`),
  *                by exact address. On BULK / AUTOMATED / PROMOTIONS mail only an
  *                exact sender address links (counted in `extra.bulkLinked`,
  *                sampled, and switchable off with `excludeBulkLinks`). A role
@@ -176,6 +177,8 @@ export interface LinkJobOptions {
   enqueue?: boolean;
   /** Do not link bulk-labelled mail at all (default: an exact address still links). */
   excludeBulkLinks?: boolean;
+  /** Emails phase: leave `Cc` recipients unlinked (no `email-cc`). */
+  excludeCc?: boolean;
   /** Consecutive failed membership lookups that end the lookup stage (default 3). */
   memberFailures?: number;
   /** Let a unique full name / alias LINK in the meetings and tasks phases (default: review). */
@@ -824,7 +827,7 @@ async function planRepoint(ctx: Ctx, rep: PhaseReport): Promise<Plan> {
 }
 
 async function planEmails(ctx: Ctx, rep: PhaseReport): Promise<Plan> {
-  const notes = await list(ctx, { tags: ["email"], includeLinks: true, includeMetadata: ["from", "to", "labels"] });
+  const notes = await list(ctx, { tags: ["email"], includeLinks: true, includeMetadata: ["from", "to", "cc", "labels"] });
   const plan = new Plan();
   const o: PlanOpts = { origin: "backfill:emails", excludeOwner: true };
   for (const n of notes) {
@@ -867,6 +870,19 @@ async function planEmails(ctx: Ctx, rep: PhaseReport): Promise<Plan> {
       if (ctx.owner.emails.has(r.email)) continue; // the owner is every inbound mail's recipient
       if (role(r.email, REL.EMAIL_TO)) continue;
       planIdentity(ctx, rep, plan, n, REL.EMAIL_TO, { email: r.email, name: r.name || null }, seen, o);
+    }
+    if (ctx.opts.excludeCc) continue;
+    // Cc: the same rules as To, its own relationship and its own cap. Someone already linked from this
+    // mail (the sender, or in To as well) is not linked twice (`seen`).
+    const cc = addressList(n.metadata?.cc);
+    if (cc.length > ctx.limits.maxRecipients) {
+      bump(rep, "too-many-cc");
+      continue;
+    }
+    for (const r of cc) {
+      if (ctx.owner.emails.has(r.email)) continue;
+      if (role(r.email, REL.EMAIL_CC)) continue;
+      planIdentity(ctx, rep, plan, n, REL.EMAIL_CC, { email: r.email, name: r.name || null }, seen, o);
     }
   }
   return plan;

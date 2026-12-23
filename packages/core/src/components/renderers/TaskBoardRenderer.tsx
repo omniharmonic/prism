@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { scalarText } from "../../lib/database/structured";
 import { TEMPLATE_TAG, isTemplateNote } from "../../lib/pages/model";
 import "./boards/BoardWorkspace.css";
@@ -451,13 +452,13 @@ function Board({
         <div className="flex flex-wrap gap-2">
           {canCreate && (
             <button className={boardControl} title="Open these tasks in a database (table, board, calendar…) — nothing is moved or rewritten" onClick={() => void openAsDatabase()}>
-              <Database size={15} className="mr-2 inline" />
+              <Database size={16} className="mr-2 inline" />
               Open as database
             </button>
           )}
           {canEdit(note) && (
             <button className={boardControl} onClick={() => setSettings(true)}>
-              <Settings2 size={15} className="mr-2 inline" />
+              <Settings2 size={16} className="mr-2 inline" />
               View settings
             </button>
           )}
@@ -535,7 +536,7 @@ function Board({
       {error && (
         <div
           role="alert"
-          className="mx-5 mb-3 rounded-lg border border-[var(--color-error)] p-3 text-sm"
+          className="mx-5 mb-3 rounded-lg border border-[var(--color-danger)] p-3 text-sm"
         >
           {error}
           <button
@@ -551,7 +552,7 @@ function Board({
         {busy ? "Saving…" : notice}
       </p>
       {refreshing || tasks.isFetching ? (
-        <p className="p-6 text-sm">Loading tasks…</p>
+        <LoadingRows label="Loading tasks…" rows={5} className="px-7 pt-4" />
       ) : tasks.isError ? (
         <div role="alert" className="p-6">
           Tasks could not be loaded.{" "}
@@ -803,7 +804,7 @@ function TaskCard({
       className="board-card relative rounded-lg border border-[var(--glass-border)] bg-[var(--bg-surface)] p-3"
       style={{
         opacity: isDragging ? 0.4 : 1,
-        outline: isOver ? "2px solid var(--accent)" : undefined,
+        outline: isOver ? "2px solid var(--color-accent)" : undefined,
         outlineOffset: isOver ? 2 : undefined,
       }}
     >
@@ -812,11 +813,9 @@ function TaskCard({
           onClick={onOpen}
           className="board-card-title focus-ring min-h-control min-w-0 flex-1 break-words text-left text-sm font-medium"
         >
-          {boardTitle(task)}
-          <ArrowUpRight
-            size={13}
-            className="ml-1 inline text-[var(--text-secondary)]"
-          />
+          {/* The arrow stays with the last letter, so it is never alone on a line; a long word can still break. */}
+          {boardTitle(task).replace(/.$/u, "")}
+          <span className="whitespace-nowrap">{/.$/u.exec(boardTitle(task))?.[0]}<ArrowUpRight size={14} className="ml-1 inline text-[var(--text-secondary)]" /></span>
         </button>
         <button
           ref={menuAnchor}

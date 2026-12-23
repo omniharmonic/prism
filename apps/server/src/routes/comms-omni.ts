@@ -21,7 +21,9 @@ import { actionOrigin, readCapped } from "./actions";
 import { consumeRateLimit } from "../middleware/ratelimit";
 import { IDEMPOTENCY_KEY_RE } from "../actions/store";
 import { getThread as getCommsThread } from "../comms/store";
-import { assistPrompt, catchUpPrompt, commsDraftIds, commsOmniEnabled, omniThreadFor } from "../comms/omni";
+import { clientShowsMedia, draftMediaOf, noteMedia, omniMediaOf } from "../comms/omni-media";
+import { mintMediaToken, vaultAttachmentRef } from "../comms/media";
+import { assistPrompt, catchUpPrompt, commsDraftIds, commsOmniEnabled, omniThreadFor, recordCommsOmniLink } from "../comms/omni";
 import { omniConfig } from "../omni/config";
 import { ensureSourceSession } from "../omni/source-session";
 import { activeTurn, ensureThread, eventsAfter, getThread as getOmniThread, lastTurn, omniAudit, type TurnRow } from "../omni/store";
@@ -41,7 +43,7 @@ type TurnKind = keyof typeof KIND_PREFIX;
 const kindOf = (t: TurnRow): TurnKind => (t.idemKey?.startsWith(KIND_PREFIX["catch-up"]) ? "catch-up" : "draft");
 
 /** The gates every route here shares; POSTs (which start an agent turn) also need the owner's device. */
-function gate(c: Context, write: boolean): { ok: true; threadId: string } | { ok: false; res: Response } {
+function gate(c: Context, write: boolean): { ok: true; threadId: string; actor: { email: string; deviceId?: string } } | { ok: false; res: Response } {
   const g = requireCommsOwner(c);
   if (!g.ok) return g;
   if (!commsOmniEnabled()) return { ok: false, res: c.json({ error: "omni_disabled" }, 404) };
@@ -56,7 +58,7 @@ function gate(c: Context, write: boolean): { ok: true; threadId: string } | { ok
       return { ok: false, res: c.json({ error: "rate_limited", message: "Omni has a lot to do right now. Try again in a moment." }, 429) };
     }
   }
-  return { ok: true, threadId };
+  return { ok: true, threadId, actor: g.actor };
 }
 
 async function body(c: Context): Promise<Record<string, unknown> | null> {
@@ -86,7 +88,21 @@ const dismissedStmt = db.prepare(`SELECT 1 FROM comms_omni_dismissed WHERE threa
 /** Did the owner close this turn's note (on any device)? */
 export const omniNoteDismissed = (threadId: string, turnId: string): boolean => !!dismissedStmt.get(threadId, turnId);
 
-commsOmniApi.get("/threads/:id/omni", (c) => {
+/** What Comms needs to show one picture or video: an opaque token for the media route plus its facts. */
+export type CommsMediaView = { kind: "image" | "video"; token: string; mime: string; w?: number; h?: number; durationMs?: number; size: number; title?: string };
+
+/** A view only for a live `Omni/Media/` attachment (the same check the route repeats on every fetch). */
+async function mediaView(id: string, actor: { email: string; deviceId?: string }, facts: Partial<CommsMediaView>): Promise<CommsMediaView | null> {
+  let row: Awaited<ReturnType<typeof omniMediaOf>>;
+  try { row = await omniMediaOf(id); } catch { return null; }
+  const ref = vaultAttachmentRef(id);
+  if (!row || !ref) return null;
+  const kind = facts.kind ?? (row.mime.startsWith("video/") ? "video" : row.mime.startsWith("image/") ? "image" : null);
+  if (!kind) return null;
+  return { ...facts, kind, token: mintMediaToken(ref, actor), mime: facts.mime ?? row.mime, size: facts.size ?? row.size };
+}
+
+commsOmniApi.get("/threads/:id/omni", async (c) => {
   const g = gate(c, false);
   if (!g.ok) return g.res;
   const omniThreadId = omniThreadFor(g.threadId);
@@ -94,16 +110,38 @@ commsOmniApi.get("/threads/:id/omni", (c) => {
   const turn = known ? lastTurn(omniThreadId) : null;
   expireApprovals();
   const owner = omniConfig.ownerEmail();
+  const showsMedia = clientShowsMedia(c);
   const drafts = commsDraftIds(g.threadId, Date.now() - DRAFT_WINDOW_MS)
     .map((id) => getApproval(owner, id))
     .filter((a): a is NonNullable<typeof a> => !!a && a.status !== "revised")
-    .map(approvalView);
+    // An older Comms build can't show a picture draft: it never sees one (nothing to approve blind).
+    .filter((a) => showsMedia || !draftMediaOf(a.payload))
+    .map((a) => ({ a, view: approvalView(a) }));
+  const media: Record<string, CommsMediaView> = {};
+  for (const { a } of drafts) {
+    const m = draftMediaOf(a.payload);
+    if (!m) continue;
+    const v = await mediaView(m.attachmentId, g.actor, { kind: m.kind, mime: m.mime, size: m.size, title: m.name, ...(m.w ? { w: m.w } : {}), ...(m.h ? { h: m.h } : {}), ...(m.durationMs ? { durationMs: m.durationMs } : {}) });
+    if (v) media[a.id] = v;
+  }
+  let reply = turn && omniNoteDismissed(g.threadId, turn.id) ? null : replyOf(omniThreadId, turn);
+  const replyMedia: CommsMediaView[] = [];
+  if (reply && showsMedia) {
+    // Pictures Omni put in its note: lifted out of the text only when they are real Omni media.
+    const lifted = new Set<string>();
+    for (const { id, title } of noteMedia(reply.text).attachmentIds) {
+      const v = await mediaView(id, g.actor, title ? { title } : {});
+      if (v) { lifted.add(id); replyMedia.push(v); }
+    }
+    if (lifted.size) reply = { ...reply, text: noteMedia(reply.text, lifted).text };
+  }
   return c.json({
     enabled: true,
     drafting: known && !!activeTurn(omniThreadId),
     turn: turn ? { id: turn.id, kind: kindOf(turn), status: turn.status, startedAt: new Date(turn.startedAt).toISOString(), endedAt: turn.endedAt ? new Date(turn.endedAt).toISOString() : null, errorCode: turn.errorCode } : null,
-    reply: turn && omniNoteDismissed(g.threadId, turn.id) ? null : replyOf(omniThreadId, turn),
-    drafts,
+    reply: reply ? { ...reply, media: replyMedia } : null,
+    drafts: drafts.map((d) => d.view),
+    media,
   });
 });
 
@@ -137,6 +175,7 @@ async function start(c: Context, kind: TurnKind): Promise<Response> {
     return c.json({ error: "omni_unavailable", message: "Omni isn't answering right now. Try again in a moment." }, 502);
   }
   ensureThread({ id: omniThreadId, title: "Comms conversation", source: "comms" });
+  recordCommsOmniLink(omniThreadId, g.threadId);
   const r = startTurn(omniThreadId, message, key ? `${KIND_PREFIX[kind]}${key}`.slice(0, 200) : `${KIND_PREFIX[kind]}${crypto.randomUUID()}`);
   if ("active" in r) return c.json({ error: "busy", message: "Omni is still working on this conversation.", omniThreadId, turnId: r.active.id }, 409);
   const turn = "turn" in r ? r.turn : r.replay;

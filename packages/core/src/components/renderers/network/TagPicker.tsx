@@ -58,13 +58,13 @@ export function TagPicker({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 5,
-                fontSize: 12,
+                fontSize: "var(--text-caption)",
                 padding: "3px 8px",
                 borderRadius: 999,
                 cursor: "pointer",
-                border: "1px solid var(--accent)",
-                background: "var(--accent-dim)",
-                color: "var(--accent)",
+                border: "1px solid var(--color-accent)",
+                background: "var(--color-accent-dim)",
+                color: "var(--color-accent)",
               }}
             >
               #{tag}
@@ -87,12 +87,12 @@ export function TagPicker({
           maxHeight,
           overflowY: "auto",
           border: "1px solid var(--glass-border)",
-          borderRadius: 10,
+          borderRadius: "var(--radius-md)",
           background: "var(--bg-surface, var(--glass))",
         }}
       >
         {available.length === 0 ? (
-          <div style={{ padding: "14px 12px", fontSize: 12.5, color: "var(--text-muted)" }}>
+          <div style={{ padding: "14px 12px", fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
             {query ? "No matching tags." : "No tags found."}
           </div>
         ) : (
@@ -112,7 +112,7 @@ export function TagPicker({
                   padding: "8px 12px",
                   background: on ? "var(--glass-hover)" : "transparent",
                   border: "none",
-                  borderLeft: on ? "2px solid var(--color-accent, var(--accent))" : "2px solid transparent",
+                  borderLeft: on ? "2px solid var(--color-accent, var(--color-accent))" : "2px solid transparent",
                   cursor: "pointer",
                   textAlign: "left",
                 }}
@@ -122,14 +122,14 @@ export function TagPicker({
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 6,
-                    fontSize: 13,
+                    fontSize: "var(--text-sm)",
                     color: on ? "var(--text-primary)" : "var(--text-secondary)",
                     fontWeight: on ? 600 : 400,
                   }}
                 >
-                  {on && <Check size={13} style={{ color: "var(--color-accent, var(--accent))" }} />}#{t.tag}
+                  {on && <Check size={14} style={{ color: "var(--color-accent, var(--color-accent))" }} />}#{t.tag}
                 </span>
-                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                <span style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
                   {t.count} {t.count === 1 ? "note" : "notes"}
                 </span>
               </button>

@@ -89,7 +89,7 @@ export function CommentsSidebar({
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <div style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>Comments</div>
+        <div style={{ flex: 1, fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-primary)" }}>Comments</div>
         {/* NP-CO-04: what this page may tell you about. Hidden for share-link guests (no inbox). */}
         <PageNotificationLevelButton noteId={noteId} />
       </div>
@@ -100,14 +100,14 @@ export function CommentsSidebar({
       </div>
 
       {canComment && threads.length === 0 && (
-        <p style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5, display: "flex", alignItems: "center", gap: 6 }}>
+        <p style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", lineHeight: 1.5, display: "flex", alignItems: "center", gap: 6 }}>
           <MessageSquarePlus size={14} /> Select text in the document, then click <strong>Comment</strong>.
         </p>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10, overflowY: "auto" }}>
         {threads.length > 0 && list.length === 0 && (
-          <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
+          <p style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
             {tab === "open" ? "No open comments." : "No resolved comments."}
           </p>
         )}
@@ -191,7 +191,7 @@ export function ThreadCard({
       className="glass"
       style={{
         padding: 10,
-        borderRadius: 10,
+        borderRadius: "var(--radius-md)",
         border: "1px solid " + (focused ? "var(--color-accent)" : "var(--glass-border)"),
         boxShadow: focused ? "0 0 0 2px var(--color-accent)" : undefined,
         opacity: thread.resolved ? 0.7 : 1,
@@ -199,12 +199,12 @@ export function ThreadCard({
       }}
     >
       {thread.page && !thread.quote && (
-        <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 6 }}>Page comment</div>
+        <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginBottom: 6 }}>Page comment</div>
       )}
       {thread.quote && (
         <div
           style={{
-            fontSize: 11,
+            fontSize: "var(--text-xs)",
             color: "var(--text-muted)",
             borderLeft: "2px solid #eab308",
             paddingLeft: 6,
@@ -227,7 +227,7 @@ export function ThreadCard({
 
       {!thread.resolved && canComment && (
         <>
-        <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, marginTop: 6, alignItems: "center" }}>
           <input
             ref={replyRef}
             aria-label="Reply"
@@ -243,9 +243,9 @@ export function ThreadCard({
             placeholder="Reply…"
             disabled={busy}
             /* 16px so iOS doesn't zoom the viewport when this field is focused */
-            className="prism-comment-input" style={{ flex: 1, minWidth: 0, padding: "5px 8px", borderRadius: 6, background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", outline: "none" }}
+            className="prism-comment-input" style={{ flex: "1 1 120px", minWidth: 0, padding: "5px 8px", borderRadius: "var(--radius-sm)", background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", outline: "none" }}
           />
-          <button onClick={() => resolve(true)} disabled={busy} title="Resolve" aria-label="Resolve thread" className="p-1 rounded prism-comment-icon" style={{ color: "var(--color-success)" }}>
+          <button onClick={() => resolve(true)} disabled={busy} title="Resolve" aria-label="Resolve thread" className="p-1 rounded-control prism-comment-icon" style={{ color: "var(--color-success)" }}>
             <Check size={14} />
           </button>
           {mayDelete && <DeleteButton confirm={confirmDelete} setConfirm={setConfirmDelete} onDelete={remove} label="Delete thread" />}
@@ -262,7 +262,7 @@ export function ThreadCard({
           {mayDelete && <DeleteButton confirm={confirmDelete} setConfirm={setConfirmDelete} onDelete={remove} label="Delete thread" />}
         </div>
       )}
-      {failure && <p role="alert" style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-danger, #ef4444)" }}>{failure}</p>}
+      {failure && <p role="alert" style={{ margin: "6px 0 0", fontSize: "var(--text-caption)", color: "var(--color-danger, #ef4444)" }}>{failure}</p>}
     </div>
   );
 }
@@ -290,11 +290,11 @@ function CommentRow({ item, own, onSave, onDelete }: {
         <span style={{ width: 16, height: 16, borderRadius: 999, background: item.color, color: "#fff", fontSize: 9, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {item.author.charAt(0).toUpperCase()}
         </span>
-        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>{item.author}</span>
-        {item.editedAt && <span style={{ fontSize: 11, color: "var(--text-muted)" }}>(edited)</span>}
+        <span style={{ fontSize: "var(--text-caption)", fontWeight: 600, color: "var(--text-secondary)" }}>{item.author}</span>
+        {item.editedAt && <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>(edited)</span>}
         {own && !editing && (
           <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-            <button onClick={() => { setText(item.text); setEditing(true); }} title="Edit comment" aria-label="Edit comment" className="p-1 rounded prism-comment-icon" style={{ color: "var(--text-muted)" }}>
+            <button onClick={() => { setText(item.text); setEditing(true); }} title="Edit comment" aria-label="Edit comment" className="p-1 rounded-control prism-comment-icon" style={{ color: "var(--text-muted)" }}>
               <Pencil size={14} />
             </button>
             <DeleteButton confirm={confirm} setConfirm={setConfirm} onDelete={onDelete} label="Delete comment" />
@@ -318,7 +318,7 @@ function CommentRow({ item, own, onSave, onDelete }: {
               if (e.key === "Escape") setEditing(false);
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
             }}
-            className="prism-comment-input" style={{ width: "100%", boxSizing: "border-box", padding: "5px 8px", borderRadius: 6, background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", outline: "none", resize: "vertical" }}
+            className="prism-comment-input" style={{ width: "100%", boxSizing: "border-box", padding: "5px 8px", borderRadius: "var(--radius-sm)", background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", outline: "none", resize: "vertical" }}
           />
           {mentions.menu}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 4 }}>
@@ -327,7 +327,7 @@ function CommentRow({ item, own, onSave, onDelete }: {
           </div>
         </div>
       ) : (
-        <div style={{ fontSize: 13, color: "var(--text-primary)", marginTop: 2, overflowWrap: "anywhere" }}><MentionText text={item.text} /></div>
+        <div style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", marginTop: 2, overflowWrap: "anywhere" }}><MentionText text={item.text} /></div>
       )}
     </div>
   );
@@ -358,7 +358,7 @@ function DeleteButton({ confirm, setConfirm, onDelete, label = "Delete comment" 
     );
   }
   return (
-    <button ref={button} onClick={() => setConfirm(true)} onBlur={() => setConfirm(false)} title={label} aria-label={label} className="p-1 rounded prism-comment-icon" style={{ color: "var(--text-muted)" }}>
+    <button ref={button} onClick={() => setConfirm(true)} onBlur={() => setConfirm(false)} title={label} aria-label={label} className="p-1 rounded-control prism-comment-icon" style={{ color: "var(--text-muted)" }}>
       <Trash2 size={14} />
     </button>
   );
@@ -374,7 +374,7 @@ export function CommentsRowButton({ ydoc, open, onToggle }: { ydoc: Y.Doc; open:
   return (
     <button type="button" className="document-chrome-action focus-ring" aria-label={count ? `Comments (${count} open)` : "Comments"} title="Comments"
       aria-expanded={open} onClick={onToggle}>
-      <MessageSquare size={15} aria-hidden="true" />{count > 0 && <span aria-hidden="true">{count}</span>}
+      <MessageSquare size={16} aria-hidden="true" />{count > 0 && <span aria-hidden="true">{count}</span>}
     </button>
   );
 }

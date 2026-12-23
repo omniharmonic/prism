@@ -159,7 +159,7 @@ function ScopedPublishPanel() {
   // (All hooks run above this point — no early-return-before-hooks.)
   if (!sharing?.publishTag || !sharing.listPublications) {
     return (
-      <div style={{ color: "var(--text-muted)", fontSize: 13 }}>
+      <div style={{ color: "var(--text-muted)", fontSize: "var(--text-sm)" }}>
         Publishing isn't available on this shell.
       </div>
     );
@@ -173,7 +173,7 @@ function ScopedPublishPanel() {
           alignItems: "center",
           gap: 10,
           color: "var(--text-muted)",
-          fontSize: 13,
+          fontSize: "var(--text-sm)",
           padding: "32px 0",
         }}
       >
@@ -198,7 +198,7 @@ function ScopedPublishPanel() {
         <div
           role="alert"
           style={{
-            fontSize: 12.5,
+            fontSize: "var(--text-sm)",
             color: "var(--color-danger, #EB5757)",
             background:
               "color-mix(in srgb, var(--color-danger, #EB5757) 10%, transparent)",
@@ -210,7 +210,7 @@ function ScopedPublishPanel() {
         >
           {error}
           <button
-            className="ml-3 min-h-control rounded-lg border border-[var(--glass-border)] px-3"
+            className="ml-3 min-h-control rounded-control border border-[var(--glass-border)] px-3"
             onClick={() =>
               void refresh().then((list) => {
                 if (list) void loadCounts(list);
@@ -291,7 +291,7 @@ function EmptyState() {
       >
         Nothing published yet.
       </div>
-      <div style={{ fontSize: 12.5, maxWidth: 360 }}>
+      <div style={{ fontSize: "var(--text-sm)", maxWidth: 360 }}>
         Pick a tag below to turn that collection into a public, read-only Wiki.
         Future notes with the same tag are included automatically.
       </div>
@@ -372,7 +372,7 @@ function PublicationRow({
           style={{
             width: 34,
             height: 34,
-            borderRadius: 9,
+            borderRadius: "var(--radius-md)",
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
@@ -381,7 +381,7 @@ function PublicationRow({
             color: "var(--action-fg, #fff)",
           }}
         >
-          <Globe size={17} />
+          <Globe size={18} />
         </div>
 
         <div style={{ flex: 1, minWidth: 180 }}>
@@ -411,7 +411,7 @@ function PublicationRow({
             )}
           </div>
           <div
-            style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}
+            style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", marginTop: 3 }}
           >
             {pub.vaultLabel && <span>{pub.vaultLabel} · </span>}
             <span style={{ color: "var(--text-secondary)" }}>{slice}</span>
@@ -432,7 +432,7 @@ function PublicationRow({
             <Button
               variant="secondary"
               size="sm"
-              icon={<ExternalLink size={13} />}
+              icon={<ExternalLink size={14} />}
             >
               Open
             </Button>
@@ -481,9 +481,9 @@ function PublicationRow({
             style={{
               flex: 1,
               minWidth: 0,
-              fontSize: 12.5,
+              fontSize: "var(--text-sm)",
               padding: "7px 10px",
-              borderRadius: 8,
+              borderRadius: "var(--radius-md)",
               outline: "none",
               background: "var(--bg-surface, var(--glass))",
               border: "1px solid var(--glass-border)",
@@ -494,7 +494,7 @@ function PublicationRow({
           <Button
             variant="secondary"
             size="sm"
-            icon={copied === copyKey ? <Check size={13} /> : <Copy size={13} />}
+            icon={copied === copyKey ? <Check size={14} /> : <Copy size={14} />}
             onClick={() => onCopy(pub.url, copyKey)}
           >
             {copied === copyKey ? "Copied" : "Copy"}
@@ -519,7 +519,7 @@ function PublicationRow({
         </div>
       )}
       {unpublishError && (
-        <p role="alert" className="px-4 text-sm text-[var(--color-error)]">
+        <p role="alert" className="px-4 text-sm text-[var(--color-danger)]">
           {unpublishError}
         </p>
       )}
@@ -539,7 +539,7 @@ function PublicationRow({
           <>
             <span
               style={{
-                fontSize: 12,
+                fontSize: "var(--text-caption)",
                 color: "var(--text-secondary)",
                 marginRight: "auto",
               }}
@@ -557,7 +557,7 @@ function PublicationRow({
             <Button
               size="sm"
               loading={busy}
-              icon={<Trash2 size={13} />}
+              icon={<Trash2 size={14} />}
               onClick={unpublish}
               style={{
                 background: "var(--color-danger, #EB5757)",
@@ -571,7 +571,7 @@ function PublicationRow({
           <Button
             variant="ghost"
             size="sm"
-            icon={<Trash2 size={13} />}
+            icon={<Trash2 size={14} />}
             onClick={() => setConfirming(true)}
             style={{ color: "var(--color-danger, #EB5757)" }}
           >

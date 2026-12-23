@@ -11,7 +11,7 @@
  * enters the owner-wide notice bus or a log line.
  */
 import type { NotificationPreview } from "../apns";
-import type { Approval } from "./approvals";
+import { approvalRoomLabel, type Approval } from "./approvals";
 import type { Card } from "./cards";
 import { notificationText } from "./bus";
 import type { Nudge } from "./nudges";
@@ -107,8 +107,10 @@ export function approvalHeadline(a: Pick<Approval, "kind" | "payload">): string 
       const to = notificationText(recipientName(p.expectTo), 40);
       return h(to ? `Draft reply to ${to} is ready` : "Draft reply is ready");
     }
-    case "message":
-      return h("Message draft is ready");
+    case "message": {
+      const room = notificationText(approvalRoomLabel(a)?.label ?? "", 60);
+      return h(room ? `Message to ${room} is ready` : "Message draft is ready");
+    }
     case "device-sign-in":
       return h("A new device wants to sign in");
     case "calendar-rsvp":

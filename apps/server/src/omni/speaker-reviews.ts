@@ -51,11 +51,20 @@ const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=
 const CONTROL_RE = /[\p{Cc}\p{Cf}]/u;
 
 export interface SpeakerGuess { name: string; email?: string }
+/**
+ * The remembered-voice match Minutes made for this speaker (optional, 2026-12-08): the person and
+ * Minutes' cosine similarity, 0–1 (not a calibrated probability). Never a voice print itself.
+ */
+export interface SpeakerVoiceMatch { name: string; email?: string; score: number }
 export interface SpeakerRow {
   id: string; label: string; seconds: number; kind: "auto" | "ask"; confidence: "high" | "medium" | "low";
   guess: SpeakerGuess | null; reasons: string[]; quote: string | null; hasClip: boolean;
+  voice?: SpeakerVoiceMatch;
 }
-export interface SpeakerCandidate { name: string; email?: string }
+/** Where a candidate came from: the owner, the calendar invite, Meet's captions, or a remembered voice. */
+export const CANDIDATE_SOURCES = ["owner", "attendee", "caption", "voice"] as const;
+export type SpeakerCandidateSource = (typeof CANDIDATE_SOURCES)[number];
+export interface SpeakerCandidate { name: string; email?: string; source?: SpeakerCandidateSource }
 export interface SpeakerAnswer { choice: SpeakerChoice; name: string | null; email: string | null; at: string }
 export interface SpeakerClipInput { mime: "audio/mp4"; bytes: Buffer; durationS: number }
 export interface SpeakerReviewInput {
@@ -96,6 +105,20 @@ function person(v: unknown, field: string): SpeakerGuess {
   const email = optionalEmail(v.email, `${field}.email`);
   return { name: text(v.name, 120, `${field}.name`), ...(email ? { email } : {}) };
 }
+/** A candidate: a person plus, optionally, where omni-meet found them (unknown sources are refused). */
+function candidate(v: unknown, field: string): SpeakerCandidate {
+  const p = person(v, field);
+  const src = (v as Record<string, unknown>).source;
+  if (src === undefined || src === null) return p;
+  if (typeof src !== "string" || !(CANDIDATE_SOURCES as readonly string[]).includes(src)) return invalid(`${field}.source: ${CANDIDATE_SOURCES.join("|")}`);
+  return { ...p, source: src as SpeakerCandidateSource };
+}
+function voiceMatch(v: unknown, field: string): SpeakerVoiceMatch {
+  const p = person(v, field);
+  const score = (v as Record<string, unknown>).score;
+  if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 1) return invalid(`${field}.score: 0–1`);
+  return { ...p, score: Math.round(score * 1000) / 1000 };
+}
 /** The clip: AAC in an MP4 container (`ftyp` box first), 1 byte .. 600 KB once decoded. */
 function clip(v: unknown, field: string): SpeakerClipInput {
   if (!isObj(v)) return invalid(`${field}: {mime, base64, durationS}`);
@@ -131,8 +154,9 @@ function row(v: unknown, i: number, clips: Map<string, SpeakerClipInput>): Speak
   const c = v.clip === undefined || v.clip === null ? null : clip(v.clip, `${f}.clip`);
   if (v.hasClip !== undefined && typeof v.hasClip !== "boolean") return invalid(`${f}.hasClip: boolean`);
   if (v.hasClip === true && !c) return invalid(`${f}.hasClip: true needs a clip`);
+  const voice = v.voice === undefined || v.voice === null ? undefined : voiceMatch(v.voice, `${f}.voice`);
   if (c) clips.set(id, c);
-  return { id, label, seconds: Math.round(s), kind: v.kind, confidence: v.confidence, guess, reasons: rs, quote, hasClip: !!c };
+  return { id, label, seconds: Math.round(s), kind: v.kind, confidence: v.confidence, guess, reasons: rs, quote, hasClip: !!c, ...(voice ? { voice } : {}) };
 }
 
 /** The hook body → a review input, or SpeakerReviewError(bad_request) naming the first bad field. */
@@ -153,7 +177,7 @@ export function parseSpeakerReview(b: Record<string, unknown>): SpeakerReviewInp
   });
   const cands = b.candidates ?? [];
   if (!Array.isArray(cands) || cands.length > MAX_CANDIDATES) return invalid(`candidates: an array of at most ${MAX_CANDIDATES}`);
-  const candidates = cands.map((c, i) => person(c, `candidates[${i}]`));
+  const candidates = cands.map((c, i) => candidate(c, `candidates[${i}]`));
   return { meetingKey: b.meetingKey, title, heldAt, status: (b.status as "open" | "done" | undefined) ?? "open", rows, clips, candidates };
 }
 

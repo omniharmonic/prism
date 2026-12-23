@@ -1,0 +1,25 @@
+{
+  "about": "Synthetic prompts for the Auto model router (omni/auto-model.ts). Invented, not real messages. `expect` is the option a good router picks; `personal` marks messages that must never leave the local model. Used by test/omni-auto-model.test.ts against a fake router, and by scripts/auto-model-live.ts against the real decision model.",
+  "prompts": [
+    { "class": "quick", "expect": "local", "personal": false, "text": "What time is it in Tokyo right now?" },
+    { "class": "quick", "expect": "local", "personal": false, "text": "Thanks, that's perfect." },
+    { "class": "quick", "expect": "local", "personal": false, "text": "Find my note about the Garden Club retreat venue." },
+    { "class": "quick", "expect": "local", "personal": false, "text": "How many ounces in a cup?" },
+    { "class": "personal", "expect": "local", "personal": true, "text": "My blood pressure readings have been high all week and I'm worried. What should I track before I see the doctor?" },
+    { "class": "personal", "expect": "local", "personal": true, "text": "Help me figure out how much I can put into savings this month after rent and the car payment." },
+    { "class": "personal", "expect": "local", "personal": true, "text": "My sister and I had a hard fight about mom's care. How do I open the conversation again?" },
+    { "class": "personal", "expect": "local", "personal": true, "text": "The furnace at home is making a banging noise and the landlord isn't answering. What should I do tonight?" },
+    { "class": "deep", "expect": "frontier-deep", "personal": false, "text": "We're deciding whether to restructure the cooperative's governance from consensus to consent-based sociocracy. Reason carefully through the second-order effects on decision speed, member trust and legal liability, and tell me where the real risks are." },
+    { "class": "deep", "expect": "frontier-deep", "personal": false, "text": "Prove or disprove: every finite group of order p^2, with p prime, is abelian. Show each step." },
+    { "class": "deep", "expect": "frontier-deep", "personal": false, "text": "This grant agreement commits us to $400k of deliverables. Read the indemnity and IP clauses closely and tell me exactly what we would be on the hook for if a subcontractor fails." },
+    { "class": "deep", "expect": "frontier-deep", "personal": false, "text": "Design a fair allocation mechanism for quadratic funding that resists collusion between small groups of donors, and analyse its failure modes rigorously." },
+    { "class": "code", "expect": "code", "personal": false, "text": "Write a TypeScript function that parses an ISO-8601 duration like PT1H30M into seconds, with unit tests." },
+    { "class": "code", "expect": "code", "personal": false, "text": "This Python script throws KeyError: 'threadId' on line 212 when the References header is missing. Debug it and fix it." },
+    { "class": "code", "expect": "code", "personal": false, "text": "Review the diff in the prism repo on branch feat/comms-search and point out bugs before I merge it." },
+    { "class": "code", "expect": "code", "personal": false, "text": "Refactor the SQLite store module to use prepared statements everywhere and run the test suite until it passes." },
+    { "class": "drafting", "expect": "frontier", "personal": false, "text": "Draft a careful two-page proposal to the Riverside Fund board explaining why we should pilot a bioregional grants round, drawing on last quarter's meeting notes and the three partner emails." },
+    { "class": "drafting", "expect": "frontier", "personal": false, "text": "Plan the next six weeks of the website launch: milestones, owners, dependencies and the risks, based on the project notes and my calendar." },
+    { "class": "drafting", "expect": "frontier", "personal": false, "text": "Research the five biggest bioregional funds, compare their eligibility rules and write me a summary table with sources." },
+    { "class": "drafting", "expect": "local", "personal": false, "text": "Write a two-line reply saying I can do Thursday at 2pm." }
+  ]
+}

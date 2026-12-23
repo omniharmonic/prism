@@ -9,13 +9,20 @@
  *   POST /people/candidates/:id/resolve  {personId, addIdentity?=false, applyToKey?=false}
  *   POST /people/candidates/:id/dismiss  {applyToKey?=false}
  *   GET|PUT|DELETE /people/owner         {person, emails?, aliases?}
- *   POST /people/link         {dryRun?=true, phases?, maxWrites?, enqueue?=false, allowNameLinks?=false, excludeBulkLinks?=false, useMatrixMembers?} → 202 {job}
+ *   POST /people/link         {dryRun?=true, phases?, maxWrites?, enqueue?=false, allowNameLinks?=false, excludeBulkLinks?=false, excludeCc?=false, useMatrixMembers?} → 202 {job}
  *   GET  /people/link                                                                     → {job | null}
  *   POST /people/link/cancel                                                              → {ok}
  *   GET  /people/duplicates?strength=&limit=&offset=                                      → {pairs, total, counts, next}
  *   POST /people/merge        {personIds: [a, b], canonicalId, expect, confirmUnrelated?, dryRun?=true} → {merge}
  *   POST /people/recommendations/:id/dismiss                                              → {ok}   (an agent's merge recommendation)
  *   GET  /people/agent/decisions?limit=&before=                                           → {decisions, next}
+ *   GET  /people/not-duplicates                                                           → {pairs, people}
+ *   POST /people/not-duplicates   {personIds: [a, b]}                                      → {ok, recorded, recommendationsClosed}
+ *   DELETE /people/not-duplicates {personIds: [a, b]}                                      → {ok, removed}
+ *
+ * `people` (on the candidate, duplicate and not-duplicate listings) maps every person id
+ * the response names to `{name, path, merged}`, read from the cached people listing, so the
+ * owner's People review screen can name them without one request per note.
  *
  * The job, a merge and a resolve / dismiss are mutually exclusive (409 `busy`).
  *
@@ -28,7 +35,10 @@ import { recordAction } from "../actions/store";
 import { actionOrigin } from "./actions";
 import { getCandidate, isCandidateStatus, listCandidates, openCandidateCounts } from "../identity-store";
 import { ReviewError } from "../identity-review";
-import { closeRecommendationsAfterMerge, dismissRecommendation, listAgentDecisions, listRecommendations, openRecommendationCount } from "../people-agent-store";
+import { closeRecommendationsAfterMerge, dismissRecommendation, dismissRecommendationsForPair, listAgentDecisions, listRecommendations, openRecommendationCount } from "../people-agent-store";
+import { isNotDuplicate, listNotDuplicates, markNotDuplicate, unmarkNotDuplicate, withoutNotDuplicates } from "../people-not-duplicates";
+import { personName } from "../person-name";
+import type { Note } from "../parachute";
 import { dismissReview, duplicatePairs, linkJobTuning, peopleListing, peopleLiveHooks, peopleVault, resolveReview } from "../people-review-service";
 import { getSecret } from "../secrets";
 import { MatrixClient, type MatrixCreds } from "../worker/matrix";
@@ -75,10 +85,36 @@ function bounded<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, t]).finally(() => clearTimeout(timer)) as Promise<T>;
 }
 
+export interface PersonRef {
+  name: string;
+  path: string | null;
+  /** A merged-away stub (its links point at another note now). */
+  merged: boolean;
+}
+
+/**
+ * Name the person ids a response mentions, from the cached lean listing (no extra
+ * vault call when it is warm). An id the listing does not hold is left out; a
+ * failed listing yields `{}` — names are a convenience, never a reason to fail.
+ */
+export async function personRefs(vaultId: string, ids: Iterable<string>): Promise<Record<string, PersonRef>> {
+  const want = new Set([...ids].filter(Boolean));
+  if (!want.size) return {};
+  let list: Note[];
+  try {
+    list = await people(vaultId);
+  } catch {
+    return {};
+  }
+  const out: Record<string, PersonRef> = {};
+  for (const n of list) if (want.has(n.id)) out[n.id] = { name: personName(n) || n.path || n.id, path: n.path ?? null, merged: isTombstone(n) };
+  return out;
+}
+
 const busy = (c: Context) => c.json({ error: "busy", detail: `another people operation is in progress (${peopleLockHolder() ?? "unknown"})` }, 409);
 
 export function mountPeopleCandidates(admin: Hono): void {
-  admin.get("/people/candidates", (c) => {
+  admin.get("/people/candidates", async (c) => {
     const vaultId = ownerVaultId(c);
     const status = c.req.query("status") ?? "open";
     const limit = Number(c.req.query("limit") ?? 50);
@@ -88,7 +124,9 @@ export function mountPeopleCandidates(admin: Hono): void {
     if (!isCandidateStatus(status) || !Number.isInteger(limit) || limit < 1 || limit > 200 || (after !== null && after.length > 96) || (reason ?? "").length > 64 || (relationship ?? "").length > 64)
       return c.json({ error: "bad_request" }, 400);
     c.header("Cache-Control", "private, no-store");
-    return c.json({ ...listCandidates(vaultId, { status, limit, after, reason, relationship }), open: openCandidateCounts(vaultId) });
+    const page = listCandidates(vaultId, { status, limit, after, reason, relationship });
+    const ids = page.candidates.flatMap((x) => [...x.candidateIds, ...(x.resolvedPersonId ? [x.resolvedPersonId] : [])]);
+    return c.json({ ...page, open: openCandidateCounts(vaultId), people: await personRefs(vaultId, ids) });
   });
 
   admin.post("/people/candidates/:id/resolve", async (c) => {
@@ -203,8 +241,9 @@ export function mountPeopleLinkJob(admin: Hono): void {
     const useMembers = optBool(body?.useMatrixMembers);
     const allowNames = optBool(body?.allowNameLinks);
     const excludeBulk = optBool(body?.excludeBulkLinks);
-    if (!body || dryRunIn === null || enqueue === null || useMembers === null || allowNames === null || excludeBulk === null)
-      return c.json({ error: "bad_request", detail: "dryRun, enqueue, useMatrixMembers, allowNameLinks and excludeBulkLinks must be true or false" }, 400);
+    const excludeCc = optBool(body?.excludeCc);
+    if (!body || dryRunIn === null || enqueue === null || useMembers === null || allowNames === null || excludeBulk === null || excludeCc === null)
+      return c.json({ error: "bad_request", detail: "dryRun, enqueue, useMatrixMembers, allowNameLinks, excludeBulkLinks and excludeCc must be true or false" }, 400);
     const phases = body.phases;
     if (phases !== undefined && (!Array.isArray(phases) || !phases.length || !phases.every(isPhase))) return c.json({ error: "bad_request", detail: `phases must be a non-empty list of: ${PHASES.join(", ")}` }, 400);
     const dryRun = dryRunIn !== false; // a dry run unless explicitly false
@@ -269,6 +308,7 @@ export function mountPeopleLinkJob(admin: Hono): void {
         enqueue: enqueue === true, // the review queue is filled only when asked
         allowNameLinks: allowNames === true,
         excludeBulkLinks: excludeBulk === true,
+        excludeCc: excludeCc === true,
         ...linkJobTuning(),
         owner: ownerConfig(vaultId, self),
         members,
@@ -307,7 +347,9 @@ export function mountPeopleMerge(admin: Hono): void {
       c.header("Cache-Control", "private, no-store");
       // Additive: agents' open merge RECOMMENDATIONS (mcp/tool-people.ts), newest 100 + the total. A recommendation
       // never merged anything; `rationale` is agent-written free text — render it as text.
-      return c.json({ pairs, total: filtered.length, counts, next: offset + limit < filtered.length ? offset + limit : null, recommendations: listRecommendations(vaultId, { limit: 100 }), recommendationsTotal: openRecommendationCount(vaultId) });
+      const recommendations = listRecommendations(vaultId, { limit: 100 });
+      const refs = await personRefs(vaultId, recommendations.flatMap((r) => r.personIds));
+      return c.json({ pairs, total: filtered.length, counts, next: offset + limit < filtered.length ? offset + limit : null, recommendations, recommendationsTotal: openRecommendationCount(vaultId), people: refs });
     } catch {
       return c.json({ error: "people_unavailable" }, 503);
     }
@@ -316,6 +358,53 @@ export function mountPeopleMerge(admin: Hono): void {
   admin.post("/people/recommendations/:id/dismiss", (c) => {
     const ok = dismissRecommendation(ownerVaultId(c), c.req.param("id"), config.ownerEmail);
     return ok ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
+  });
+
+  // "Not the same person": the owner rules a pair out. Changes no note; the pair leaves every
+  // duplicate listing (people-not-duplicates.ts) and its open recommendation is closed.
+  const pairIds = (body: Record<string, unknown> | null): [string, string] | null => {
+    const ids = body?.personIds;
+    return Array.isArray(ids) && ids.length === 2 && ids.every((x) => typeof x === "string" && x.length > 0 && x.length <= 2048) && ids[0] !== ids[1] ? (ids as [string, string]) : null;
+  };
+
+  admin.get("/people/not-duplicates", async (c) => {
+    const vaultId = ownerVaultId(c);
+    const pairs = listNotDuplicates(vaultId);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ pairs, people: await personRefs(vaultId, pairs.flatMap((p) => p.personIds)) });
+  });
+
+  admin.post("/people/not-duplicates", async (c) => {
+    const vaultId = ownerVaultId(c);
+    const ids = pairIds(await jsonBody(c));
+    if (!ids) return c.json({ error: "bad_request", detail: "personIds must be two different person note ids" }, 400);
+    let list: Note[];
+    try {
+      list = await people(vaultId);
+    } catch {
+      return c.json({ error: "people_unavailable" }, 503);
+    }
+    const idx = new IdentityIndex(list);
+    const [na, nb] = [idx.get(ids[0]), idx.get(ids[1])];
+    if (!na || !nb) return c.json({ error: "not_found" }, 404);
+    if (na.id === nb.id) return c.json({ error: "bad_request", detail: "personIds must be two different person note ids" }, 400);
+    const recorded = markNotDuplicate(vaultId, na.id, nb.id, config.ownerEmail);
+    const recommendationsClosed = dismissRecommendationsForPair(vaultId, na.id, nb.id, config.ownerEmail);
+    const { via, origin } = actionOrigin(c);
+    recordAction({ actorEmail: config.ownerEmail, via, origin, action: "admin.people-not-duplicate", vaultId, target: { personIds: [na.id, nb.id], recorded, recommendationsClosed }, status: "ok" });
+    return c.json({ ok: true, recorded, recommendationsClosed });
+  });
+
+  admin.delete("/people/not-duplicates", async (c) => {
+    const vaultId = ownerVaultId(c);
+    const ids = pairIds(await jsonBody(c));
+    if (!ids) return c.json({ error: "bad_request", detail: "personIds must be two different person note ids" }, 400);
+    const removed = unmarkNotDuplicate(vaultId, ids[0], ids[1]);
+    if (removed) {
+      const { via, origin } = actionOrigin(c);
+      recordAction({ actorEmail: config.ownerEmail, via, origin, action: "admin.people-not-duplicate-undo", vaultId, target: { personIds: [...ids].sort() }, status: "ok" });
+    }
+    return removed ? c.json({ ok: true, removed }) : c.json({ error: "not_found" }, 404);
   });
 
   /** What agents did in the review queue (the decision ledger, newest first; holds their rationale). */
@@ -360,7 +449,7 @@ export function mountPeopleMerge(admin: Hono): void {
       const na = idx.get(a), nb = idx.get(b);
       if (!na || !nb) return c.json({ error: "not_found" }, 404);
       // A WRITE is judged on a detection run now, on the listing just read — never the 60 s cache.
-      const pairs = dryRun ? await duplicates(vaultId) : detectDuplicates(list);
+      const pairs = dryRun ? await duplicates(vaultId) : withoutNotDuplicates(vaultId, detectDuplicates(list));
       const pair = pairs.find((p) => (p.a.id === na.id && p.b.id === nb.id) || (p.a.id === nb.id && p.b.id === na.id)) ?? null;
       const canonicalId = (body.canonicalId as string | undefined) === a ? na.id : (body.canonicalId as string | undefined) === b ? nb.id : (pair?.suggestedCanonicalId ?? na.id);
       const [canonical, secondary] = canonicalId === na.id ? [na, nb] : [nb, na];
@@ -372,6 +461,7 @@ export function mountPeopleMerge(admin: Hono): void {
       const refusal = owner && secondary.id === owner.id ? "owner_is_secondary" : resuming ? null : !pair ? "not_a_duplicate" : pair.strength === "weak" ? "weak_match" : null;
       const unrelated = refusal === "not_a_duplicate" || refusal === "weak_match";
       const warnings = [
+        ...(isNotDuplicate(vaultId, na.id, nb.id) ? ["YOU MARKED THESE TWO AS NOT THE SAME PERSON"] : []),
         ...(unrelated ? ["NOT A DETECTED DUPLICATE: these two notes share no identity the server can see; merging them is your call alone"] : []),
         ...(unrelated && owner && canonical.id === owner.id ? ["THIS MERGES A STRANGER INTO THE OWNER'S OWN PERSON NOTE: every link of the other note will point at the owner"] : []),
       ];

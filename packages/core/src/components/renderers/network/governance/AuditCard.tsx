@@ -17,10 +17,10 @@ function readable(action: string): string {
 export function AuditCard({ audit }: { audit: AuditEntry[] }) {
   return (
     <Section icon={<ScrollText size={16} />} title="History" subtitle="Every governance change, newest first." testId="gov-audit">
-      {audit.length === 0 && <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>Nothing has happened yet.</p>}
+      {audit.length === 0 && <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", margin: 0 }}>Nothing has happened yet.</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {audit.map((e) => (
-          <div key={e.id} style={{ display: "flex", gap: 10, fontSize: 12.5, color: "var(--text-primary)", padding: "5px 0", borderBottom: "1px solid var(--glass-border)" }}>
+          <div key={e.id} style={{ display: "flex", gap: 10, fontSize: "var(--text-sm)", color: "var(--text-primary)", padding: "5px 0", borderBottom: "1px solid var(--glass-border)" }}>
             <span style={{ flex: 1 }} data-testid="gov-audit-action">
               {readable(e.action)}
             </span>

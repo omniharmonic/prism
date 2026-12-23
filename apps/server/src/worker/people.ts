@@ -85,7 +85,13 @@ export function isNonhumanEmail(s: string): boolean {
   const SUBSTR = ["noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "notification", "mailer-daemon", "postmaster", "bounce", "automated"];
   if (SUBSTR.some((n) => local.includes(n))) return true;
   const ROLES = ["support", "billing", "hello", "info", "admin", "team", "help", "sales", "contact", "notifications", "newsletter", "news", "updates", "alerts", "noreply"];
-  return ROLES.includes(local);
+  if (ROLES.includes(local)) return true;
+  // Meeting-recorder bots mail "<Name> via Read AI" reports from one shared address: as a person
+  // key it attached five people's notes to each other (2026-12-01 audit). Never a person.
+  const domain = t.split("@")[1] ?? "";
+  const BOT_DOMAINS = ["e.read.ai"];
+  const BOT_ADDRESSES = ["fred@fireflies.ai"];
+  return BOT_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`)) || BOT_ADDRESSES.includes(t);
 }
 
 /** Why a name/email pair must NOT produce a person note (null = allowed). */
@@ -302,15 +308,19 @@ export class PeopleIndex {
     if (creationRefusal(name, opts.email) || opts.allowCreate === false) return null;
     const path = `vault/people/${rustSanitizePath(clean)}`;
 
+    // The canonical person shape (2026-12-01): addresses in `email` (primary) + `emails`,
+    // chat ids as lists under `channels`.
     const channels: Record<string, unknown> = {};
-    if (opts.email) channels.email = [opts.email];
     if (opts.matrixId) {
-      channels.matrix = opts.matrixId;
-      if (opts.platform) channels[opts.platform] = opts.matrixId;
+      channels.matrix = [opts.matrixId];
+      if (opts.platform) channels[opts.platform] = [opts.matrixId];
     }
-    const metadata: Record<string, unknown> = { type: "person", name: clean, channels };
-    // The schema's canonical field too, so the next lookup (ours or anyone's) hits.
-    if (opts.email) metadata.email = opts.email;
+    const metadata: Record<string, unknown> = { type: "person", name: clean };
+    if (Object.keys(channels).length) metadata.channels = channels;
+    if (opts.email) {
+      metadata.email = opts.email;
+      metadata.emails = [opts.email];
+    }
     const note = await vault.createNote({
       content: `# ${clean}\n\nAuto-created by Prism sync.`,
       path,

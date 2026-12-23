@@ -130,6 +130,7 @@ public final class PrismClient: Sendable {
     private let userAgent: String
     private let onSignedOut: SignedOutHandler?
     private let onRequest: RequestObserver?
+    private let defaultHeaders: [String: String]
     private let guardian = LivenessGuard()
     /// Responses larger than this are refused (`decoding`).
     public let maxResponseBytes: Int
@@ -142,7 +143,8 @@ public final class PrismClient: Sendable {
         userAgent: String = "PrismKit/1",
         maxResponseBytes: Int = 32 * 1024 * 1024,
         onSignedOut: SignedOutHandler? = nil,
-        onRequest: RequestObserver? = nil
+        onRequest: RequestObserver? = nil,
+        defaultHeaders: [String: String] = [:]
     ) {
         self.origin = origin
         self.tokenStore = tokenStore
@@ -152,6 +154,7 @@ public final class PrismClient: Sendable {
         self.maxResponseBytes = maxResponseBytes
         self.onSignedOut = onSignedOut
         self.onRequest = onRequest
+        self.defaultHeaders = defaultHeaders
         self.auth = DeviceAuthClient(origin: origin, session: session)
     }
 
@@ -194,33 +197,7 @@ public final class PrismClient: Sendable {
     /// line-sized chunks. A non-200 answer throws the same errors as ``send(_:)`` before
     /// the first chunk. Cancelling the consuming task closes the connection.
     public func openStream(_ request: PrismRequest, idleTimeout: TimeInterval = 90) async throws -> AsyncThrowingStream<Data, any Error> {
-        var req = request
-        req.timeout = idleTimeout
-        let (urlRequest, token) = try buildRequest(req, accept: "text/event-stream")
-        let started = Date()
-        let bytes: URLSession.AsyncBytes, resp: URLResponse
-        do {
-            (bytes, resp) = try await session.bytes(for: urlRequest)
-        } catch {
-            let mapped = Self.transportError(error)
-            if !(mapped is CancellationError) { record(request, started: started, status: nil, body: nil, failure: Self.failureWord(mapped), stream: true) }
-            throw mapped
-        }
-        guard let http = resp as? HTTPURLResponse else { throw PrismError.decoding("not an HTTP response") }
-        if http.statusCode == 200 { record(request, started: started, status: 200, body: nil, failure: nil, stream: true) }
-        if http.statusCode != 200 {
-            var body = Data()
-            do {
-                for try await b in bytes {
-                    body.append(b)
-                    if body.count >= 64 * 1024 { break }
-                }
-            } catch { /* the status is what matters */ }
-            bytes.task.cancel()
-            record(request, started: started, status: http.statusCode, body: body, failure: nil, stream: true)
-            try await screen(status: http.statusCode, token: token)
-            throw Self.error(for: PrismResponse(status: http.statusCode, headers: Self.headers(of: http), body: body))
-        }
+        let (bytes, _) = try await openBytes(request, accept: "text/event-stream", idleTimeout: idleTimeout, succeeds: { $0 == 200 })
         return AsyncThrowingStream { continuation in
             let pump = Task {
                 var buffer = Data()
@@ -243,6 +220,75 @@ public final class PrismClient: Sendable {
                 bytes.task.cancel()
             }
         }
+    }
+
+    /// Open a streaming request (any method `buildRequest` allows, so POST JSON works) and
+    /// yield the body as fixed-size byte chunks: every chunk is exactly `chunkBytes` long
+    /// except the last, however the network split the reads. The head carries the status and
+    /// headers with an empty body. A non-2xx answer throws the same errors as ``send(_:)``
+    /// before the first chunk. Ending the stream cancels the underlying task.
+    public func openByteStream(_ request: PrismRequest, accept: String, chunkBytes: Int = 4800, idleTimeout: TimeInterval = 40) async throws -> (head: PrismResponse, body: AsyncThrowingStream<Data, any Error>) {
+        let size = max(1, chunkBytes)
+        let (bytes, http) = try await openBytes(request, accept: accept, idleTimeout: idleTimeout, succeeds: { (200..<300).contains($0) })
+        let head = PrismResponse(status: http.statusCode, headers: Self.headers(of: http), body: Data())
+        let body = AsyncThrowingStream<Data, any Error> { continuation in
+            let pump = Task {
+                var buffer = Data()
+                buffer.reserveCapacity(size)
+                do {
+                    for try await byte in bytes {
+                        buffer.append(byte)
+                        if buffer.count == size {
+                            continuation.yield(buffer)
+                            buffer = Data()
+                            buffer.reserveCapacity(size)
+                        }
+                    }
+                    if !buffer.isEmpty { continuation.yield(buffer) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: Task.isCancelled ? CancellationError() : Self.transportError(error))
+                }
+            }
+            continuation.onTermination = { _ in
+                pump.cancel()
+                bytes.task.cancel()
+            }
+        }
+        return (head, body)
+    }
+
+    /// Shared by the streaming calls: build, send, record, and map a non-success status
+    /// (reading at most 64 KB of its body) before any body byte is handed out.
+    private func openBytes(_ request: PrismRequest, accept: String, idleTimeout: TimeInterval, succeeds: (Int) -> Bool) async throws -> (URLSession.AsyncBytes, HTTPURLResponse) {
+        var req = request
+        req.timeout = idleTimeout
+        let (urlRequest, token) = try buildRequest(req, accept: accept)
+        let started = Date()
+        let bytes: URLSession.AsyncBytes, resp: URLResponse
+        do {
+            (bytes, resp) = try await session.bytes(for: urlRequest)
+        } catch {
+            let mapped = Self.transportError(error)
+            if !(mapped is CancellationError) { record(request, started: started, status: nil, body: nil, failure: Self.failureWord(mapped), stream: true) }
+            throw mapped
+        }
+        guard let http = resp as? HTTPURLResponse else { throw PrismError.decoding("not an HTTP response") }
+        if succeeds(http.statusCode) {
+            record(request, started: started, status: http.statusCode, body: nil, failure: nil, stream: true)
+            return (bytes, http)
+        }
+        var body = Data()
+        do {
+            for try await b in bytes {
+                body.append(b)
+                if body.count >= 64 * 1024 { break }
+            }
+        } catch { /* the status is what matters */ }
+        bytes.task.cancel()
+        record(request, started: started, status: http.statusCode, body: body, failure: nil, stream: true)
+        try await screen(status: http.statusCode, token: token)
+        throw Self.error(for: PrismResponse(status: http.statusCode, headers: Self.headers(of: http), body: body))
     }
 
     // MARK: Diagnostics
@@ -280,11 +326,14 @@ public final class PrismClient: Sendable {
         req.httpMethod = r.method
         req.httpShouldHandleCookies = false
         if let t = r.timeout { req.timeoutInterval = t }
-        for (k, v) in r.headers {
-            // A caller can never set the credential, the agent downgrade, or the body type.
-            let lk = k.lowercased()
+        // Client-wide headers, then the request's own: a same-named header (any case) is the request's.
+        // Neither can set the credential, the agent downgrade, or the body type.
+        var named: [String: (name: String, value: String)] = [:]
+        for (k, v) in defaultHeaders { named[k.lowercased()] = (k, v) }
+        for (k, v) in r.headers { named[k.lowercased()] = (k, v) }
+        for (lk, h) in named {
             if lk == "authorization" || lk == "cookie" || lk == "host" || lk == "content-type" || lk == "idempotency-key" { continue }
-            req.setValue(v, forHTTPHeaderField: k)
+            req.setValue(h.value, forHTTPHeaderField: h.name)
         }
         req.setValue(accept, forHTTPHeaderField: "Accept")
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")

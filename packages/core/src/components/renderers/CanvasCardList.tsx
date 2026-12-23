@@ -98,7 +98,7 @@ export function CanvasCardList({
           autoFocus
           aria-label="Find a card"
           placeholder="Find a card…"
-          className="focus-ring min-h-control w-full rounded-lg border border-[var(--glass-border)] bg-transparent px-3 text-base"
+          className="focus-ring min-h-control w-full rounded-control border border-[var(--glass-border)] bg-transparent px-3 text-base"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -114,7 +114,7 @@ export function CanvasCardList({
       <ul className="min-h-0 flex-1 overflow-auto px-3 pb-3">
         {rows.slice(0, limit).map((c) => (
           <li key={c.id} className="prism-canvas-list-card border-t border-[var(--glass-border)] py-2">
-            <div className="prism-canvas-card-heading px-2 py-1"><FileText aria-hidden="true" size={17} className="prism-canvas-note-icon"/><div>
+            <div className="prism-canvas-card-heading px-2 py-1"><FileText aria-hidden="true" size={18} className="prism-canvas-note-icon"/><div>
               <p className="break-words text-sm font-medium">{c.title}</p>
               <p className="break-all text-xs text-[var(--text-muted)]">
                 {c.path}
@@ -210,13 +210,13 @@ export function useCanvasCardNavigation(
       ref={button}
       type="button"
       aria-expanded={showCards}
-      className="focus-ring flex min-h-control items-center gap-2 rounded-lg px-3 py-1.5 text-xs hover:bg-[var(--glass-hover)]"
+      className="focus-ring flex min-h-control items-center gap-2 rounded-control px-3 py-1.5 text-xs hover:bg-[var(--glass-hover)]"
       onClick={() => {
         setShowCards((v) => !v);
         closePicker();
       }}
     >
-      <List aria-hidden="true" size={15}/>Browse cards
+      <List aria-hidden="true" size={16}/>Browse cards
     </button>
   );
   return {

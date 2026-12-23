@@ -14,6 +14,7 @@
 import { resolveVaultEntry, db } from "../db";
 import { config } from "../config";
 import { vaultClient, type Note } from "../parachute";
+import { lostTooMany } from "../partial-list";
 import { subscribeTreeChanges, type TreeChange } from "../tree";
 import { parseThread, ARCHIVE_TAG } from "../worker/matrix-rollover";
 import { foldSearch } from "./search-text";
@@ -83,8 +84,12 @@ export async function syncSources(src: HistorySource): Promise<{ notes: number; 
       up.run(id, w.path, w.threadNote, w.updatedAt);
       pending++;
     }
-    for (const id of have.keys()) {
-      if (want.has(id)) continue;
+    const gone = [...have.keys()].filter((id) => !want.has(id));
+    if (lostTooMany(gone.length, have.size)) {
+      console.warn(`[comms] history index: ${gone.length} of ${have.size} notes missing from the listing — not removed this pass`);
+      return;
+    }
+    for (const id of gone) {
       dropNoteRows(id);
       db.prepare(`DELETE FROM comms_search_sources WHERE note_id = ?`).run(id);
       dropped++;

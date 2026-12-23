@@ -131,7 +131,7 @@ function TauriPanelChat() {
             </span>
             <button
               onClick={() => setEditMode(!editMode)}
-              className="ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] transition-colors"
+              className="ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded-control text-[10px] transition-colors"
               style={{
                 background: editMode ? "var(--color-accent)" : "transparent",
                 color: editMode ? "white" : "var(--text-muted)",
@@ -159,7 +159,7 @@ function TauriPanelChat() {
                 <button
                   key={suggestion}
                   onClick={() => setInput(suggestion)}
-                  className="block w-full text-left text-xs px-3 py-1.5 rounded-md hover:bg-[var(--glass-hover)] transition-colors"
+                  className="block w-full text-left text-xs px-3 py-1.5 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   {suggestion}
@@ -195,7 +195,7 @@ function TauriPanelChat() {
                       position: "end",
                     });
                   }}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors"
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-control text-xs transition-colors"
                   style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
                 >
                   <PenLine size={10} /> Insert into document
@@ -208,7 +208,7 @@ function TauriPanelChat() {
                       mode: "append",
                     });
                   }}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded text-xs hover:bg-[var(--glass-hover)] transition-colors"
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-control text-xs hover:bg-[var(--glass-hover)] transition-colors"
                   style={{ color: "var(--text-muted)" }}
                 >
                   <FileInput size={10} /> Append
@@ -221,7 +221,7 @@ function TauriPanelChat() {
                       mode: "replace",
                     });
                   }}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded text-xs hover:bg-[var(--glass-hover)] transition-colors"
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-control text-xs hover:bg-[var(--glass-hover)] transition-colors"
                   style={{ color: "var(--text-muted)" }}
                 >
                   <Replace size={10} /> Replace

@@ -64,7 +64,7 @@ const capKeyOf = (p: McpPrincipal): string => (p.agentTurnId ? `agent-turns:${p.
 const auditVia = (p: McpPrincipal): string => `mcp:${p.via}`;
 
 const SOURCE_KINDS = {
-  email: ["email-from", "email-to"],
+  email: ["email-from", "email-to", "email-cc"],
   thread: ["messages-with"],
   meeting: ["attended-by"],
   task: ["assigned-to", "belongs-to"],
@@ -589,7 +589,7 @@ export const recommendMergeTool = defineTool({
 // ── write: file a gap into the queue ─────────────────────────────────────────
 
 /** Relationships whose target is a person (what a filed row can ask the owner to link). */
-const PERSON_RELATIONSHIPS = ["messages-with", "email-from", "email-to", "attended-by", "assigned-to"] as const;
+const PERSON_RELATIONSHIPS = ["messages-with", "email-from", "email-to", "email-cc", "attended-by", "assigned-to"] as const;
 
 export const fileReviewTool = defineTool({
   name: "prism_people_file_review",

@@ -68,7 +68,7 @@ export function VaultsPanel({ isServerOwner = false }: { isServerOwner?: boolean
 
   if (!sharing?.listVaults) {
     return (
-      <div style={{ color: "var(--text-muted)", fontSize: 13 }}>
+      <div style={{ color: "var(--text-muted)", fontSize: "var(--text-sm)" }}>
         Multiple vaults aren't available on this shell.
       </div>
     );
@@ -76,7 +76,7 @@ export function VaultsPanel({ isServerOwner = false }: { isServerOwner?: boolean
 
   if (loading) {
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-muted)", fontSize: 13, padding: "32px 0" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-muted)", fontSize: "var(--text-sm)", padding: "32px 0" }}>
         <Spinner /> Loading vaults…
       </div>
     );
@@ -108,7 +108,7 @@ export function VaultsPanel({ isServerOwner = false }: { isServerOwner?: boolean
                   style={{
                     width: 34,
                     height: 34,
-                    borderRadius: 9,
+                    borderRadius: "var(--radius-md)",
                     flexShrink: 0,
                     display: "flex",
                     alignItems: "center",
@@ -117,7 +117,7 @@ export function VaultsPanel({ isServerOwner = false }: { isServerOwner?: boolean
                     color: active ? "white" : "var(--text-muted)",
                   }}
                 >
-                  <Database size={17} />
+                  <Database size={18} />
                 </div>
 
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -130,7 +130,7 @@ export function VaultsPanel({ isServerOwner = false }: { isServerOwner?: boolean
                     )}
                     {i === 0 && <Badge variant="default">Primary</Badge>}
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}>
+                  <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", marginTop: 3 }}>
                     vault <span style={{ color: "var(--text-secondary)" }}>{v.vault}</span>
                   </div>
                 </div>
@@ -139,7 +139,7 @@ export function VaultsPanel({ isServerOwner = false }: { isServerOwner?: boolean
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<ArrowLeftRight size={13} />}
+                    icon={<ArrowLeftRight size={14} />}
                     loading={switching === v.id}
                     onClick={() => switchTo(v)}
                   >
@@ -157,7 +157,7 @@ export function VaultsPanel({ isServerOwner = false }: { isServerOwner?: boolean
       {/* Add a vault — create new or link existing (mini onboarding). */}
       {isServerOwner && <AddVault sharing={sharing} onAdded={refresh} onSwitch={switchTo} />}
 
-      <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>
+      <p style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>
         Switching changes which vault every view reads and writes. Publications and share grants belong
         to their vault; the server operator manages connected vaults and federation.
       </p>
@@ -233,7 +233,7 @@ function AddVault({
   if (!open) {
     return (
       <div>
-        <Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>
+        <Button variant="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>
           Create or link a vault
         </Button>
       </div>
@@ -265,12 +265,12 @@ function AddVault({
             <Badge variant="success">
               <Check size={11} /> Added
             </Badge>
-            <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+            <span style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>
               <span style={{ color: "var(--text-primary)" }}>{created.label}</span> is connected and ready.
             </span>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
-            <Button variant="primary" size="sm" icon={<ArrowLeftRight size={13} />} onClick={() => onSwitch(created)}>
+            <Button variant="primary" size="sm" icon={<ArrowLeftRight size={14} />} onClick={() => onSwitch(created)}>
               Switch to it
             </Button>
             <Button variant="ghost" size="sm" onClick={reset}>
@@ -283,10 +283,10 @@ function AddVault({
           {/* mode toggle */}
           <div style={{ display: "flex", gap: 6 }}>
             {canCreate && (
-              <ModeTab active={mode === "create"} onClick={() => setMode("create")} icon={<Sparkles size={13} />} label="Create new" />
+              <ModeTab active={mode === "create"} onClick={() => setMode("create")} icon={<Sparkles size={14} />} label="Create new" />
             )}
             {canLink && (
-              <ModeTab active={mode === "link"} onClick={() => setMode("link")} icon={<Link2 size={13} />} label="Link existing" />
+              <ModeTab active={mode === "link"} onClick={() => setMode("link")} icon={<Link2 size={14} />} label="Link existing" />
             )}
           </div>
 
@@ -299,7 +299,7 @@ function AddVault({
               <Field label="Label" hint="Display name in the switcher (defaults to the name).">
                 <Input placeholder="Bioregional Commons" value={label} onChange={(e) => setLabel(e.target.value)} />
               </Field>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--text-secondary)", cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text-secondary)", cursor: "pointer" }}>
                 <input type="checkbox" checked={seedSchemas} onChange={(e) => setSeedSchemas(e.target.checked)} />
                 Seed the starter tag schemas (recommended)
               </label>
@@ -326,7 +326,7 @@ function AddVault({
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <Button
               variant="primary"
-              icon={mode === "create" ? <Sparkles size={15} /> : <Link2 size={15} />}
+              icon={mode === "create" ? <Sparkles size={16} /> : <Link2 size={16} />}
               loading={busy}
               disabled={!valid}
               onClick={submit}
@@ -345,7 +345,7 @@ function RemoveVault({ vault, onRemove }: { vault: VaultSummary; onRemove: () =>
   const [busy, setBusy] = useState(false);
   if (!confirming) {
     return (
-      <Button variant="ghost" size="sm" icon={<Trash2 size={13} />} onClick={() => setConfirming(true)} style={{ color: "var(--color-danger, #EB5757)" }}>
+      <Button variant="ghost" size="sm" icon={<Trash2 size={14} />} onClick={() => setConfirming(true)} style={{ color: "var(--color-danger, #EB5757)" }}>
         Remove
       </Button>
     );
@@ -385,10 +385,10 @@ function ModeTab({ active, onClick, icon, label }: { active: boolean; onClick: (
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        fontSize: 12.5,
+        fontSize: "var(--text-sm)",
         fontWeight: 550,
         padding: "6px 12px",
-        borderRadius: 8,
+        borderRadius: "var(--radius-md)",
         cursor: "pointer",
         border: `1px solid ${active ? "var(--color-accent)" : "var(--glass-border)"}`,
         background: active ? "var(--color-accent-dim, var(--glass-hover))" : "transparent",
@@ -404,23 +404,23 @@ function ModeTab({ active, onClick, icon, label }: { active: boolean; onClick: (
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-secondary)" }}>{label}</div>
+      <div style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-secondary)" }}>{label}</div>
       {children}
-      {hint && <div style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.45 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", lineHeight: 1.45 }}>{hint}</div>}
     </div>
   );
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600, color: "var(--text-muted)" }}>
+    <div style={{ fontSize: "var(--text-xs)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600, color: "var(--text-muted)" }}>
       {children}
     </div>
   );
 }
 
 function ErrText({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: 11.5, color: "var(--color-danger, #EB5757)" }}>{children}</div>;
+  return <div style={{ fontSize: "var(--text-caption)", color: "var(--color-danger, #EB5757)" }}>{children}</div>;
 }
 
 function ErrBanner({ children }: { children: React.ReactNode }) {
@@ -428,7 +428,7 @@ function ErrBanner({ children }: { children: React.ReactNode }) {
     <div
       role="alert"
       style={{
-        fontSize: 12.5,
+        fontSize: "var(--text-sm)",
         color: "var(--color-danger, #EB5757)",
         background: "color-mix(in srgb, var(--color-danger, #EB5757) 10%, transparent)",
         border: "1px solid color-mix(in srgb, var(--color-danger, #EB5757) 30%, transparent)",

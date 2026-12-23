@@ -12,12 +12,12 @@
 .agent-markdown blockquote { border-left: 2px solid var(--glass-border); padding-left: 1em; color: var(--text-secondary); }
 .agent-markdown a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
 .agent-markdown a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 2px; }
-.agent-markdown code { font-family: var(--font-mono, monospace); font-size: .9em; border-radius: 4px; background: var(--glass-hover); padding: .12em .3em; }
-.agent-markdown pre { max-width: 100%; overflow-x: auto; white-space: pre; border: 1px solid var(--glass-border); background: var(--bg-surface); padding: .85em 1em; border-radius: 8px; }
+.agent-markdown code { font-family: var(--font-mono, monospace); font-size: .9em; border-radius: var(--radius-xs); background: var(--glass-hover); padding: .12em .3em; }
+.agent-markdown pre { max-width: 100%; overflow-x: auto; white-space: pre; border: 1px solid var(--glass-border); background: var(--bg-surface); padding: .85em 1em; border-radius: var(--control-radius); }
 .agent-markdown pre code { background: none; padding: 0; }
 .agent-markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .agent-markdown th, .agent-markdown td { border: 1px solid var(--glass-border); padding: .4em .65em; text-align: left; }
 .agent-markdown th { font-weight: 600; background: var(--bg-surface); }
 .agent-markdown hr { margin: 1em 0; border: 0; border-top: 1px solid var(--glass-border); }
-.agent-source-preview { width: min(720px, calc(100vw - 24px)); max-height: 85dvh; margin: auto; padding: 0; color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--glass-border); border-radius: 14px; box-shadow: 0 24px 80px #0003; }
+.agent-source-preview { width: min(720px, calc(100vw - 24px)); max-height: 85dvh; margin: auto; padding: 0; color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: 0 24px 80px #0003; }
 .agent-source-preview::backdrop { background: #1115; }

@@ -548,6 +548,52 @@ public struct CommsLinkPreview: Codable, Hashable, Sendable {
     public var description: String?
     public var siteName: String?
     public var imageToken: String?
+
+    public init(url: String, title: String? = nil, description: String? = nil, siteName: String? = nil, imageToken: String? = nil) {
+        self.url = url
+        self.title = title
+        self.description = description
+        self.siteName = siteName
+        self.imageToken = imageToken
+    }
+}
+
+/// `message.link`: the message's first web link when no bridge sent a preview and the server's
+/// link previews are on. `auto` = the sender is someone the owner knows (load it at once);
+/// otherwise offer "Tap to load preview". Nil from an older server, or when previews are off.
+public struct CommsLinkCandidate: Codable, Hashable, Sendable {
+    public var url: String
+    public var auto: Bool
+    public init(url: String, auto: Bool) {
+        self.url = url
+        self.auto = auto
+    }
+}
+
+/// `GET /threads/:id/messages/:messageId/link-preview` → the preview, or why there is none.
+public struct CommsLinkPreviewResult: Codable, Hashable, Sendable {
+    public enum State: String, Codable, Hashable, Sendable {
+        case ready, none, refused
+        public init(from decoder: any Decoder) throws {
+            self = State(rawValue: (try? decoder.singleValueContainer().decode(String.self)) ?? "") ?? .none
+        }
+    }
+    public var preview: CommsLinkPreview?
+    public var state: State
+    public init(preview: CommsLinkPreview?, state: State) {
+        self.preview = preview
+        self.state = state
+    }
+}
+
+/// `capabilities.linkPreviews`: the server fetches link previews (nil from an older server = off).
+public struct CommsLinkPreviewCapabilities: Codable, Hashable, Sendable {
+    public var enabled: Bool
+    public init(enabled: Bool) { self.enabled = enabled }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = (try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? false
+    }
 }
 
 public struct CommsReaction: Codable, Hashable, Sendable {
@@ -758,10 +804,13 @@ public struct CommsMessage: Codable, Hashable, Sendable, Identifiable {
     /// The `clientId` this message was sent with from Comms (the server keeps it 90 days):
     /// the client reconciles its pending bubble by it as well as by `source.eventId`.
     public var clientId: String?
+    /// The link to preview (server link previews on, no bridge preview). Nil otherwise.
+    public var link: CommsLinkCandidate?
 
     /// A message built on the client (an outgoing message not yet echoed by the server).
-    public init(id: String, threadId: String, channel: CommsChannelRef, source: Source, sender: Sender, sentAt: Date, editedAt: Date? = nil, body: CommsRichText? = nil, email: Email? = nil, attachments: [CommsAttachment] = [], linkPreviews: [CommsLinkPreview] = [], replyTo: Reply? = nil, threadRoot: String? = nil, replyCount: Int? = nil, reactions: [CommsReaction] = [], delivery: CommsDelivery? = nil, deliveryError: String? = nil, readAt: Date? = nil, readBy: [Reader]? = nil, redacted: Bool = false, system: System? = nil, clientId: String? = nil, topic: CommsTopicRef? = nil) {
+    public init(id: String, threadId: String, channel: CommsChannelRef, source: Source, sender: Sender, sentAt: Date, editedAt: Date? = nil, body: CommsRichText? = nil, email: Email? = nil, attachments: [CommsAttachment] = [], linkPreviews: [CommsLinkPreview] = [], replyTo: Reply? = nil, threadRoot: String? = nil, replyCount: Int? = nil, reactions: [CommsReaction] = [], delivery: CommsDelivery? = nil, deliveryError: String? = nil, readAt: Date? = nil, readBy: [Reader]? = nil, redacted: Bool = false, system: System? = nil, clientId: String? = nil, topic: CommsTopicRef? = nil, link: CommsLinkCandidate? = nil) {
         self.topic = topic
+        self.link = link
         self.id = id
         self.threadId = threadId
         self.channel = channel
@@ -917,13 +966,31 @@ public struct CommsThreadDetail: Codable, Hashable, Sendable {
 // MARK: People
 
 /// A phone number (E.164) or an email address, with the vault's label ("mobile", "work").
+///
+/// `sources` says where the value is known from, so call menus offer only what fits:
+/// "imessage" / "sms" (a Messages chat with it), "whatsapp" / "signal" (a bridge ghost),
+/// "email" (a mail thread), "contact" (the person note). `nil` = the server said nothing
+/// (an older server, or no evidence).
 public struct CommsContactPoint: Codable, Hashable, Sendable {
     public var label: String?
     public var value: String
+    public var sources: [String]?
 
-    public init(label: String? = nil, value: String) {
+    private enum CodingKeys: String, CodingKey { case label, value, sources }
+
+    public init(label: String? = nil, value: String, sources: [String]? = nil) {
         self.label = label
         self.value = value
+        self.sources = sources
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decodeIfPresent(String.self, forKey: .label)
+        value = try c.decode(String.self, forKey: .value)
+        // Lenient: a malformed or empty `sources` never costs the number itself.
+        let listed = (try? c.decodeIfPresent(CommsLossyList<String>.self, forKey: .sources))??.elements ?? []
+        sources = listed.isEmpty ? nil : listed
     }
 }
 
@@ -1081,8 +1148,14 @@ public struct CommsCapabilities: Codable, Hashable, Sendable {
     /// Omni in Comms (Phase 4). Nil from a server that predates it: read as "off".
     public var omni: CommsOmniCapabilities?
 
+    /// Link previews (the server fetches them). Nil from a server that predates it: read as "off".
+    public var linkPreviews: CommsLinkPreviewCapabilities?
+
     /// `@Omni`, drafts and Needs you are offered.
     public var omniEnabled: Bool { omni?.enabled ?? false }
+
+    /// The server fetches link previews: the app offers "Show link previews".
+    public var linkPreviewsEnabled: Bool { linkPreviews?.enabled ?? false }
 
     /// Whether the server lets this client send at all (per thread, see
     /// ``CommsChannelCapabilities/send``).

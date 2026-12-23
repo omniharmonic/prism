@@ -293,6 +293,19 @@ test("Proton: PROTON_LINK_RECIPIENTS adds email-to in the same create; without t
   assert.equal(listCandidates("primary").candidates.length, 0);
 });
 
+test("Proton: PROTON_LINK_CC adds email-cc for Cc recipients in the same create; off = nothing", async () => {
+  const raw = Buffer.from(["From: Stranger Name <stranger@example.test>", "To: Owner <owner@example.test>", "Cc: Alex <alex@example.test>, owner-alt@example.test", "Subject: Cc test", "Message-ID: <m3@example.test>", "Date: Mon, 28 Sep 2026 10:00:00 +0000", "Content-Type: text/plain; charset=utf-8", "", "Hello."].join("\r\n"));
+  const src = (): ImapSource => ({ async connect() { return { openMailbox: async () => ({ uidValidity: "1" }), searchSince: async () => [3], fetchRefs: async () => [{ uid: 3, flags: [], messageId: "<m3@example.test>" }], fetchSource: async () => ({ source: raw, flags: [] }), close: async () => {} }; } });
+  const off = fakeVault();
+  await syncProton(src(), off.vault as unknown as ProtonVault, pass({ linkPeople: true, linkRecipients: true, forward: linker(off.vault, false) }));
+  assert.equal(off.rec.creates[0]!.links, undefined, "Cc off: no Cc link");
+  const on = fakeVault();
+  await syncProton(src(), on.vault as unknown as ProtonVault, pass({ linkPeople: true, linkRecipients: true, linkCc: true, forward: linker(on.vault, false) }));
+  assert.equal(on.rec.creates.length, 1, "one write");
+  assert.deepEqual(targets(on.rec.creates[0]!.links ?? []), ["email-cc->p-alex"], "never the owner's own address");
+  assert.deepEqual(on.rec.creates[0]!.metadata, off.rec.creates[0]!.metadata, "the note itself is unchanged");
+});
+
 test("M5 Proton: turning on recipients / the queue never makes the SENDER link by display name", async () => {
   const raw = Buffer.from(["From: Casey Example <unknown-sender@example.test>", "To: Owner <owner@example.test>", "Subject: Hi", "Message-ID: <m2@example.test>", "Date: Mon, 28 Sep 2026 10:00:00 +0000", "Content-Type: text/plain; charset=utf-8", "", "Hello."].join("\r\n"));
   const source: ImapSource = { async connect() { return { openMailbox: async () => ({ uidValidity: "1" }), searchSince: async () => [2], fetchRefs: async () => [{ uid: 2, flags: [], messageId: "<m2@example.test>" }], fetchSource: async () => ({ source: raw, flags: [] }), close: async () => {} }; } };
@@ -357,4 +370,26 @@ test("Calendar (M7): attendees that are not linked reach the review queue when a
   const q = listCandidates("primary").candidates;
   assert.equal(q.length, 1);
   assert.deepEqual({ rel: q[0]!.relationship, reason: q[0]!.reason, origin: q[0]!.origin, cands: q[0]!.candidateIds }, { rel: "attended-by", reason: "ambiguous-name", origin: "ingest:calendar", cands: ["p-drew1", "p-drew2"] });
+});
+
+test("ForwardLinker.email: Cc recipients get `email-cc` by EXACT address, only when asked; never twice, never the owner, a role mailbox or bulk mail", async () => {
+  const { vault } = fakeVault();
+  const f = linker(vault);
+  const msg = { from: "Owner <owner@example.test>", to: "casey@nowhere.test", cc: "Alex Example <alex@example.test>, owner-alt@example.test, team@acme.test" };
+  assert.deepEqual((await f.email(msg, { sender: true, recipients: true })).links, [], "Cc not requested: nothing");
+  assert.deepEqual(targets((await f.email(msg, { sender: true, recipients: true, cc: true })).links), ["email-cc->p-alex"]);
+  // Someone in To and Cc: one link, the first one (`email-to`).
+  const both = await f.email({ from: "owner@example.test", to: "alex@example.test", cc: "alex@example.test" }, { sender: true, recipients: true, cc: true });
+  assert.deepEqual(targets(both.links), ["email-to->p-alex"]);
+  // The sender copied on their own mail: `email-from` only.
+  const self = await f.email({ from: "Alex Example <alex@example.test>", cc: "alex@example.test" }, { sender: true, recipients: false, cc: true });
+  assert.deepEqual(targets(self.links), ["email-from->p-alex"]);
+  // Bulk mail: no Cc links; a mass Cc list: none either.
+  assert.deepEqual((await f.email({ from: "x@lists.test", cc: "alex@example.test", labels: ["BULK"] }, { sender: false, recipients: false, cc: true })).links, []);
+  const many = Array.from({ length: 11 }, (_, i) => `r${i}@example.test`).join(", ") + ", alex@example.test";
+  assert.deepEqual((await f.email({ from: "owner@example.test", cc: many }, { sender: true, recipients: true, cc: true })).links, []);
+  // A display name never links a Cc recipient: a review item, as for To.
+  const name = await f.email({ from: "owner@example.test", cc: "Casey Example <casey@else.test>" }, { sender: true, recipients: false, cc: true });
+  assert.deepEqual(name.links, []);
+  assert.deepEqual(name.pending.map((p) => `${p.relationship}:${p.reason}`), ["email-cc:name-only"]);
 });

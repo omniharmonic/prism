@@ -10,7 +10,7 @@ export function PropertyDisplay({ properties, visible, onChange, onReset }: {
   const [open, setOpen] = useState(false);
   return <>
     <button ref={anchor} type="button" className="db-ghost focus-ring" aria-label="Display properties" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)}>
-      <SlidersHorizontal size={13} aria-hidden="true" /> Choose visible fields
+      <SlidersHorizontal size={14} aria-hidden="true" /> Choose visible fields
     </button>
     <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Display properties" width={320}>
       <p className="db-pop-heading">Fields kept above the collapse</p>

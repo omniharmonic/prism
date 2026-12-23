@@ -14,15 +14,15 @@ import { useAccount, type AgentToken, type CreatedAgentToken } from "../../data/
 import { formatDate as fmtDate } from "../../lib/datetime/format";
 import { askConfirm } from "../ui/ConfirmDialog";
 import { copyText } from "../../lib/clipboard";
-const cardStyle = { border: "1px solid var(--glass-border)", borderRadius: 10, padding: 16, marginBottom: 16, background: "var(--glass-bg)" } as const;
-const labelStyle = { fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 } as const;
-const mutedStyle = { fontSize: 11.5, color: "var(--text-muted)" } as const;
+const cardStyle = { border: "1px solid var(--glass-border)", borderRadius: "var(--radius-md)", padding: 16, marginBottom: 16, background: "var(--glass)" } as const;
+const labelStyle = { fontSize: "var(--text-caption)", fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 } as const;
+const mutedStyle = { fontSize: "var(--text-caption)", color: "var(--text-muted)" } as const;
 const codeStyle = {
   fontFamily: "var(--font-mono, ui-monospace, monospace)",
-  fontSize: 11.5,
+  fontSize: "var(--text-caption)",
   background: "var(--glass-active)",
   border: "1px solid var(--glass-border)",
-  borderRadius: 6,
+  borderRadius: "var(--radius-sm)",
   padding: "8px 10px",
   margin: 0,
   whiteSpace: "pre-wrap" as const,
@@ -30,12 +30,12 @@ const codeStyle = {
   color: "var(--text-primary)",
 };
 const selectStyle = {
-  background: "var(--glass-bg)",
+  background: "var(--glass)",
   color: "var(--text-primary)",
   border: "1px solid var(--glass-border)",
-  borderRadius: 6,
+  borderRadius: "var(--radius-sm)",
   padding: "6px 8px",
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
 } as const;
 
 function CopyBlock({ title, text }: { title: string; text: string }) {
@@ -56,7 +56,7 @@ function CopyBlock({ title, text }: { title: string; text: string }) {
         </Button>
       </div>
       {failed && (
-        <p role="alert" style={{ fontSize: 12, margin: "0 0 4px", color: "var(--color-danger, #EB5757)" }}>
+        <p role="alert" style={{ fontSize: "var(--text-caption)", margin: "0 0 4px", color: "var(--color-danger, #EB5757)" }}>
           Couldn’t copy — select the text below and copy it by hand.
         </p>
       )}
@@ -160,13 +160,13 @@ export function AgentAccessTokens() {
       {error && <div style={{ ...mutedStyle, color: "var(--color-error, #d33)", marginBottom: 8 }}>{error}</div>}
 
       {created && (
-        <div style={{ border: "1px solid var(--color-accent)", borderRadius: 8, padding: 12, marginBottom: 12 }}>
+        <div style={{ border: "1px solid var(--color-accent)", borderRadius: "var(--radius-md)", padding: 12, marginBottom: 12 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
+            <div style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-primary)" }}>
               Copy your token now — it won't be shown again.
             </div>
             <Button variant="ghost" onClick={() => { setCreated(null); setTestResult(null); }} title="Done (discard the secret from this screen)">
-              <X size={13} /> Done
+              <X size={14} /> Done
             </Button>
           </div>
           <CopyBlock title="Token" text={created.token} />
@@ -177,7 +177,7 @@ export function AgentAccessTokens() {
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
             {account?.testAgentConnection && (
               <Button onClick={() => void testConnection(created.token)} disabled={testing}>
-                <Plug size={13} /> {testing ? "Testing…" : "Test connection"}
+                <Plug size={14} /> {testing ? "Testing…" : "Test connection"}
               </Button>
             )}
             {testResult && (
@@ -212,7 +212,7 @@ export function AgentAccessTokens() {
           <option value={90}>90 days</option>
           <option value={365} disabled={scope === "write"}>1 year</option>
         </select>
-        <Button onClick={() => void create()} disabled={busy}><Plus size={13} /> Create token</Button>
+        <Button onClick={() => void create()} disabled={busy}><Plus size={14} /> Create token</Button>
       </div>
 
       {tokens.length === 0 ? (
@@ -220,17 +220,17 @@ export function AgentAccessTokens() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {tokens.map((t) => (
-            <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: "1px solid var(--glass-border)", borderRadius: 8 }}>
+            <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: "1px solid var(--glass-border)", borderRadius: "var(--radius-md)" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {t.label ?? "Agent token"} <code style={{ fontSize: 11, color: "var(--text-muted)" }}>{t.prefix}…</code>
+                <div style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {t.label ?? "Agent token"} <code style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>{t.prefix}…</code>
                 </div>
                 <div style={mutedStyle}>
                   {t.scope === "write" ? "Read & write" : "Read only"} · vault {t.vaultId} · last used {fmt(t.lastUsedAt)} · expires {fmt(t.expiresAt)}
                 </div>
               </div>
               <Button variant="ghost" onClick={() => void revoke(t)} title="Revoke this token">
-                <X size={13} /> Revoke
+                <X size={14} /> Revoke
               </Button>
             </div>
           ))}

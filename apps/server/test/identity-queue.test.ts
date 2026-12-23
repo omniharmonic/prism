@@ -119,7 +119,7 @@ test("resolve: links the source to the chosen person (CAS, links only) and teach
   const patches = fv.calls.filter((c) => c.method === "PATCH");
   assert.equal(patches.length, 2);
   assert.deepEqual(patches[0]!.body, { links: { add: [{ target: "p2", relationship: "email-from" }] }, if_updated_at: before });
-  assert.deepEqual((patches[1]!.body as { metadata: unknown }).metadata, { channels: { email: ["new@example.test"] } });
+  assert.deepEqual((patches[1]!.body as { metadata: unknown }).metadata, { emails: ["new@example.test"], email: "new@example.test" });
   assert.ok((patches[1]!.body as { if_updated_at?: string }).if_updated_at, "the identity write is CAS too");
   assert.ok(fv.calls.every((c) => !(c.body as { force?: boolean } | undefined)?.force), "nothing is ever force-written");
   assert.deepEqual(fv.notes.get("e1")!.links, [{ sourceId: "e1", targetId: "p2", relationship: "email-from" }]);
@@ -177,12 +177,13 @@ test("dismiss closes without touching the vault; applyToKey closes the whole key
 test("addKeyPatch: append-only, complete nested objects, unexpected types skipped", () => {
   const note = (metadata: Record<string, unknown>) => ({ id: "p", content: "", path: "vault/people/Pat Lane", tags: ["person"], metadata, createdAt: "", updatedAt: "" });
   const patch = (md: Record<string, unknown>, key: Parameters<typeof addKeyPatch>[1], display?: string) => addKeyPatch(note(md), key, display).patch;
-  assert.deepEqual(patch({ email: "a@example.test" }, { kind: "email", value: "b@example.test" }), { channels: { email: ["b@example.test"] } });
+  assert.deepEqual(patch({ email: "a@example.test" }, { kind: "email", value: "b@example.test" }), { emails: ["b@example.test"] });
+  assert.deepEqual(patch({}, { kind: "email", value: "c@example.test" }), { emails: ["c@example.test"], email: "c@example.test" }, "an empty primary is filled");
   assert.equal(patch({ email: "A@example.test" }, { kind: "email", value: "a@example.test" }), null, "already claimed");
   // The COMPLETE channels object is sent (right under deep AND shallow merge); other keys ride along untouched.
   assert.deepEqual(patch({ channels: { matrix: "@a:h.test", twitter: "@twitter_5500012:h.test" } }, { kind: "matrix", value: "@b:h.test" }), { channels: { matrix: ["@a:h.test", "@b:h.test"], twitter: "@twitter_5500012:h.test" } });
-  assert.deepEqual(patch({}, { kind: "matrix", value: "@b:h.test" }), { channels: { matrix: "@b:h.test" } });
-  assert.deepEqual(patch({}, { kind: "telegram", value: "424242" }), { channels: { telegram: "telegram_424242" } });
+  assert.deepEqual(patch({}, { kind: "matrix", value: "@b:h.test" }), { channels: { matrix: ["@b:h.test"] } }, "chat ids are always lists");
+  assert.deepEqual(patch({}, { kind: "telegram", value: "424242" }), { channels: { telegram: ["telegram_424242"] } });
   assert.deepEqual(patch({ phone: "" }, { kind: "phone", value: "15550100" }), { phone: "+15550100" });
   assert.deepEqual(patch({ phone: "+1 555 0199" }, { kind: "phone", value: "15550100" }), { channels: { phone: "+15550100" } });
   // Aliases: the existing string is kept character for character.
@@ -194,7 +195,10 @@ test("addKeyPatch: append-only, complete nested objects, unexpected types skippe
   const numeric = addKeyPatch(note({ channels: { telegram: 123456789 } }), { kind: "telegram", value: "@pat_l" });
   assert.deepEqual(numeric, { patch: null, skipped: "channels.telegram" });
   assert.deepEqual(addKeyPatch(note({ aliases: 7 }), { kind: "name", value: "p-lane" }, "P. Lane"), { patch: null, skipped: "aliases" });
-  assert.deepEqual(addKeyPatch(note({ channels: { email: [1, "a@example.test"] } }), { kind: "email", value: "b@example.test" }), { patch: null, skipped: "channels.email" });
+  // Addresses are written to `emails` now: an odd legacy `channels.email` is left as it is, and an
+  // oddly-typed `emails` is skipped (never overwritten).
+  assert.deepEqual(addKeyPatch(note({ channels: { email: [1, "a@example.test"] } }), { kind: "email", value: "b@example.test" }), { patch: { emails: ["b@example.test"], email: "b@example.test" }, skipped: null });
+  assert.deepEqual(addKeyPatch(note({ emails: { odd: true } }), { kind: "email", value: "b@example.test" }), { patch: null, skipped: "emails" });
 });
 
 test("resolve: addIdentity is OFF by default; a stamp-less source is never force-written; busy while another people operation runs", async () => {

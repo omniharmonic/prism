@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Folder, Home, Search, X } from "lucide-react";
 import { useVaultTree } from "../../app/hooks/useParachute";
@@ -101,7 +102,7 @@ export function MovePageDialog({ page, onClose }: { page: PageRef; onClose: () =
           </button>
         </div>
         <label className="page-dialog-search">
-          <Search size={15} aria-hidden="true" />
+          <Search size={16} aria-hidden="true" />
           <input
             ref={input}
             aria-label="Find a page or folder"
@@ -130,7 +131,7 @@ export function MovePageDialog({ page, onClose }: { page: PageRef; onClose: () =
           />
         </label>
         <div id="move-page-results" role="listbox" aria-label="Destinations" className="page-dialog-list">
-          {isLoading && <p className="page-dialog-empty">Loading pages…</p>}
+          {isLoading && <LoadingRows label="Loading pages…" rows={4} icons className="px-2" />}
           {!isLoading && !visible.length && (
             <div className="page-dialog-empty">
               <strong>No matching pages or folders</strong>
@@ -149,7 +150,7 @@ export function MovePageDialog({ page, onClose }: { page: PageRef; onClose: () =
               onMouseEnter={() => setActive(i)}
               onClick={() => void choose(d)}
             >
-              {d.kind === "root" ? <Home size={15} /> : d.kind === "page" ? <FileText size={15} /> : <Folder size={15} />}
+              {d.kind === "root" ? <Home size={16} /> : d.kind === "page" ? <FileText size={16} /> : <Folder size={16} />}
               <span className="min-w-0 flex-1">
                 <span className="label block">{d.label}</span>
                 {d.crumb && <span className="crumb block">{d.crumb}</span>}
@@ -161,10 +162,10 @@ export function MovePageDialog({ page, onClose }: { page: PageRef; onClose: () =
           <div className="page-dialog-foot page-move-confirm" style={{ display: "grid", gap: 8 }}>
             <MoveAccessNotice noteId={located.id} parentPath={confirm.path} />
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <button type="button" className="focus-ring" style={{ minHeight: 36, padding: "0 12px", borderRadius: 8, border: "1px solid var(--glass-border)", background: "transparent", color: "var(--text-primary)", font: "inherit", cursor: "pointer" }} onClick={() => setConfirm(null)}>
+              <button type="button" className="focus-ring" style={{ minHeight: 36, padding: "0 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--glass-border)", background: "transparent", color: "var(--text-primary)", font: "inherit", cursor: "pointer" }} onClick={() => setConfirm(null)}>
                 Cancel
               </button>
-              <button type="button" className="focus-ring" style={{ minHeight: 36, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-accent)", background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", font: "inherit", fontWeight: 600, cursor: "pointer" }} onClick={() => void choose(confirm, true)}>
+              <button type="button" className="focus-ring" style={{ minHeight: 36, padding: "0 12px", borderRadius: "var(--radius-md)", border: "1px solid var(--color-accent)", background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)", font: "inherit", fontWeight: 600, cursor: "pointer" }} onClick={() => void choose(confirm, true)}>
                 Move to {confirm.label} anyway
               </button>
             </div>

@@ -134,15 +134,15 @@ export function Navigation() {
   // Every destination but Home is placed (or hidden) by the person: "Your sidebar". `available: false`
   // = this workspace or account does not have it, whatever the preference says.
   const tools: Record<NavigationTool, { icon: React.ReactNode; onClick: () => void; active: boolean; trailing?: React.ReactNode; ariaLabel?: string; available?: boolean }> = {
-    inbox: { icon: <InboxIcon size={15} />, onClick: openInbox, active: activeNoteId === "notifications", available: inbox.available,
+    inbox: { icon: <InboxIcon size={16} />, onClick: openInbox, active: activeNoteId === "notifications", available: inbox.available,
       ariaLabel: inbox.count > 0 ? `Inbox, ${inbox.count} unread` : "Inbox", trailing: <span className="flex items-center" style={{ paddingRight: 8 }}><InboxBadge /></span> },
-    messages: { icon: <MessageSquare size={15} />, onClick: handleOpenMessages, active: activeNoteId === "vault-messages",
-      trailing: <RowAction title="Compose message" onClick={() => setShowCompose(true)} icon={<PenSquare size={13} />} /> },
-    agent: { icon: <Sparkles size={15} />, onClick: () => openAgentChat(), active: activeNoteId === "agent-chat", available: !!agentChat },
-    calendar: { icon: <Calendar size={15} />, onClick: handleOpenCalendar, active: activeNoteId === "calendar-dashboard" },
-    people: { icon: <Users size={15} />, onClick: () => openTab("people", "People", "people" as ContentType), active: activeNoteId === "people" },
-    automations: { icon: <Bot size={15} />, onClick: handleOpenAgentActivity, active: activeNoteId === "agent-activity" },
-    map: { icon: <MapPin size={15} />, onClick: handleOpenMap, active: activeNoteId === "map" },
+    messages: { icon: <MessageSquare size={16} />, onClick: handleOpenMessages, active: activeNoteId === "vault-messages",
+      trailing: <RowAction title="Compose message" onClick={() => setShowCompose(true)} icon={<PenSquare size={14} />} /> },
+    agent: { icon: <Sparkles size={16} />, onClick: () => openAgentChat(), active: activeNoteId === "agent-chat", available: !!agentChat },
+    calendar: { icon: <Calendar size={16} />, onClick: handleOpenCalendar, active: activeNoteId === "calendar-dashboard" },
+    people: { icon: <Users size={16} />, onClick: () => openTab("people", "People", "people" as ContentType), active: activeNoteId === "people" },
+    automations: { icon: <Bot size={16} />, onClick: handleOpenAgentActivity, active: activeNoteId === "agent-activity" },
+    map: { icon: <MapPin size={16} />, onClick: handleOpenMap, active: activeNoteId === "map" },
   };
   const toolRows = (placement: "pinned" | "tools") => preferences.value.order.filter(id => preferences.value.placement[id] === placement && tools[id].available !== false)
     .map(id => { const { available: _available, ...row } = tools[id]; return <NavItem key={id} label={TOOL_NAMES[id]} {...row} />; });
@@ -193,7 +193,7 @@ export function Navigation() {
           {pull.indicator}
           {/* Quick-access items */}
           <nav aria-label="Workspace destinations" style={{ display: "flex", flexDirection: "column", gap: 1, paddingBottom: 4 }}>
-            <NavItem icon={<HomeIcon size={15} />} label="Home" active={activeNoteId === "home"} onClick={() => openTab("home", "Home", "home" as ContentType)} />
+            <NavItem icon={<HomeIcon size={16} />} label="Home" active={activeNoteId === "home"} onClick={() => openTab("home", "Home", "home" as ContentType)} />
             {/* A guest has the Inbox only; everyone else places every destination themselves. */}
             {guest
               ? inbox.available && <NavItem icon={tools.inbox.icon} label="Inbox" active={tools.inbox.active} onClick={openInbox} ariaLabel={tools.inbox.ariaLabel} trailing={tools.inbox.trailing} />
@@ -202,11 +202,11 @@ export function Navigation() {
 
           {shortcuts.recoverable && <div className="mx-3 my-3 rounded-lg border border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)]">
             <p>Older shortcuts are available. Recover only notes you can open in this workspace.</p>
-            <button className="focus-ring mt-2 min-h-9 text-[var(--text-accent)]" disabled={shortcuts.recovering} onClick={shortcuts.recover}>{shortcuts.recovering ? "Checking access…" : "Recover older shortcuts"}</button>
-            <button className="focus-ring ml-3 min-h-9" onClick={shortcuts.dismissRecovery}>Dismiss</button>
+            <button className="focus-ring mt-2 min-h-control text-[var(--text-accent)]" disabled={shortcuts.recovering} onClick={shortcuts.recover}>{shortcuts.recovering ? "Checking access…" : "Recover older shortcuts"}</button>
+            <button className="focus-ring ml-3 min-h-control" onClick={shortcuts.dismissRecovery}>Dismiss</button>
           </div>}
           {shortcuts.recoveryMessage && <p role="status" className="mx-3 my-2 text-xs text-[var(--text-secondary)]">{shortcuts.recoveryMessage}</p>}
-          {shortcuts.unavailable && <div role="status" className="mx-3 my-2 text-xs text-[var(--text-secondary)]">Some shortcuts are unavailable. <button className="focus-ring min-h-9 text-[var(--text-accent)]" onClick={shortcuts.retry}>Retry shortcuts</button></div>}
+          {shortcuts.unavailable && <div role="status" className="mx-3 my-2 text-xs text-[var(--text-secondary)]">Some shortcuts are unavailable. <button className="focus-ring min-h-control text-[var(--text-accent)]" onClick={shortcuts.retry}>Retry shortcuts</button></div>}
           {shortcuts.storageUnavailable && <p role="status" className="mx-3 my-2 text-xs text-[var(--text-secondary)]">Shortcuts work here, but couldn’t be saved on this device.</p>}
           {/* Favorites — always present, so there is a visible place to pin pages. */}
           <NavSection label="Favorites" {...sectionProps("favorites", true)}>
@@ -243,7 +243,7 @@ export function Navigation() {
               {recents.map((r) => (
                 <NavItem
                   key={r.id}
-                  icon={<PageIcon noteId={r.id} fallback={<FileText size={15} />} />}
+                  icon={<PageIcon noteId={r.id} fallback={<FileText size={16} />} />}
                   label={r.title}
                   active={openTabs.find((t) => t.id === activeTabId)?.noteId === r.id}
                   onClick={() => openTab(r.id, r.title, r.type)}
@@ -260,7 +260,7 @@ export function Navigation() {
           </NavSection>
           <NavSection label="Tools" action={<NavActionButton title="Customize sidebar" icon={<Settings2 size={14} />} onClick={() => setPreferencesOpen(true)} />}>
             {toolRows("tools")}
-            <button type="button" className="focus-ring min-h-9 w-full rounded-md px-3 text-left text-xs text-[var(--text-muted)] hover:bg-[var(--glass-hover)]" onClick={() => setPreferencesOpen(true)}>Customize sidebar…</button>
+            <button type="button" className="focus-ring min-h-control w-full rounded-control px-3 text-left text-xs text-[var(--text-muted)] hover:bg-[var(--glass-hover)]" onClick={() => setPreferencesOpen(true)}>Customize sidebar…</button>
           </NavSection></>}
         </div>
       )}
@@ -302,7 +302,7 @@ export function Navigation() {
               }}
               aria-label="Folder name"
               placeholder="Folder name"
-              className="flex-1 min-w-0 w-0 h-7 px-2 text-sm rounded outline-none"
+              className="flex-1 min-w-0 w-0 h-7 px-2 text-sm rounded-control outline-none"
               style={{
                 background: "var(--glass)",
                 border: "1px solid var(--color-accent)",
@@ -487,12 +487,37 @@ function NavSection({
   useEffect(() => {
     if (!open || !reveal.current) return;
     reveal.current = false;
+    const el = section.current;
+    if (!el) return;
     const reduce = document.documentElement.classList.contains("reduce-motion") || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    section.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    const behavior: ScrollBehavior = reduce ? "auto" : "smooth";
+    el.scrollIntoView({ block: "nearest", behavior });
+    // Rows above can still arrive after the click — a Recent entry is recorded only after its
+    // access check, the page tree loads late — and push the section we just revealed back under
+    // the footer. Follow the section while the sidebar settles; stop as soon as the person
+    // scrolls, types or clicks, so their own scrolling is never fought.
+    let scroller = el.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller) return;
+    const box = scroller;
+    const place = () => { const r = el.getBoundingClientRect(); return `${Math.round(r.top - box.getBoundingClientRect().top + box.scrollTop)}:${Math.round(r.height)}`; };
+    let last = place();
+    let frame = 0;
+    const until = performance.now() + 2000;
+    const tick = () => {
+      const now = place();
+      if (now !== last) { last = now; el.scrollIntoView({ block: "nearest", behavior }); }
+      frame = performance.now() < until ? requestAnimationFrame(tick) : 0;
+    };
+    frame = requestAnimationFrame(tick);
+    const stop = () => { cancelAnimationFrame(frame); frame = 0; };
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const type of events) box.addEventListener(type, stop, { passive: true });
+    return () => { stop(); for (const type of events) box.removeEventListener(type, stop); };
   }, [open]);
 
   return (
-    <section ref={section} aria-label={label} style={{ marginTop: 18, scrollMarginBottom: 20 }}>
+    <section ref={section} aria-label={label} style={{ marginTop: 16, scrollMarginBottom: 20 }}>
       {/* Header row: the toggle takes the full width; the action sits beside it
           (kept outside the toggle <button> so it's not a nested button). */}
       <div className="flex items-center group" style={{ paddingRight: 4 }}>

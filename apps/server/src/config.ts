@@ -180,6 +180,14 @@ export const config = {
   // Comms contact tidy-up (comms/tidy.ts, /api/comms/tidy*). OFF by default: nothing is listed
   // and nothing is written to the vault. On: owner-confirmed link / create / ignore + undo.
   get commsTidyEnabled(): boolean { return process.env.COMMS_TIDY_ENABLED === "true"; },
+  // Comms link previews (comms/link-previews.ts). OFF by default: no message is marked, nothing is
+  // fetched. On (and the owner's "Show link previews" setting on): a web link in a message gets a
+  // preview Prism fetches through the SSRF-guarded media fetcher — known senders at once, others on tap.
+  get commsLinkPreviewsEnabled(): boolean { return process.env.COMMS_LINK_PREVIEWS_ENABLED === "true"; },
+  get commsLinkPreviewPerMinute(): number {
+    const n = Number(process.env.COMMS_LINK_PREVIEW_PER_MINUTE ?? 30);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 30;
+  },
   // Omni in Comms (Phase 4, comms/omni.ts): `@Omni`, reply drafts bound to a conversation, catch me up,
   // and Approve & Send of a draft through the comms send path. OFF by default; it also needs
   // COMMS_ENABLED and OMNI_ENABLED (and COMMS_SEND_ENABLED + a family flag to actually send).
@@ -594,6 +602,9 @@ export const config = {
   matrixStoreParticipantIds: process.env.MATRIX_STORE_PARTICIPANT_IDS === "true",
   // PROTON_LINK_RECIPIENTS adds `email-to` for direct recipients who exist as people.
   protonLinkRecipients: process.env.PROTON_LINK_RECIPIENTS === "true",
+  // PROTON_LINK_CC adds `email-cc` for Cc recipients who exist as people (same exact-address rules
+  // as `email-to`; its own switch, OFF by default).
+  protonLinkCc: process.env.PROTON_LINK_CC === "true",
   // New Fathom / Fireflies transcripts get `attended-by` links to existing people.
   transcriptLinkPeople: process.env.TRANSCRIPT_LINK_PEOPLE === "true",
   // ClickUp tasks get `assigned-to` (existing person) / `belongs-to` (existing project).
@@ -652,7 +663,8 @@ export const config = {
   peopleLinkMaxConsecutiveErrors: Number(process.env.PEOPLE_LINK_MAX_CONSECUTIVE_ERRORS ?? 5),
   // Every vault call the job / merge / resolve makes is abandoned after this long.
   peopleVaultTimeoutMs: Number(process.env.PEOPLE_VAULT_TIMEOUT_MS ?? 30_000),
-  // Emails with more direct recipients than this get no `email-to` links.
+  // Emails with more direct recipients than this get no `email-to` links (and, separately, more Cc
+  // recipients than this get no `email-cc` links).
   peopleLinkMaxRecipients: Number(process.env.PEOPLE_LINK_MAX_RECIPIENTS ?? 10),
   // Agents working the review queue through Prism MCP (mcp/tool-people.ts): how
   // many rows one credential may resolve/dismiss, how many gaps it may file and

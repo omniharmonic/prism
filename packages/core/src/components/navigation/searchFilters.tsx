@@ -125,7 +125,7 @@ export function SearchFilterBar({ value, onChange, onDone, vaults, identity = NO
           )}
           {count > 0 && (
             <button type="button" className="prism-search-filter-clear focus-ring" onClick={() => set(EMPTY_FILTERS)}>
-              <X size={13} aria-hidden /> Clear filters
+              <X size={14} aria-hidden /> Clear filters
             </button>
           )}
         </div>

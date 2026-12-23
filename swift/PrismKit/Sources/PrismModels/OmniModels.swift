@@ -51,6 +51,9 @@ public struct OmniThread: Codable, Sendable, Equatable, Identifiable {
     /// cannot be opened. Show it as "no longer available" and offer to remove it
     /// (`updateThread(id, ThreadPatch(archived: true))`). False on a server that predates the flag.
     public var gone: Bool
+    /// The model chosen for THIS conversation in the app (sent on each turn); nil = the agent's
+    /// default. Nil from a server that predates the picker.
+    public var modelChoice: ModelChoice?
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -72,7 +75,104 @@ public struct OmniThread: Codable, Sendable, Equatable, Identifiable {
         lastSeq = try c.decodeIfPresent(Int.self, forKey: .lastSeq) ?? 0
         source = try c.decodeIfPresent(String.self, forKey: .source)
         gone = try c.decodeIfPresent(Bool.self, forKey: .gone) ?? false
+        modelChoice = try c.decodeIfPresent(ModelChoice.self, forKey: .modelChoice)
     }
+}
+
+/// One model for one conversation: the agent's provider slug and its model id.
+public struct ModelChoice: Codable, Sendable, Hashable {
+    public let provider: String
+    public let model: String
+
+    public init(provider: String, model: String) {
+        self.provider = provider
+        self.model = model
+    }
+}
+
+/// `GET /api/omni/models`: the models a conversation may be switched to (the server's allowlist).
+public struct ModelMenu: Decodable, Sendable, Equatable {
+    /// False = the server offers no picker (no allowlist configured).
+    public let enabled: Bool
+    public let models: [ModelMenuEntry]
+    /// What a conversation with no choice uses, when the agent says.
+    public let hermesDefault: ModelChoice?
+    /// Can the default model read an attached picture? Nil: the server did not say (an older
+    /// server, or the agent names no default) — then attaching is not refused in the app.
+    public let hermesDefaultVision: Bool?
+    /// The server can change the agent's default model (`PUT /api/omni/models/default`).
+    /// False from a server that cannot, and from one older than the setting.
+    public let defaultEditable: Bool
+    /// Why the default cannot be changed here, when the server says: `hermes_route_missing`
+    /// (the agent lacks the route), `hermes_unreachable`.
+    public let defaultReadOnlyReason: String?
+
+    public init(enabled: Bool, models: [ModelMenuEntry], hermesDefault: ModelChoice?, hermesDefaultVision: Bool? = nil,
+                defaultEditable: Bool = false, defaultReadOnlyReason: String? = nil) {
+        self.enabled = enabled
+        self.models = models
+        self.hermesDefault = hermesDefault
+        self.hermesDefaultVision = hermesDefaultVision
+        self.defaultEditable = defaultEditable
+        self.defaultReadOnlyReason = defaultReadOnlyReason
+    }
+
+    private enum CodingKeys: String, CodingKey { case enabled, models, hermesDefault, hermesDefaultVision, defaultEditable, defaultReadOnlyReason }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        models = try c.decode([ModelMenuEntry].self, forKey: .models)
+        hermesDefault = try c.decodeIfPresent(ModelChoice.self, forKey: .hermesDefault)
+        hermesDefaultVision = try c.decodeIfPresent(Bool.self, forKey: .hermesDefaultVision)
+        defaultEditable = try c.decodeIfPresent(Bool.self, forKey: .defaultEditable) ?? false
+        defaultReadOnlyReason = try c.decodeIfPresent(String.self, forKey: .defaultReadOnlyReason)
+    }
+}
+
+/// `PUT /api/omni/models/default`: the agent's default model after a change, as the agent
+/// itself reports it.
+public struct DefaultModelChange: Decodable, Sendable, Equatable {
+    /// False = it already was the default; nothing was changed.
+    public let changed: Bool
+    public let hermesDefault: ModelChoice
+    /// The menu again, with the new default marked.
+    public let models: [ModelMenuEntry]
+
+    public init(changed: Bool, hermesDefault: ModelChoice, models: [ModelMenuEntry]) {
+        self.changed = changed
+        self.hermesDefault = hermesDefault
+        self.models = models
+    }
+}
+
+public struct ModelMenuEntry: Decodable, Sendable, Equatable, Identifiable {
+    public let provider: String
+    public let providerName: String
+    public let model: String
+    /// The agent can reach it now (provider signed in, model listed). Show the rest greyed out.
+    public let available: Bool
+    public let isHermesDefault: Bool
+    /// Why it is not available, when the server says: `provider_not_signed_in`,
+    /// `model_not_listed` or `provider_unknown`. Absent on an available entry and from older servers.
+    public let reason: String?
+    /// Can read an attached picture. Nil from an older server (then attaching is not refused in the app).
+    public let vision: Bool?
+
+    public init(provider: String, providerName: String, model: String, available: Bool, isHermesDefault: Bool, reason: String? = nil, vision: Bool? = nil) {
+        self.vision = vision
+        self.provider = provider
+        self.providerName = providerName
+        self.model = model
+        self.available = available
+        self.isHermesDefault = isHermesDefault
+        self.reason = reason
+    }
+
+    public var choice: ModelChoice { ModelChoice(provider: provider, model: model) }
+    public var id: String { "\(provider):\(model)" }
+    /// "claude-opus-5-5 · Anthropic".
+    public var displayName: String { "\(model) · \(providerName)" }
 }
 
 /// `GET /api/omni/threads`.
@@ -105,8 +205,10 @@ public struct OmniMessage: Decodable, Sendable, Equatable {
     public let text: String?
     public let toolName: String?
     public let at: Date?
+    /// Pictures the owner sent with this message (empty for every other row and from older servers).
+    public let attachments: [OmniUpload]
 
-    enum CodingKeys: String, CodingKey { case id, role, text, toolName, at }
+    enum CodingKeys: String, CodingKey { case id, role, text, toolName, at, attachments }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -121,6 +223,44 @@ public struct OmniMessage: Decodable, Sendable, Equatable {
         text = try c.decodeIfPresent(String.self, forKey: .text)
         toolName = try c.decodeIfPresent(String.self, forKey: .toolName)
         at = try? c.decodeIfPresent(Date.self, forKey: .at)
+        attachments = (try? c.decodeIfPresent([OmniUpload].self, forKey: .attachments)) ?? []
+    }
+}
+
+/// A picture or a document attached to a message: `POST /api/omni/uploads` answers one, and a stored user
+/// message lists its own. The file is read with `OmniClient.upload(id:)`.
+public struct OmniUpload: Decodable, Sendable, Equatable, Identifiable {
+    /// `u_` + 22 characters.
+    public let id: String
+    /// The file's name as sent (sanitised by the server). Nil when the server no longer knows it.
+    public let name: String?
+    public let mime: String?
+    public let size: Int?
+    /// `image` (the model sees it) or `file` (a document the agent reads from disk).
+    public let kind: String
+    public var isImage: Bool { kind == "image" }
+    /// Its file is gone (kept 30 days after it was sent): show "attachment expired".
+    public let expired: Bool
+
+    enum CodingKeys: String, CodingKey { case id, name, mime, size, kind, expired }
+
+    public init(id: String, name: String? = nil, mime: String? = nil, size: Int? = nil, kind: String = "image", expired: Bool = false) {
+        self.id = id
+        self.name = name
+        self.mime = mime
+        self.size = size
+        self.kind = kind
+        self.expired = expired
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        mime = try c.decodeIfPresent(String.self, forKey: .mime)
+        size = try c.decodeIfPresent(Int.self, forKey: .size)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "image"
+        expired = try c.decodeIfPresent(Bool.self, forKey: .expired) ?? false
     }
 }
 
@@ -169,14 +309,28 @@ public struct NewThread: Encodable, Sendable, Equatable {
     public var noteIds: [String]?
     /// `text | voice | nudge | prism` (the server defaults to `text`).
     public var source: String?
+    /// A voice turn: the server adds its spoken-reply guide. Nil (omitted) for typed ones.
+    public var spoken: Bool?
+    /// Up to four uploads (`OmniUpload.id`) sent with the first message. Nil (omitted) for none.
+    public var attachmentIds: [String]?
+    /// The model this conversation starts on (its first turn runs on it): the provider and the model
+    /// of one available entry of ``ModelMenu``, both or neither. Nil (omitted) = the agent's default.
+    /// Refused like a choice made in a conversation: `model_unavailable` (409), `model_not_allowed`
+    /// (400), `model_choice_off` (409).
+    public var modelProvider: String?
+    public var model: String?
 
-    public init(prompt: String, title: String? = nil, objective: String? = nil, taskNoteId: String? = nil, noteIds: [String]? = nil, source: String? = nil) {
+    public init(prompt: String, title: String? = nil, objective: String? = nil, taskNoteId: String? = nil, noteIds: [String]? = nil, source: String? = nil, spoken: Bool? = nil, attachmentIds: [String]? = nil, startOn: ModelChoice? = nil) {
+        self.attachmentIds = attachmentIds
+        self.modelProvider = startOn?.provider
+        self.model = startOn?.model
         self.prompt = prompt
         self.title = title
         self.objective = objective
         self.taskNoteId = taskNoteId
         self.noteIds = noteIds
         self.source = source
+        self.spoken = spoken
     }
 }
 
@@ -341,6 +495,20 @@ public struct Approval: Codable, Sendable, Equatable, Identifiable {
     /// source item of the card it came from). Nil when the server does not know. The app marks
     /// any draft recipient not in this list "New recipient".
     public let originalRecipients: [String]?
+    /// A `message` draft's room by name ("Sam on WhatsApp"), when the server knows it. Display
+    /// only: the payload (and its digest) still names the room by id. Nil from an older server,
+    /// for an unknown room, and for every other kind.
+    public let roomLabel: RoomLabel?
+    /// A pending Comms reply draft's conversation: who it goes to, on which service, and the
+    /// last messages there. Display only (never digested). Nil from an older server, for any
+    /// other draft, and once the draft is decided.
+    public let conversation: DraftConversation?
+    /// Earlier drafts the agent withdrew in favour of this one (it proposed this with
+    /// `supersedes`). Nil when there are none, and from an older server.
+    public let replaces: [ReplacedDraft]?
+    /// A new-conversation draft (`payload.newConversation`): what the service will actually do
+    /// with it, in the server's words. Display only. Nil for every other draft and from an older server.
+    public let serviceNote: String?
 
     /// The digest of what this object actually holds, computed locally.
     public var computedDigest: String { ApprovalDigest.digest(kind: kind.rawValue, payload: payload) }
@@ -350,6 +518,121 @@ public struct Approval: Codable, Sendable, Equatable, Identifiable {
     public var digestMatchesPayload: Bool { computedDigest == digest }
 
     public var isPending: Bool { status == .pending }
+}
+
+/// A draft the agent withdrew when it proposed a replacement (`replaces` on the replacement).
+public struct ReplacedDraft: Codable, Sendable, Equatable {
+    public let id: String
+    public let kind: String?
+    public let summary: String?
+    /// The agent's one-line reason ("wrong conversation"), when it gave one.
+    public let reason: String?
+
+    public init(id: String, kind: String? = nil, summary: String? = nil, reason: String? = nil) {
+        self.id = id
+        self.kind = kind
+        self.summary = summary
+        self.reason = reason
+    }
+    private enum CodingKeys: String, CodingKey { case id, kind, summary, reason }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? ""
+        kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? nil
+        summary = (try? c.decodeIfPresent(String.self, forKey: .summary)) ?? nil
+        reason = (try? c.decodeIfPresent(String.self, forKey: .reason)) ?? nil
+    }
+}
+
+/// Where a Comms reply draft lands (`conversation` on a message approval). Every field is
+/// optional and read leniently: a shape this build does not know never fails the approval.
+public struct DraftConversation: Codable, Sendable, Equatable {
+    public struct Line: Codable, Sendable, Equatable {
+        public let at: Date?
+        public let who: String
+        public let isSelf: Bool
+        public let text: String
+
+        public init(at: Date? = nil, who: String, isSelf: Bool, text: String) {
+            self.at = at
+            self.who = who
+            self.isSelf = isSelf
+            self.text = text
+        }
+        private enum CodingKeys: String, CodingKey { case at, who, text, isSelf = "self" }
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            at = try? c.decodeIfPresent(Date.self, forKey: .at)
+            who = try c.decode(String.self, forKey: .who)
+            isSelf = (try? c.decodeIfPresent(Bool.self, forKey: .isSelf)) ?? false
+            text = try c.decode(String.self, forKey: .text)
+        }
+    }
+
+    /// The person's or group's name.
+    public let title: String?
+    /// Lowercased network slug: `imessage`, `sms`, `whatsapp`, …
+    public let network: String?
+    /// `dm` or `group`.
+    public let kind: String?
+    /// An iMessage/SMS direct chat's number or address, mostly hidden ("••• ••• 0142").
+    public let handle: String?
+    /// A forum draft's topic title.
+    public let topic: String?
+    /// The latest messages, oldest first.
+    public let recent: [Line]
+
+    public init(title: String? = nil, network: String? = nil, kind: String? = nil, handle: String? = nil, topic: String? = nil, recent: [Line] = []) {
+        self.title = title
+        self.network = network
+        self.kind = kind
+        self.handle = handle
+        self.topic = topic
+        self.recent = recent
+    }
+
+    private struct LenientLine: Decodable {
+        let value: Line?
+        init(from decoder: any Decoder) throws { value = try? Line(from: decoder) }
+    }
+    private enum CodingKeys: String, CodingKey { case title, network, kind, handle, topic, recent }
+    public init(from decoder: any Decoder) throws {
+        let c = try? decoder.container(keyedBy: CodingKeys.self)
+        title = (try? c?.decodeIfPresent(String.self, forKey: .title)) ?? nil
+        network = (try? c?.decodeIfPresent(String.self, forKey: .network)) ?? nil
+        kind = (try? c?.decodeIfPresent(String.self, forKey: .kind)) ?? nil
+        handle = (try? c?.decodeIfPresent(String.self, forKey: .handle)) ?? nil
+        topic = (try? c?.decodeIfPresent(String.self, forKey: .topic)) ?? nil
+        recent = ((try? c?.decodeIfPresent([LenientLine].self, forKey: .recent)) ?? nil)?.compactMap(\.value) ?? []
+    }
+
+    /// "iMessage", "SMS", "WhatsApp" … for the card.
+    public var serviceName: String? {
+        guard let n = network?.lowercased(), !n.isEmpty else { return nil }
+        let names = ["imessage": "iMessage", "sms": "SMS", "whatsapp": "WhatsApp", "telegram": "Telegram", "signal": "Signal",
+                     "instagram": "Instagram", "messenger": "Messenger", "slack": "Slack", "discord": "Discord", "linkedin": "LinkedIn", "x": "X"]
+        return names[n] ?? n.prefix(1).uppercased() + n.dropFirst()
+    }
+}
+
+/// A Matrix room's readable name, sent beside its id (`roomLabel` on a message approval).
+public struct RoomLabel: Codable, Sendable, Equatable {
+    /// The person's or room's name ("Sam").
+    public let title: String
+    /// Lowercased platform slug (`whatsapp`, `telegram`, …), or nil when the source names none.
+    public let platform: String?
+    /// "<title> on <Platform>", or just the title. Show this.
+    public let label: String
+    /// The Comms thread this room is a conversation of, when the server's Comms knows it (an
+    /// older server sends none). Display only, for "Open in Comms": not part of the digest.
+    public let commsThreadId: String?
+
+    public init(title: String, platform: String?, label: String, commsThreadId: String? = nil) {
+        self.title = title
+        self.platform = platform
+        self.label = label
+        self.commsThreadId = commsThreadId
+    }
 }
 
 /// Which recipients of a draft were not on the item it answers ("New recipient"). Pure: the app's

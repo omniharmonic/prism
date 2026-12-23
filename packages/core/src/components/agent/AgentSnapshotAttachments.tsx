@@ -145,7 +145,7 @@ export function AgentSnapshotAttachments({
               className={control + " min-w-0 truncate"}
               onClick={event => { event.currentTarget.focus({ preventScroll: true }); setPreview(s); }}
             >
-              <FileText size={13} className="mr-1 inline" />
+              <FileText size={14} className="mr-1 inline" />
               {s.kind === "selection"
                 ? "Selected passage"
                 : s.kind === "document"
@@ -159,7 +159,7 @@ export function AgentSnapshotAttachments({
               disabled={disabled}
               onClick={() => onChange(snapshots.filter((_, i) => i !== index))}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </span>
         ))}

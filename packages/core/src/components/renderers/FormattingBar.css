@@ -1,10 +1,10 @@
 .document-formatting-bar { flex-shrink: 0; min-width: 0; width: 100%; color: var(--text-secondary); background: var(--bg-document, var(--bg-base)); border-bottom: 1px solid var(--glass-border); }
 .document-formatting-entry { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 3px 8px; }
-.document-formatting-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 7px; border-radius: 8px; color: var(--text-muted); font-size: 12px; }
+.document-formatting-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-h-md); padding: 0 7px; border-radius: var(--control-radius); color: var(--text-muted); font-size: var(--text-caption); }
 .document-formatting-toggle:hover { background: var(--glass-hover); color: var(--text-primary); }
 .document-formatting-toggle[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
 .document-formatting-commands { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px 12px; }
-.document-formatting-preference { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 15px 5px; font-size: 11px; color: var(--text-muted); }
+.document-formatting-preference { display: flex; align-items: center; gap: 7px; min-height: var(--control-h-md); padding: 0 15px 5px; font-size: var(--text-xs); color: var(--text-muted); }
 .document-formatting-preference input { accent-color: var(--color-accent); }
 .document-review-controls { display: flex; min-width: 0; align-items: center; }
 .document-review-controls > div { flex-wrap: wrap; }
@@ -36,29 +36,29 @@
 .keyboard-toolbar-review[data-tone="accept"] > svg { color: var(--color-success, #22c55e); }
 .keyboard-toolbar-review[data-tone="reject"] > svg { color: var(--color-danger, #ef4444); }
 .keyboard-toolbar-button {
-  display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px;
+  display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: var(--control-radius);
   color: var(--text-secondary);
 }
 .keyboard-toolbar-button[aria-pressed=true] { background: var(--surface-active, var(--glass-active)); color: var(--text-primary); }
 .keyboard-toolbar-button:disabled { opacity: 0.35; }
 .keyboard-toolbar-chip {
   display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; min-height: 44px; padding: 0 12px;
-  border-radius: 8px; font-size: 14px; color: var(--text-secondary); white-space: nowrap;
+  border-radius: var(--control-radius); font-size: 14px; color: var(--text-secondary); white-space: nowrap;
 }
 .keyboard-toolbar-chip:active, .keyboard-toolbar-button:active { background: var(--glass-hover); }
 .keyboard-toolbar-input {
-  flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; font-size: 16px; border-radius: 8px;
+  flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; font-size: 16px; border-radius: var(--control-radius);
   background: var(--bg-base); color: var(--text-primary); border: 1px solid var(--glass-border);
 }
 
 /* Empty-page starters (NP-PG-14). */
 .empty-page-starters { margin: 8px 0 24px; color: var(--text-muted); }
-.empty-page-starters-hint { font-size: 13px; margin: 0 0 6px; color: var(--text-muted); }
+.empty-page-starters-hint { font-size: var(--text-sm); margin: 0 0 6px; color: var(--text-muted); }
 .empty-page-starters-row, .empty-page-templates { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .empty-page-templates { margin-top: 6px; }
 .empty-page-starter {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 10px;
-  border-radius: 7px; font-size: 13px; color: var(--text-secondary);
+  display: inline-flex; align-items: center; gap: 7px; min-height: var(--control-h-md); padding: 0 10px;
+  border-radius: var(--control-radius); font-size: var(--text-sm); color: var(--text-secondary);
 }
 .empty-page-starter:hover, .empty-page-starter[aria-expanded=true] { background: var(--glass-hover); color: var(--text-primary); }
 @media (pointer: coarse) { .empty-page-starter { min-height: 44px; } }
@@ -76,7 +76,7 @@ div:has(> div > .empty-page-starters) .prose-editor { min-height: 2.5em !importa
 .keyboard-toolbar[data-more] > .keyboard-toolbar-more { display: grid; }
 
 /* w14 visual, defect 14: "accept / reject all suggestions" say so. On a phone they stay icon buttons. */
-.document-review-all { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 8px; border-radius: 7px; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
+.document-review-all { display: inline-flex; align-items: center; gap: 5px; min-height: var(--control-h-md); padding: 0 8px; border-radius: var(--control-radius); font-size: var(--text-sm); font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
 .document-review-all:hover { background: var(--glass-hover); color: var(--text-primary); }
 @media (max-width: 767px) { .document-review-all > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .document-review-all { justify-content: center; padding: 0; } }
 
@@ -91,11 +91,11 @@ div:has(> div > .empty-page-starters) .prose-editor { min-height: 2.5em !importa
    `trailing`) instead of stacking strips of its own — a phone. One line, never wrapping: Outline and
    Formatting are icon buttons there (their names stay for assistive tech), the mode and the trailing
    actions sit at the end. */
-.document-chrome-status { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.document-chrome-status { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
 .document-chrome-status > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .document-chrome-dot { flex: none; width: 7px; height: 7px; border-radius: 999px; }
 .document-chrome-trailing { display: flex; align-items: center; gap: 4px; flex: none; position: relative; }
-.document-chrome-action { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 8px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.document-chrome-action { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: var(--control-radius); font-size: var(--text-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .document-chrome-action:hover, .document-chrome-action[aria-expanded=true] { color: var(--text-primary); background: var(--glass-hover); }
 .document-formatting-bar[data-chrome="row"] { position: relative; }
 .document-formatting-bar[data-chrome="row"] .document-formatting-entry { flex-wrap: nowrap; justify-content: flex-start; gap: 4px; }
@@ -134,7 +134,7 @@ div:has(> div > .empty-page-starters) .prose-editor { min-height: 2.5em !importa
 }
 
 /* The mode button (Editing ⇄ Suggesting). Desktop: the bordered 32 px button it always was. */
-.document-mode-toggle { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--text-secondary); background: var(--surface-hover); border: 1px solid transparent; }
+.document-mode-toggle { display: inline-flex; align-items: center; height: var(--control-h-md); padding: 0 10px; border-radius: var(--control-radius); font-size: var(--text-sm); font-weight: 600; cursor: pointer; color: var(--text-secondary); background: var(--surface-hover); border: 1px solid transparent; }
 .document-mode-toggle[data-suggesting] { color: #fff; background: #22c55e; border-color: #22c55e; }
 .document-mode-chip { display: inline-flex; align-items: center; gap: 5px; }
 
@@ -145,18 +145,18 @@ div:has(> div > .empty-page-starters) .prose-editor { min-height: 2.5em !importa
    pencil; "Suggesting" is the same size with a quiet green tint behind the words. Counts sit on
    their icon's centre line (tabular figures, line-height 1). */
 .document-formatting-bar[data-chrome="row"] .document-formatting-entry { gap: 0; padding: 0; min-height: var(--touch-target, 44px); align-items: center; }
-.document-formatting-bar[data-chrome="row"] .document-chrome-status { gap: 7px; padding-right: 8px; font-size: 13px; line-height: 1; }
+.document-formatting-bar[data-chrome="row"] .document-chrome-status { gap: 7px; padding-right: 8px; font-size: var(--text-sm); line-height: 1; }
 .document-formatting-bar[data-chrome="row"] .document-chrome-trailing,
 .document-formatting-bar[data-chrome="row"] .document-review-controls > div { gap: 0 !important; }
 .document-formatting-bar[data-chrome="row"] :is(.document-outline-toggle, .document-chrome-action, .document-mode-toggle, .backlinks-pill) {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
   min-width: var(--touch-target, 44px); height: var(--touch-target, 44px); min-height: var(--touch-target, 44px); padding: 0 8px;
-  border: 0; border-radius: 8px; background: transparent; font-size: 13px; font-weight: 500; line-height: 1; color: var(--text-muted);
+  border: 0; border-radius: var(--control-radius); background: transparent; font-size: var(--text-sm); font-weight: 500; line-height: 1; color: var(--text-muted);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .document-formatting-bar[data-chrome="row"] :is(.document-outline-toggle, .document-chrome-action, .document-mode-toggle, .backlinks-pill) > svg,
 .document-formatting-bar[data-chrome="row"] .document-mode-chip > svg { flex: none; width: 17px; height: 17px; }
-.document-formatting-bar[data-chrome="row"] .document-mode-chip { gap: 6px; height: 28px; padding: 0 8px; margin: 0 -8px; border-radius: 7px; }
+.document-formatting-bar[data-chrome="row"] .document-mode-chip { gap: 6px; height: var(--control-h-sm); padding: 0 8px; margin: 0 -8px; border-radius: var(--control-radius); }
 .document-formatting-bar[data-chrome="row"] .document-mode-toggle { padding: 0 16px; color: var(--text-secondary); }
 .document-formatting-bar[data-chrome="row"] .document-mode-toggle[data-suggesting] { color: var(--text-primary); background: transparent; }
 .document-formatting-bar[data-chrome="row"] .document-mode-toggle[data-suggesting] .document-mode-chip { background: color-mix(in srgb, #22c55e 18%, transparent); }

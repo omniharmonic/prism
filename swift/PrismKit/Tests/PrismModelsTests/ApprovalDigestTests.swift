@@ -28,6 +28,14 @@ final class ApprovalDigestTests: XCTestCase {
         }
     }
 
+    /// A media-only Comms draft: a nested `media` object and NO `body` key.
+    func testMediaDraftVectorIsPresentAndHasNoBody() throws {
+        let v = try XCTUnwrap(try vectors().first { $0.name == "message-media-no-body" })
+        XCTAssertNil(v.payload["body"])
+        XCTAssertEqual(v.payload["media"]?["kind"]?.stringValue, "image")
+        XCTAssertNotNil(v.payload["media"]?["sha256"]?.stringValue)
+    }
+
     func testKeyOrderDoesNotMatterButContentDoes() throws {
         let all = Dictionary(uniqueKeysWithValues: try vectors().map { ($0.name, $0) })
         XCTAssertEqual(all["email-basic"]!.digest, all["email-keys-out-of-order"]!.digest)

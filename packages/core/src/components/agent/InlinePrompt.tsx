@@ -83,7 +83,7 @@ export function InlinePrompt({ noteId, selection, position, onAccept, onReject }
             onKeyDown={handleKeyDown}
             placeholder="What should I do with this?"
             disabled={loading}
-            className="flex-1 h-8 rounded-lg px-3 text-sm outline-none"
+            className="flex-1 min-h-control rounded-control px-3 text-sm outline-none"
             style={{
               background: "var(--glass)",
               border: "1px solid var(--glass-border)",
@@ -95,7 +95,7 @@ export function InlinePrompt({ noteId, selection, position, onAccept, onReject }
           ) : (
             <button
               onClick={onReject}
-              className="p-1.5 rounded hover:bg-[var(--glass-hover)]"
+              className="p-1.5 rounded-control hover:bg-[var(--glass-hover)]"
               style={{ color: "var(--text-muted)" }}
             >
               <X size={14} />
@@ -108,7 +108,7 @@ export function InlinePrompt({ noteId, selection, position, onAccept, onReject }
       {error && (
         <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs" role="alert" style={{ color: "var(--color-danger)" }} data-testid="inline-prompt-error">
           <span>{error} Your text is unchanged.</span>
-          <button type="button" className="focus-ring rounded-md border border-[var(--glass-border)] px-2 py-1" style={{ color: "var(--text-primary)" }} onClick={() => void handleSubmit()} disabled={loading || !prompt.trim()}>
+          <button type="button" className="focus-ring rounded-control border border-[var(--glass-border)] px-2 py-1" style={{ color: "var(--text-primary)" }} onClick={() => void handleSubmit()} disabled={loading || !prompt.trim()}>
             Try again
           </button>
         </div>
@@ -141,14 +141,14 @@ export function InlinePrompt({ noteId, selection, position, onAccept, onReject }
           <div className="flex justify-end gap-2 pt-1">
             <button
               onClick={onReject}
-              className="flex items-center gap-1 px-2 py-1 rounded text-xs hover:bg-[var(--glass-hover)]"
+              className="flex items-center gap-1 px-2 py-1 rounded-control text-xs hover:bg-[var(--glass-hover)]"
               style={{ color: "var(--text-secondary)" }}
             >
               <X size={12} /> Reject
             </button>
             <button
               onClick={() => onAccept(result)}
-              className="flex items-center gap-1 px-2 py-1 rounded text-xs"
+              className="flex items-center gap-1 px-2 py-1 rounded-control text-xs"
               style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
             >
               <Check size={12} /> Accept

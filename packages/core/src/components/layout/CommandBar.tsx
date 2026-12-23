@@ -5,7 +5,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import {
   Search, X, FileText, MonitorPlay, Code, Mail, Table2, Globe,
   CheckSquare, MessageSquare, Bot, ArrowRight, Settings, RefreshCw, Wand2, History, Sparkles, Trash2, FolderInput, Upload, Download, Printer,
-  Star, SunMoon, PanelLeft, PanelRight, ChevronLeft, ChevronRight, FilePlus2, Home as HomeIcon, Inbox as InboxIcon, LayoutTemplate, Link2, ChevronsUpDown, Undo2, Database } from "lucide-react";
+  Star, SunMoon, PanelLeft, PanelRight, ChevronLeft, ChevronRight, FilePlus2, Home as HomeIcon, Inbox as InboxIcon, LayoutTemplate, Link2, ChevronsUpDown, Undo2, Database, UserCheck } from "lucide-react";
 import { copyPageLink } from "../../lib/pages/copyPageLink";
 import { expandOrCollapseAllToggles, toggleState } from "../../lib/tiptap/toggleAll";
 import { hasClosedTab, useUIStore } from "../../app/stores/ui";
@@ -185,76 +185,76 @@ export function CommandBar() {
 
   const commands: Command[] = useMemo(() => [
     // Create commands
-    createCommand("document", "Document", <FileText size={15} />),
-    createCommand("presentation", "Presentation", <MonitorPlay size={15} />),
-    createCommand("code", "Code File", <Code size={15} />),
-    createCommand("email", "Email", <Mail size={15} />),
-    createCommand("spreadsheet", "Spreadsheet", <Table2 size={15} />),
-    createCommand("website", "Website", <Globe size={15} />),
-    createCommand("task", "Task", <CheckSquare size={15} />),
+    createCommand("document", "Document", <FileText size={16} />),
+    createCommand("presentation", "Presentation", <MonitorPlay size={16} />),
+    createCommand("code", "Code File", <Code size={16} />),
+    createCommand("email", "Email", <Mail size={16} />),
+    createCommand("spreadsheet", "Spreadsheet", <Table2 size={16} />),
+    createCommand("website", "Website", <Globe size={16} />),
+    createCommand("task", "Task", <CheckSquare size={16} />),
     // "New database": its own tag, its first properties and view (NewDatabaseDialog via NewContentMenu).
-    createCommand("database", "Database", <Database size={15} />),
+    createCommand("database", "Database", <Database size={16} />),
     {
       id: "new-page", label: "New page", category: "create" as const, keys: shortcutKeys("newPage"),
-      icon: <FilePlus2 size={15} />,
+      icon: <FilePlus2 size={16} />,
       action: () => { closeCommandBar(); usePagesUI.getState().openCreate({}); },
     },
     {
       id: "create-from-template", label: "New page from template", category: "create" as const,
-      icon: <LayoutTemplate size={15} />,
+      icon: <LayoutTemplate size={16} />,
       action: () => { closeCommandBar(); usePagesUI.getState().openCreate({ template: true }); },
     },
     {
       // NP-TX-01: the Templates gallery (list, use, edit, rename, delete).
       id: "templates", label: "Templates", category: "navigate" as const,
-      icon: <LayoutTemplate size={15} />,
+      icon: <LayoutTemplate size={16} />,
       action: () => { closeCommandBar(); usePagesUI.getState().openTemplates(true); },
     },
     {
       // Help → Keyboard shortcuts (NP-ED-07; also ⌘⇧/, ? outside a text field, ⌘/ outside a block).
       id: "keyboard-shortcuts", label: "Keyboard shortcuts", category: "navigate" as const, keys: shortcutKeys("shortcutSheet"),
-      icon: <Settings size={15} />,
+      icon: <Settings size={16} />,
       action: () => { closeCommandBar(); openShortcutSheet(); },
     },
     {
       id: "open-home", label: "Home", category: "navigate" as const,
-      icon: <HomeIcon size={15} />,
+      icon: <HomeIcon size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().openTab("home", "Home", "home" as ContentType); },
     },
     {
       id: "open-inbox", label: "Open Inbox", category: "navigate" as const,
-      icon: <InboxIcon size={15} />,
+      icon: <InboxIcon size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().openTab("notifications", "Inbox", "notifications" as ContentType); },
     },
     {
       id: "open-trash", label: "Open Trash", category: "navigate" as const,
-      icon: <Trash2 size={15} />,
+      icon: <Trash2 size={16} />,
       action: () => { closeCommandBar(); usePagesUI.getState().openTrash(true); },
     },
     // Wave 3A: import / export / print (components/import-export).
     ...(transferAvailable() && canTransfer ? [{
       id: "import", label: "Import… (Markdown, HTML, CSV, Notion)", category: "create" as const,
-      icon: <Upload size={15} />,
+      icon: <Upload size={16} />,
       action: () => { closeCommandBar(); useTransferUI.getState().openImport({}); },
     }, {
       id: "export-workspace", label: "Export workspace…", category: "sync" as const,
-      icon: <Download size={15} />,
+      icon: <Download size={16} />,
       action: () => { closeCommandBar(); useTransferUI.getState().openExport({ scope: "vault" }); },
     }] : []),
     ...(activeIsNote && activeTab ? [{
       id: "export-page", label: "Export page…", category: "sync" as const,
-      icon: <Download size={15} />,
+      icon: <Download size={16} />,
       action: () => { closeCommandBar(); useTransferUI.getState().openExport({ scope: "page", page: { id: activeTab.noteId, title: activeTab.title, path: null } }); },
     }, {
       id: "print-page", label: "Print page", category: "sync" as const,
-      icon: <Printer size={15} />,
+      icon: <Printer size={16} />,
       action: () => { closeCommandBar(); printCurrentPage(); },
     }] : []),
     // NP-AI-03: agent actions on the open page (or its selection) — where this viewer has the agent
     // AND the page is open in a text editor (never on a sheet, canvas, code or virtual tab: no dead entries).
     ...(host && activeIsNote && activeTab && agentReady ? ([["summarize", "Summarize page"], ["draft", "Draft with agent…"], ["transform", "Transform with agent…"]] as Array<[PageAgentKind, string]>).map(([kind, label]) => ({
       id: `agent-${kind}`, label, category: "agent" as const,
-      icon: <Sparkles size={15} />,
+      icon: <Sparkles size={16} />,
       action: () => {
         closeCommandBar();
         // A selection in the page is the subject when there is one; else the whole page.
@@ -265,74 +265,74 @@ export function CommandBar() {
     })) : []),
     ...(activeIsNote && activeTab ? [{
       id: "copy-page-link", label: "Copy link to page", category: "navigate" as const, keys: ["mod", "L"],
-      icon: <Link2 size={15} />,
+      icon: <Link2 size={16} />,
       action: () => { closeCommandBar(); void copyPageLink(activeTab.noteId); },
     }, ...(toggleState().total ? [{
       id: "toggle-all-toggles", label: "Expand or collapse all toggles", category: "navigate" as const, keys: ["mod", "alt", "T"],
-      icon: <ChevronsUpDown size={15} />,
+      icon: <ChevronsUpDown size={16} />,
       action: () => { closeCommandBar(); expandOrCollapseAllToggles(document.querySelector<HTMLElement>("#workspace-document .tiptap")); },
     }] : [])] : []),
     ...(hasClosedTab() ? [{
       id: "reopen-closed-tab", label: "Reopen closed tab", category: "navigate" as const, keys: ["mod", "shift", "T"],
-      icon: <Undo2 size={15} />,
+      icon: <Undo2 size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().reopenClosedTab(); },
     }] : []),
     ...(activeIsNote && activeTab ? [{
       id: "move-page", label: "Move page to…", category: "navigate" as const,
-      icon: <FolderInput size={15} />,
+      icon: <FolderInput size={16} />,
       action: () => { closeCommandBar(); usePagesUI.getState().openMove({ id: activeTab.noteId, path: null, title: activeTab.title }); },
     }] : []),
     ...(activeIsNote && activeTab ? [{
       id: "toggle-favorite", label: favoriteIds.includes(activeTab.noteId) ? "Remove this page from Favorites" : "Add this page to Favorites", category: "navigate" as const,
-      icon: <Star size={15} />,
+      icon: <Star size={16} />,
       action: () => { toggleFavorite({ id: activeTab.noteId, title: activeTab.title, type: activeTab.type }); closeCommandBar(); },
     }] : []),
     // Utility commands
     {
       id: "toggle-theme", label: "Toggle theme", category: "navigate" as const, keys: shortcutKeys("toggleTheme"),
-      icon: <SunMoon size={15} />,
+      icon: <SunMoon size={16} />,
       action: () => { toggleTheme(); closeCommandBar(); },
     },
     {
       id: "toggle-sidebar", label: "Toggle sidebar", category: "navigate" as const, keys: shortcutKeys("toggleSidebar"),
-      icon: <PanelLeft size={15} />,
+      icon: <PanelLeft size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().toggleSidebar(); },
     },
     {
       id: "toggle-info-panel", label: "Toggle info panel", category: "navigate" as const, keys: shortcutKeys("toggleSidePanel"),
-      icon: <PanelRight size={15} />,
+      icon: <PanelRight size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().toggleContextPanel(); },
     },
     {
       id: "nav-back", label: "Back", category: "navigate" as const, keys: shortcutKeys("navBack"),
-      icon: <ChevronLeft size={15} />,
+      icon: <ChevronLeft size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().navBack(); },
     },
     {
       id: "nav-forward", label: "Forward", category: "navigate" as const, keys: shortcutKeys("navForward"),
-      icon: <ChevronRight size={15} />,
+      icon: <ChevronRight size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().navForward(); },
     },
     {
       id: "settings", label: "Settings", category: "navigate" as const, keys: shortcutKeys("settings"),
-      icon: <Settings size={15} />,
+      icon: <Settings size={16} />,
       action: () => { closeCommandBar(); useUIStore.getState().setSettingsOpen(true); },
     },
     {
       id: "agent-panel", label: "Open agent panel", category: "navigate" as const,
-      icon: <Bot size={15} />,
+      icon: <Bot size={16} />,
       action: () => { setContextPanelTab("agent"); if (!useUIStore.getState().contextPanelOpen) toggleContextPanel(); closeCommandBar(); },
     },
     // Server agent sessions (WP3.2) — owner + AgentClient shells only.
     ...(agentChat ? [
       {
         id: "agent-chat", label: "Agent chat", category: "agent" as const,
-        icon: <Sparkles size={15} />,
+        icon: <Sparkles size={16} />,
         action: () => { openAgentChat(); closeCommandBar(); },
       },
       ...(activeIsNote && activeTab ? [{
         id: "agent-ask-note", label: "Ask about this note", category: "agent" as const,
-        icon: <Sparkles size={15} />,
+        icon: <Sparkles size={16} />,
         action: () => {
           openAgentChat({ ask: { noteId: activeTab.noteId, noteTitle: activeTab.title } });
           closeCommandBar();
@@ -342,7 +342,7 @@ export function CommandBar() {
     ...(activeTab && !activeTab.noteId.includes(":") ? [
       {
         id: "version-history", label: "Version history", category: "navigate" as const,
-        icon: <History size={15} />,
+        icon: <History size={16} />,
         action: () => {
           setContextPanelTab("history");
           if (!useUIStore.getState().contextPanelOpen) toggleContextPanel();
@@ -354,7 +354,7 @@ export function CommandBar() {
     ...(activeTab && hostCmds ? [
       {
         id: "sync-notion", label: "Sync to Notion", category: "sync" as const,
-        icon: <RefreshCw size={15} />,
+        icon: <RefreshCw size={16} />,
         action: async () => {
           if (isDesktop) {
             await invoke("sync_add_config", { noteId: activeTab.noteId, adapter: "notion" });
@@ -375,7 +375,7 @@ export function CommandBar() {
     ...(activeTab && hostCmds ? [
       {
         id: "transform-presentation", label: "Turn into presentation", category: "transform" as const,
-        icon: <Wand2 size={15} />,
+        icon: <Wand2 size={16} />,
         action: () => surface(async () => {
           closeCommandBar();
           const content = await transformNote(activeTab.noteId, "presentation");
@@ -389,7 +389,7 @@ export function CommandBar() {
       },
       {
         id: "transform-email", label: "Turn into email draft", category: "transform" as const,
-        icon: <Wand2 size={15} />,
+        icon: <Wand2 size={16} />,
         action: () => surface(async () => {
           closeCommandBar();
           const content = await transformNote(activeTab.noteId, "email");
@@ -405,7 +405,7 @@ export function CommandBar() {
     ...(activeTab ? [
       {
         id: "resolve-wikilinks", label: "Resolve wikilinks in this note", category: "sync" as const,
-        icon: <RefreshCw size={15} />,
+        icon: <RefreshCw size={16} />,
         action: async () => {
           closeCommandBar();
           await surface(async () => {
@@ -423,17 +423,23 @@ export function CommandBar() {
     // server, owner only — Client parity B).
     ...(hostCmds ? [{
       id: "notion-db-sync", label: "Notion database sync…", category: "sync" as const,
-      icon: <RefreshCw size={15} />,
+      icon: <RefreshCw size={16} />,
       action: () => {
         closeCommandBar();
         useNotionDbSyncModal.getState().setOpen(true);
       },
     }] : []),
+    // People review (server owner, thin client): merges, "not the same person", the review queue.
+    ...(!isDesktop && host ? [{
+      id: "people-review", label: "People review", category: "navigate" as const,
+      icon: <UserCheck size={16} />,
+      action: () => { closeCommandBar(); openTab("people-review", "People review", "people-review" as ContentType); },
+    }] : []),
     // Vault-wide resolve on a thin client (server owner): the server job
     // (/api/admin/wikilinks/resolve) — a dry run first, then a confirmed write.
     ...(!isDesktop && host ? [{
       id: "resolve-all-wikilinks", label: "Resolve all wikilinks (vault-wide)", category: "sync" as const,
-      icon: <RefreshCw size={15} />,
+      icon: <RefreshCw size={16} />,
       action: async () => {
         closeCommandBar();
         await surface(async () => {
@@ -456,7 +462,7 @@ export function CommandBar() {
     // Global utility (desktop: its Tauri command scans every note on the host)
     ...(isDesktop ? [{
       id: "resolve-all-wikilinks", label: "Resolve all wikilinks (vault-wide)", category: "sync" as const,
-      icon: <RefreshCw size={15} />,
+      icon: <RefreshCw size={16} />,
       action: async () => {
         const result = await invoke<{ total_wikilinks: number; resolved: number; unresolved: number }>(
           "resolve_all_wikilinks",
@@ -679,7 +685,7 @@ export function CommandBar() {
     <div className="prism-search-group">{label}</div>
     {notes.map(item => { const index = items.findIndex(candidate => candidate.id === item.id); return <CmdRow key={item.id} id={`prism-command-${index}`} itemId={item.id} selected={selectedIndex === index} onPress={pressRow} onClick={clickRow} onHover={() => setSelectedId(item.id)}
       icon={item.icon ? <span>{item.icon}</span> : item.group === "messages" ? <MessageSquare size={18} /> : <PageIcon noteId={item.noteId} fallback={<FileText size={18} />} />}
-      label={item.label} labelRanges={item.labelRanges} sublabel={item.edited ? (item.sublabel ? `${item.sublabel} · ${item.edited}` : item.edited) : item.sublabel} preview={item.preview} previewRanges={item.previewRanges} trailing={<span className="prism-search-open">Open <ArrowRight size={13} /></span>} />; })}
+      label={item.label} labelRanges={item.labelRanges} sublabel={item.edited ? (item.sublabel ? `${item.sublabel} · ${item.edited}` : item.edited) : item.sublabel} preview={item.preview} previewRanges={item.previewRanges} trailing={<span className="prism-search-open">Open <ArrowRight size={14} /></span>} />; })}
   </div>;
   const body = <>
     {recentQueryItems.length > 0 && <div role="group" aria-label="Recent searches"><div className="prism-search-group">Recent searches</div>{recentQueryItems.map(item => {
@@ -691,7 +697,7 @@ export function CommandBar() {
       const index = items.findIndex(item => item.id === cmd.id);
       return <CmdRow key={cmd.id} id={`prism-command-${index}`} itemId={cmd.id} selected={selectedIndex === index} onPress={pressRow} onClick={clickRow} onHover={() => setSelectedId(cmd.id)} icon={cmd.icon} label={cmd.label} keys={cmd.keys} />;
     })}</div>}
-    {showAsk && <CmdRow key="ask-agent" id={`prism-command-${items.length - 1}`} itemId="ask-agent" selected={selectedIndex === items.length - 1} onPress={pressRow} onClick={clickRow} onHover={() => setSelectedId("ask-agent")} icon={<Bot size={18} />} label={`Ask your agent: "${query}"`} accent trailing={<ArrowRight size={13} />} />}
+    {showAsk && <CmdRow key="ask-agent" id={`prism-command-${items.length - 1}`} itemId="ask-agent" selected={selectedIndex === items.length - 1} onPress={pressRow} onClick={clickRow} onHover={() => setSelectedId("ask-agent")} icon={<Bot size={18} />} label={`Ask your agent: "${query}"`} accent trailing={<ArrowRight size={14} />} />}
   </>;
   const selectedNote = orderedNotes.find(item => item.id === (selectedId ?? defaultId));
   // Selected page actions: star it without opening it (NP-SB-04), hand it to the agent.

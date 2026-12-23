@@ -55,7 +55,7 @@ export function PageInfo({ note, editor }: { note: Note; editor?: Editor | null 
     </div>
   );
   return (
-    <dl className="prism-page-info" aria-label="Page info" style={{ margin: 0, padding: "8px 12px 10px", display: "grid", gap: 4, fontSize: 12, lineHeight: 1.5, borderTop: "1px solid var(--glass-border)" }}>
+    <dl className="prism-page-info" aria-label="Page info" style={{ margin: 0, padding: "8px 12px 10px", display: "grid", gap: 4, fontSize: "var(--text-caption)", lineHeight: 1.5, borderTop: "1px solid var(--glass-border)" }}>
       {row("Word count", counts.words.toLocaleString())}
       {row("Characters", counts.characters.toLocaleString())}
       {note.createdAt && row("Created", formatWhen(note.createdAt))}

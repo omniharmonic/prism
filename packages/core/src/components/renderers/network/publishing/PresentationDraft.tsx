@@ -308,7 +308,7 @@ export function PresentationDraft({
                   <Field label="Layout">
                     <select
                       aria-label="Publication layout"
-                      className="w-full rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
+                      className="w-full rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
                       value={draft.template}
                       onChange={(e) =>
                         update({
@@ -329,7 +329,7 @@ export function PresentationDraft({
                   <Field label="Reading width">
                     <select
                       aria-label="Publication reading width"
-                      className="w-full rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
+                      className="w-full rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
                       value={draft.theme?.contentWidth ?? "reading"}
                       onChange={(e) =>
                         theme({
@@ -397,7 +397,7 @@ export function PresentationDraft({
                 <Field label="Font">
                   <select
                     aria-label="Publication font"
-                    className="rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
+                    className="rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
                     value={draft.theme?.font ?? "sans"}
                     onChange={(e) =>
                       theme({

@@ -28,6 +28,7 @@ import { decodeHTML } from "entities";
 import { db } from "../db";
 import { config } from "../config";
 import type { Note } from "../parachute";
+import { lostTooMany } from "../partial-list";
 import { parseAddressList } from "../worker/proton-parse";
 import { conversationIdForKey } from "./project";
 import { resolveAvatar, resolveTitle } from "./naming";
@@ -174,11 +175,14 @@ function atOf(m: Record<string, unknown>, n: Note): number {
   return Number.isFinite(d) ? d : Date.parse(n.createdAt) || 0;
 }
 
+/** How old the first mail of a newly projected conversation may be and still be announced. */
+const NEW_THREAD_ANNOUNCE_MS = 24 * 60 * 60_000;
+
 export interface EmailProjectResult { conversations: number; removed: number; snippetsRead: number }
 
 /** Project every email note. Conversations of threads no longer in the vault (and with no Comms-sent
- *  message) are removed. thread.updated when a row changed; message.created for new inbound notes of a
- *  conversation that was already projected. */
+ *  message) are removed. thread.updated when a row changed; message.created for new notes of a conversation that was
+ *  already projected, and for the recent notes of a NEW conversation once anything was projected before. */
 export async function projectEmail(deps: EmailProjectDeps): Promise<EmailProjectResult> {
   const notes = (await deps.listEmailNotes()).filter((n) => (n.tags ?? []).includes("email") && s(md(n).messageId));
   const groups = new Map<string, { account: string | null; threadId: string; msgs: Msg[] }>();
@@ -202,10 +206,14 @@ export async function projectEmail(deps: EmailProjectDeps): Promise<EmailProject
   }
   let snippetsRead = 0;
   const seen = new Set<string>();
+  // Has any email been projected before? Then a conversation with no rows yet is NEW mail and its
+  // first message is message.created (the notifier acts only on that event). A first-ever
+  // projection (thousands of conversations at once) stays quiet.
+  const primed = !!db.prepare(`SELECT 1 FROM comms_email_messages LIMIT 1`).get();
   for (const g of groups.values()) {
     const id = conversationIdForKey(emailSourceRef(g.account, g.threadId));
     seen.add(id);
-    const r = await projectThread(id, g, deps, snippetsRead < SNIPPET_READS_PER_PASS);
+    const r = await projectThread(id, g, deps, snippetsRead < SNIPPET_READS_PER_PASS, primed);
     snippetsRead += r.read;
   }
   // Gone from the vault (and never written to from Comms): not a conversation any more.
@@ -215,7 +223,7 @@ export async function projectEmail(deps: EmailProjectDeps): Promise<EmailProject
   // more likely a vault mid-reindex/restart than mail deleted (final review M8): keep them, and
   // let a later, ordinary pass remove what is really gone.
   const missing = rows.filter((r) => !seen.has(r.id)).length;
-  if (missing > 0 && (groups.size === 0 || (missing > 5 && missing > rows.length * 0.2))) {
+  if (missing > 0 && (groups.size === 0 || lostTooMany(missing, rows.length))) {
     console.warn(`[comms] email projection: ${missing} of ${rows.length} conversations missing from the listing — not removed this pass`);
     return { conversations: groups.size, removed: 0, snippetsRead };
   }
@@ -228,7 +236,7 @@ export async function projectEmail(deps: EmailProjectDeps): Promise<EmailProject
   return { conversations: groups.size, removed, snippetsRead };
 }
 
-async function projectThread(id: string, g: { account: string | null; threadId: string; msgs: Msg[] }, deps: EmailProjectDeps, mayRead: boolean): Promise<{ read: number }> {
+async function projectThread(id: string, g: { account: string | null; threadId: string; msgs: Msg[] }, deps: EmailProjectDeps, mayRead: boolean, primed = false): Promise<{ read: number }> {
   const msgs = g.msgs.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
   const self = new Set([...deps.selfAddresses.map(lc), ...(g.account ? [g.account] : [])]);
   const known = new Map((db.prepare(`SELECT note_id, note_version, snippet FROM comms_email_messages WHERE conversation_id = ?`).all(id) as { note_id: string; note_version: string | null; snippet: string | null }[])
@@ -313,7 +321,10 @@ async function projectThread(id: string, g: { account: string | null; threadId: 
   replaceConversationMembers(id, kind === "dm" ? members : members.filter((m) => m.personId));
   setThreadPerson(threadId, kind === "dm" ? person?.id ?? null : null);
   if (rowNow() !== before) appendEvent("thread.updated", threadId, { threadId });
-  if (hadRows) for (const m of fresh) {
+  // A conversation that is new to the store announces only RECENT mail (a thread re-listed after a
+  // vault hiccup, or old mail arriving late, is not news).
+  const announce = hadRows ? fresh : primed ? fresh.filter((m) => m.at > Date.now() - NEW_THREAD_ANNOUNCE_MS) : [];
+  for (const m of announce) {
     const msg = toMessage(threadId, { note_id: m.note.id, message_id: m.id, sent_at: new Date(m.at).toISOString(), is_self: m.self ? 1 : 0, meta_json: JSON.stringify(m.meta) }, m === latest && latestBody ? latestBody : null, deps.personByEmail);
     appendEvent("message.created", threadId, { threadId, message: msg });
   }

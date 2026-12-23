@@ -229,7 +229,7 @@ function PageAgentPanel({ host, request }: { host: HostServices; request: PageAg
       }}
     >
       <div className="page-agent-head">
-        <Sparkles size={15} aria-hidden="true" />
+        <Sparkles size={16} aria-hidden="true" />
         <h2 id="page-agent-title">Agent · {title}</h2>
         <button type="button" className="page-agent-close focus-ring" aria-label={phase === "done" ? "Discard result" : "Close"} onClick={() => dismiss()}>
           <X size={16} />
@@ -276,7 +276,7 @@ function PageAgentPanel({ host, request }: { host: HostServices; request: PageAg
 
       {phase === "running" && (
         <div className="page-agent-body">
-          <p className="page-agent-working"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Working… this page is not changed while the agent works.</p>
+          <p className="page-agent-working"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Working… this page is not changed while the agent works.</p>
           <Sources sources={sources} />
           <div className="page-agent-actions">
             <button type="button" className="page-agent-button focus-ring" onClick={stop}>Cancel</button>
@@ -342,7 +342,7 @@ function Sources({ sources }: { sources: PageAgentSource[] }) {
       <ul aria-labelledby="page-agent-sources">
         {sources.map((s) => (
           <li key={s.part}>
-            {s.part === "selection" ? <TextSelect size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
+            {s.part === "selection" ? <TextSelect size={14} aria-hidden="true" /> : <FileText size={14} aria-hidden="true" />}
             <span>{sourceText(s)}</span>
           </li>
         ))}

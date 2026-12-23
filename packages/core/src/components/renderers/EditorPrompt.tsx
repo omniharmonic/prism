@@ -12,10 +12,10 @@ import "./editor-blocks.css";
 import "./FormattingBar.css";
 
 const COPY: Record<EditorPromptKind, { title: string; placeholder: string; submit: string; invalid: string; icon: React.ReactNode }> = {
-  image: { title: "Image address", placeholder: "https://…", submit: "Insert image", invalid: "Enter the image’s web address (https://…).", icon: <ImageIcon size={15} aria-hidden="true" /> },
-  embed: { title: "Link to embed", placeholder: "YouTube, Vimeo, Loom, Figma, Google Docs, Spotify…", submit: "Embed", invalid: "Enter a web address (https://…).", icon: <PlayCircle size={15} aria-hidden="true" /> },
-  bookmark: { title: "Link for the bookmark", placeholder: "https://…", submit: "Add bookmark", invalid: "Enter a web address (https://…).", icon: <BookmarkIcon size={15} aria-hidden="true" /> },
-  link: { title: "Link address", placeholder: "Paste or type a link…", submit: "Apply", invalid: "Use a web, mail or page link.", icon: <Link2 size={15} aria-hidden="true" /> },
+  image: { title: "Image address", placeholder: "https://…", submit: "Insert image", invalid: "Enter the image’s web address (https://…).", icon: <ImageIcon size={16} aria-hidden="true" /> },
+  embed: { title: "Link to embed", placeholder: "YouTube, Vimeo, Loom, Figma, Google Docs, Spotify…", submit: "Embed", invalid: "Enter a web address (https://…).", icon: <PlayCircle size={16} aria-hidden="true" /> },
+  bookmark: { title: "Link for the bookmark", placeholder: "https://…", submit: "Add bookmark", invalid: "Enter a web address (https://…).", icon: <BookmarkIcon size={16} aria-hidden="true" /> },
+  link: { title: "Link address", placeholder: "Paste or type a link…", submit: "Apply", invalid: "Use a web, mail or page link.", icon: <Link2 size={16} aria-hidden="true" /> },
 };
 
 /**
@@ -189,7 +189,7 @@ export function EditorPrompt({ editor }: { editor: Editor }) {
           onChange={(event) => { setValue(event.target.value); setError(""); }}
         />
         {request.kind === "link" && request.value && (
-          <button type="button" className="prism-editor-prompt-icon focus-ring" aria-label="Remove link" title="Remove link" onClick={removeLink}><Unlink size={15} aria-hidden="true" /></button>
+          <button type="button" className="prism-editor-prompt-icon focus-ring" aria-label="Remove link" title="Remove link" onClick={removeLink}><Unlink size={16} aria-hidden="true" /></button>
         )}
       </div>
       {error && <p id={errorId} role="alert" className="prism-editor-prompt-error">{error}</p>}

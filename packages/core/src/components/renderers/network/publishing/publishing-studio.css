@@ -16,7 +16,7 @@
   flex-shrink: 0;
   padding: 10px 2px;
   border-bottom: 2px solid transparent;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 .prism-publication-tabs [role="tab"][aria-selected="true"] {
@@ -45,7 +45,7 @@
   right: 0;
 }
 .prism-site-studio-heading p {
-  font-size: 11px;
+  font-size: var(--text-xs);
   max-width: 580px;
   line-height: 1.6;
 }
@@ -58,12 +58,12 @@
   min-width: 0;
 }
 .prism-site-studio-settings h4 {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
   margin-bottom: 5px;
 }
 .prism-site-studio-hint {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--text-secondary);
   margin-bottom: 22px;
 }
@@ -88,8 +88,8 @@
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: var(--control-radius);
+  font-size: var(--text-caption);
 }
 .prism-site-revisions > div > svg {
   flex-shrink: 0;
@@ -105,7 +105,7 @@
 }
 .prism-site-revisions small {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-secondary);
   line-height: 1.6;
   margin-top: 5px;
@@ -114,7 +114,7 @@
 .prism-site-revisions a {
   margin-left: auto;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--color-accent);
   padding: 2px;
   border-radius: 3px;
@@ -129,7 +129,7 @@
   min-height: 280px;
   border: 1px dashed var(--glass-border);
   background: var(--glass-hover);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   text-align: center;
 }
 .prism-site-preview-empty > svg {
@@ -141,7 +141,7 @@
 }
 .prism-site-preview-empty p {
   max-width: 340px;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--text-secondary);
   line-height: 1.6;
 }
@@ -204,7 +204,7 @@
 }
 .prism-site-navigation > div > p { line-height: 1.65; }
 .prism-site-navigation-count {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 .prism-site-navigation-section {
@@ -213,7 +213,7 @@
   gap: 9px;
   padding: 12px;
   border: 1px solid var(--glass-border);
-  border-radius: 8px;
+  border-radius: var(--control-radius);
   background: var(--glass);
 }
 .prism-site-navigation-tools {
@@ -222,7 +222,7 @@
   gap: 2px;
 }
 .prism-site-navigation-tools button {
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding-left: 7px;
   padding-right: 7px;
 }
@@ -233,10 +233,10 @@
   gap: 2px;
   border-top: 1px solid var(--glass-border);
   padding: 4px 0;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .prism-site-navigation-page > span { flex-basis: 100%; padding: 6px 0; }
-.prism-site-navigation-page > button { min-width: 36px; min-height: 36px; padding: 6px; }
+.prism-site-navigation-page > button { min-width: var(--control-h-lg); min-height: var(--control-h-lg); padding: 6px; }
 .prism-site-navigation-picker { position: relative; min-width: 0; }
 .prism-site-navigation-picker > svg {
   position: absolute;
@@ -250,7 +250,7 @@
   appearance: none;
   min-height: var(--control-h-md);
   padding-right: 32px;
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .prism-publication-details > summary {
@@ -261,7 +261,7 @@
   padding: 6px 14px 12px;
   cursor: pointer;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.5;
 }
 .prism-publication-details > summary > span {
@@ -273,16 +273,16 @@
 .prism-publication-membership {
   padding: 0 14px 12px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.6;
 }
 .prism-site-studio-switch { display: none; }
 .prism-site-preview-stale {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--text-secondary);
   background: var(--glass);
   border: 1px solid var(--glass-border);
-  border-radius: 8px;
+  border-radius: var(--control-radius);
   padding: 12px;
 }
 @container (max-width: 799px) {
@@ -290,16 +290,16 @@
     display: flex;
     padding: 3px;
     border: 1px solid var(--glass-border);
-    border-radius: 9px;
+    border-radius: var(--radius-md);
     background: var(--glass);
   }
   .prism-site-studio-switch button {
     flex: 1;
     min-height: 44px;
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     color: var(--text-secondary);
-    font-size: 12px;
+    font-size: var(--text-caption);
   }
   .prism-site-studio-switch button[aria-pressed="true"] {
     background: var(--bg-surface);

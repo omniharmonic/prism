@@ -9,7 +9,7 @@
 // the reviewer's new password, once.
 import { randomBytes } from "node:crypto";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { SAMPLE_TAG, sampleNotes } from "./content.mjs";
+import { DEFAULT_OWNER_EMAIL, SAMPLE_TAG, sampleNotes } from "./content.mjs";
 
 /** The production Parachute hub, vault and Prism Server ports. The demo never talks to them. */
 export const PRODUCTION_PORTS = Object.freeze([1939, 1940, 8787]);
@@ -46,6 +46,11 @@ export function demoEnvProblem(env) {
     if (PRODUCTION_PORTS.includes(p)) return `${key} points at port ${p}, a PRODUCTION Parachute/Prism port`;
   }
   if (!env.PARACHUTE_HOME) return "PARACHUTE_HOME is not set in the demo install's .env";
+  // The demo must not be able to send or fetch anything outside: no Comms sending (Matrix-bridged,
+  // email), no iMessage connector, no Omni executors. (The seed's sample inbox is read-only.)
+  for (const key of ["COMMS_SEND_ENABLED", "COMMS_EMAIL_SEND_ENABLED", "BLUEBUBBLES_ENABLED", "OMNI_ENABLED", "COMMS_NOTIFY_ENABLED"]) {
+    if (/^(true|1|yes|on)$/i.test((env[key] ?? "").trim())) return `${key} is switched on in the demo install's .env; the demo server must not send anything`;
+  }
   return null;
 }
 
@@ -165,15 +170,28 @@ export async function ensureReviewer({ fetch: fetchFn, base, cookie, email, name
   return { created: true };
 }
 
+/**
+ * Comms runs only for the SERVER OWNER (routes/comms guard), and the reviewer is a workspace member
+ * (so Prism's "Delete account" can be tried). For the Comms app review the owner therefore gets a
+ * password too — opt-in (`commsOwnerLogin`), printed once, never stored. An owner that already has
+ * a password keeps it (409 password_exists).
+ */
+export async function ensureOwnerLogin({ fetch: fetchFn, base, cookie, password }) {
+  const r = await client(fetchFn, base, cookie)("POST", "/auth/set-password", { password, name: "Demo Owner" });
+  if (r.status === 200) return { created: true };
+  if (r.status === 409) return { created: false };
+  throw new Error(`could not set the owner's password (HTTP ${r.status}${r.json?.error ? `, ${r.json.error}` : ""})`);
+}
+
 /** The whole seed. `wipe` first deletes every note (the reset path). Returns what was done; the password only when an account was created. */
-export async function seedDemo({ fetch: fetchFn, base, hostKey, reviewer, wipe = false, wipeOnly = false, dryRun = false, log = () => {} }) {
+export async function seedDemo({ fetch: fetchFn, base, hostKey, reviewer, ownerEmail = DEFAULT_OWNER_EMAIL, commsOwnerLogin = false, wipe = false, wipeOnly = false, dryRun = false, log = () => {} }) {
   if (wipeOnly) wipe = true;
   const problem = baseProblem(base);
   if (problem) throw new Error(problem);
   const h = await health({ fetch: fetchFn, base });
   if (!h.live) throw new Error(`the demo server does not answer at ${base} (prism start --prefix <demo prefix>)`);
   if (!h.vault) throw new Error("the demo server answers, but its vault does not (check the demo Parachute agent)");
-  const notes = sampleNotes();
+  const notes = sampleNotes({ ownerEmail });
   if (dryRun) {
     log(`dry run: ${base} is up (vault reachable). The real run would:`);
     log("  sign in as the demo owner with the demo server's host key (loopback, one-time link)");
@@ -181,6 +199,7 @@ export async function seedDemo({ fetch: fetchFn, base, hostKey, reviewer, wipe =
     if (wipeOnly) return { dryRun: true, notes: 0 };
     for (const n of notes) log(`  write ${n.path}${n.metadata?.prism_type === "database" ? " (database)" : ""}`);
     log(`  reviewer ${reviewer.email}: workspace member + edit on the demo vault; a NEW account gets a generated password, printed once`);
+    if (commsOwnerLogin) log(`  Comms: the owner ${ownerEmail} gets a password too (Comms is owner-only); printed once`);
     return { dryRun: true, notes: notes.length };
   }
   const cookie = await ownerSession({ fetch: fetchFn, base, hostKey });
@@ -189,5 +208,11 @@ export async function seedDemo({ fetch: fetchFn, base, hostKey, reviewer, wipe =
   const written = await seedContent({ fetch: fetchFn, base, cookie, notes, log });
   const password = generatePassword();
   const r = await ensureReviewer({ fetch: fetchFn, base, cookie, email: reviewer.email, name: reviewer.name, password });
-  return { dryRun: false, wiped, written, reviewerCreated: r.created, ...(r.created ? { password } : {}) };
+  const out = { dryRun: false, wiped, written, reviewerCreated: r.created, ...(r.created ? { password } : {}) };
+  if (commsOwnerLogin) {
+    const ownerPassword = generatePassword();
+    const o = await ensureOwnerLogin({ fetch: fetchFn, base, cookie, password: ownerPassword });
+    Object.assign(out, { ownerLoginCreated: o.created, ...(o.created ? { ownerPassword, ownerEmail } : {}) });
+  }
+  return out;
 }

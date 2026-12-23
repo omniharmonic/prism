@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { VaultConflictError, type Note } from "../src/parachute";
+import { VaultConflictError, VaultError, type Note } from "../src/parachute";
 import { config } from "../src/config";
 import {
   _resetSkillsState,
@@ -22,6 +22,8 @@ import {
   buildNotePrompt,
   dependencyRanToday,
   dispatchNote,
+  dailyDispatchNote,
+  DAILY_RUN_LINES,
   effectiveRouting,
   extractJson,
   isDue,
@@ -47,6 +49,7 @@ import {
   type SkillsDeps,
   type SkillsSettings,
   type SkillVault,
+  hostMemoryGuardApplies,
 } from "../src/worker/skills";
 import { runSkillsPass, _resetJitRefusalsForTests } from "../src/worker/scheduler";
 import { getSourceHealth, resetSourceHealth } from "../src/worker/health";
@@ -83,13 +86,15 @@ class FakeVault implements SkillVault {
   }
   async getNote(id: string): Promise<Note> {
     this.calls.push({ op: "get", id });
-    return structuredClone(this.notes.get(id)!);
+    const n = this.notes.get(id) ?? [...this.notes.values()].find((x) => x.path === id);
+    if (!n) throw new VaultError(404, "not found");
+    return structuredClone(n);
   }
   async createNote(p: { content: string; path?: string; metadata?: Record<string, unknown>; tags?: string[] }): Promise<Note> {
     this.calls.push({ op: "create", body: p });
     return this.add({ id: `n${this.seq}`, content: p.content, path: p.path ?? null, metadata: p.metadata ?? null, tags: p.tags ?? [] });
   }
-  async updateNote(id: string, p: { metadata?: Record<string, unknown>; ifUpdatedAt?: string }): Promise<Note> {
+  async updateNote(id: string, p: { content?: string; metadata?: Record<string, unknown>; ifUpdatedAt?: string }): Promise<Note> {
     this.calls.push({ op: "update", id, body: p });
     const n = this.notes.get(id)!;
     if (this.concurrentEdit) {
@@ -100,6 +105,7 @@ class FakeVault implements SkillVault {
     }
     if (p.ifUpdatedAt !== undefined && p.ifUpdatedAt !== n.updatedAt) throw new VaultConflictError(409, {}, "conflict");
     if (p.metadata) n.metadata = { ...(n.metadata ?? {}), ...p.metadata };
+    if (p.content !== undefined) n.content = p.content;
     n.updatedAt = this.stamp();
     return structuredClone(n);
   }
@@ -142,7 +148,8 @@ function fakeClaude() {
 const SETTINGS: SkillsSettings = {
   enabled: true,
   defaultProvider: "local",
-  localBaseUrl: "http://lm.test/v1",
+  // Loopback: production's default (LM Studio on this host), so this host's memory guard applies.
+  localBaseUrl: "http://127.0.0.1:1234/v1",
   localModel: "test/model-small",
   swapMaxPct: 80,
   swapMinFreeMb: 512,
@@ -421,6 +428,92 @@ test("runStructured: union+dedup, exclusions, shortcut, retry, allowlist → rev
   assert.ok(local.calls[0]!.user.startsWith("Today's date: 2026-03-10\n"));
 });
 
+// Owner report 2026-11-28 (Comms notifications): chats were never re-classified. Ingest strips a
+// thread note's verdict on every new message, but the note was CREATED long ago, and the vault
+// lists newest-created first: the 350-note window held only fresh, already-triaged notes.
+// Production: 298 chats waiting for a verdict, 0 of them in the window.
+class VaultOrder extends FakeVault {
+  override async listNotes(o: { tags?: string[]; limit?: number; includeContent?: boolean; orderBy?: "updated_at" | "created_at" }): Promise<Note[]> {
+    this.calls.push({ op: "list", body: o });
+    const tag = o.tags?.[0];
+    const key = (n: Note) => (o.orderBy === "updated_at" ? n.updatedAt ?? n.createdAt : n.createdAt);
+    return [...this.notes.values()]
+      .filter((n) => !tag || (n.tags ?? []).includes(tag))
+      .sort((a, b) => key(b).localeCompare(key(a))) // the vault's default: newest first
+      .slice(0, o.limit ?? 50000)
+      .map((n) => structuredClone(n));
+  }
+}
+const day = (d: number) => new Date(Date.UTC(2026, 10, d)).toISOString();
+function threadCfg(extra: Record<string, unknown> = {}) {
+  return parseStructuredConfig({
+    structured: {
+      sourceTags: ["chat"], excludeTags: ["done-flag"], limit: 3, resultField: "importance", allowedValues: ["alpha", "beta"],
+      alsoAddTags: ["done-flag"], schema: { type: "object", properties: { importance: { type: "string", enum: ["alpha", "beta"] } } }, ...extra,
+    },
+  });
+}
+function oldChatWithNewMessage(vault: FakeVault): void {
+  vault.add({ id: "old-chat", content: "hi", tags: ["chat"], createdAt: day(1), updatedAt: day(28) }); // verdict stripped today
+  for (let i = 0; i < 5; i++) vault.add({ id: `new-${i}`, content: "x", tags: ["chat", "alpha", "done-flag"], createdAt: day(20 + i), updatedAt: day(20 + i) });
+}
+
+test("runStructured: repro: by creation order, a long-lived chat with a new message is never seen", async () => {
+  const vault = new VaultOrder();
+  oldChatWithNewMessage(vault);
+  assert.equal(await runStructured(vault, new FakeLocal(), "R", threadCfg(), "m", { today: "d" }), "No unprocessed notes to classify.");
+});
+
+test("runStructured: orderBy updated_at → the chat whose verdict ingest just stripped is classified", async () => {
+  const vault = new VaultOrder();
+  oldChatWithNewMessage(vault);
+  const cfg = threadCfg({ orderBy: "updated_at" });
+  assert.equal(cfg.orderBy, "updated_at");
+  const alpha = new FakeLocal();
+  alpha.respond = () => ({ importance: "alpha" });
+  const summary = await runStructured(vault, alpha, "R", cfg, "m", { today: "d" });
+  assert.match(summary, /^Structured tagging complete — 1 of 1 note\(s\) classified/);
+  assert.ok(vault.notes.get("old-chat")!.tags!.includes("done-flag"));
+  assert.deepEqual((vault.calls.find((c) => c.op === "list")!.body as { orderBy?: string }).orderBy, "updated_at");
+  // Anything else in orderBy is refused loudly (a misconfigured note), never ignored.
+  assert.throws(() => threadCfg({ orderBy: "random" }), /orderBy/);
+});
+
+test("runStructured: maxPerRun caps a run (newest first); the rest wait for the next run", async () => {
+  const vault = new VaultOrder();
+  for (let i = 0; i < 5; i++) vault.add({ id: `c${i}`, content: "x", tags: ["chat"], createdAt: day(1), updatedAt: day(10 + i) });
+  const cfg = threadCfg({ orderBy: "updated_at", limit: 50, maxPerRun: 2 });
+  const local = new FakeLocal();
+  local.respond = () => ({ importance: "alpha" });
+  const summary = await runStructured(vault, local, "R", cfg, "m", { today: "d" });
+  assert.equal(local.calls.length, 2);
+  assert.ok(vault.notes.get("c4")!.tags!.includes("done-flag") && vault.notes.get("c3")!.tags!.includes("done-flag"), "the newest two");
+  assert.ok(!vault.notes.get("c0")!.tags!.includes("done-flag"));
+  assert.match(summary, /2 of 2 note\(s\) classified/);
+  assert.match(summary, /3 more wait for the next run/);
+  // Two source tags: the cap is newest first ACROSS them, not "the first tag first" (review I1).
+  const two = new VaultOrder();
+  for (let i = 0; i < 3; i++) two.add({ id: `a${i}`, content: "x", tags: ["chat"], createdAt: day(1), updatedAt: day(1 + i) });
+  for (let i = 0; i < 3; i++) two.add({ id: `b${i}`, content: "x", tags: ["mail"], createdAt: day(1), updatedAt: day(20 + i) });
+  const twoCfg = threadCfg({ sourceTags: ["chat", "mail"], orderBy: "updated_at", limit: 50, maxPerRun: 2 });
+  const l2 = new FakeLocal();
+  l2.respond = () => ({ importance: "alpha" });
+  await runStructured(two, l2, "R", twoCfg, "m", { today: "d" });
+  assert.deepEqual(["b2", "b1"].map((id) => two.notes.get(id)!.tags!.includes("done-flag")), [true, true], "the newest two, from the second tag");
+  assert.ok(!two.notes.get("a2")!.tags!.includes("done-flag"));
+  // Without orderBy the cap still sorts (by creation), never "first tag first".
+  const three = new VaultOrder();
+  for (let i = 0; i < 2; i++) three.add({ id: `oa${i}`, content: "x", tags: ["chat"], createdAt: day(1 + i), updatedAt: day(1 + i) });
+  three.add({ id: "ob", content: "x", tags: ["mail"], createdAt: day(25), updatedAt: day(25) });
+  const l3 = new FakeLocal();
+  l3.respond = () => ({ importance: "alpha" });
+  await runStructured(three, l3, "R", threadCfg({ sourceTags: ["chat", "mail"], limit: 50, maxPerRun: 1 }), "m", { today: "d" });
+  assert.ok(three.notes.get("ob")!.tags!.includes("done-flag"), "newest created, from the second tag");
+  // Without maxPerRun nothing changes (other structured skills, e.g. task triage).
+  assert.equal(threadCfg().maxPerRun, undefined);
+  assert.equal(threadCfg().orderBy, undefined);
+});
+
 test("runStructured: nothing to do → the desktop's message", async () => {
   const vault = new FakeVault();
   const cfg = parseStructuredConfig(classifierSkill(vault).metadata!);
@@ -469,8 +562,8 @@ test("pass: structured local run writes lastRun (metadata preserved) + a desktop
   const [d] = vault.dispatchNotes();
   assert.ok(d);
   assert.deepEqual(d.tags, ["agent-dispatch", "agent-output"]);
-  assert.match(d.path!, /^vault\/agent\/dispatches\/\d{4}-\d{2}-\d{2}\/test-classify-[0-9a-f]{8}$/);
-  assert.deepEqual(Object.keys(d.metadata!).sort(), ["completedAt", "durationSecs", "runner", "skill", "startedAt", "status", "type"]);
+  assert.match(d.path!, /^vault\/agent\/dispatches\/\d{4}-\d{2}-\d{2}\/test-classify-daily$/);
+  assert.deepEqual(Object.keys(d.metadata!).sort(), ["completedAt", "durationSecs", "runner", "runs", "skill", "startedAt", "status", "type"]);
   assert.equal(d.metadata!.type, "agent-dispatch");
   assert.equal(d.metadata!.skill, "test-classify");
   assert.equal(d.metadata!.status, "completed");
@@ -517,6 +610,70 @@ test("dispatchNote: failed shape (error section, no output), slug lowercases + d
     "# Agent: My Skill\n\n**Status:** Failed\n**Started:** 2026-03-10T01:02:03.000Z\n**Completed:** 2026-03-10T01:02:05.000Z\n**Duration:** 2s\n\n## Error\n\nboom\n",
   );
   assert.equal(n.metadata.status, "failed");
+});
+
+const at = (h: number, m = 0) => Date.parse(`2026-03-10T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00Z`);
+const ran = (h: number, status: RunResult["status"] = "completed"): RunResult => ({ status, output: `out ${h}`, error: null, startedAt: at(h), completedAt: at(h, 1), durationSecs: 60 });
+
+test("dailyDispatchNote: the latest run in full, a line for each earlier one, a running count", () => {
+  let n = dailyDispatchNote("My Skill", ran(1), null);
+  assert.equal(n.path, "vault/agent/dispatches/2026-03-10/my-skill-daily");
+  assert.equal(n.metadata.runs, 1);
+  assert.doesNotMatch(n.content, /Earlier runs/);
+  n = dailyDispatchNote("My Skill", ran(2), n);
+  n = dailyDispatchNote("My Skill", ran(3), n);
+  assert.equal(n.metadata.runs, 3);
+  assert.equal(n.metadata.startedAt, "2026-03-10T03:00:00.000Z", "the note reads as its latest run");
+  assert.match(n.content, /out 3/);
+  assert.doesNotMatch(n.content, /out 2|out 1/);
+  assert.ok(n.content.endsWith("## Earlier runs today\n\n- 2026-03-10T02:00:00.000Z · 60s\n- 2026-03-10T01:00:00.000Z · 60s\n"), n.content);
+  for (let i = 0; i < DAILY_RUN_LINES + 20; i++) n = dailyDispatchNote("My Skill", ran(4), n);
+  assert.equal(n.content.split("\n").filter((l) => l.startsWith("- ")).length, DAILY_RUN_LINES, "bounded");
+  assert.equal(n.metadata.runs, DAILY_RUN_LINES + 23);
+});
+
+test("receipts: completed runs of a day share one note; a failed run keeps its own", async () => {
+  const { deps, vault, local } = makeDeps();
+  seedCandidates(vault);
+  classifierSkill(vault, { runner: "server" });
+  local.respond = () => ({ importance: "alpha" });
+  const again = () => { vault.notes.get("skill-classify")!.metadata!.lastRun = null; };
+  await runSkillsOnce(deps); again();
+  await runSkillsOnce(deps); again();
+  assert.equal(vault.dispatchNotes().length, 1);
+  assert.equal(vault.dispatchNotes()[0]!.metadata!.runs, 2);
+  vault.notes.get("skill-classify")!.metadata!.structured = null;
+  await runSkillsOnce(deps);
+  const failed = vault.dispatchNotes().filter((n) => n.metadata!.status === "failed");
+  assert.equal(failed.length, 1);
+  assert.match(failed[0]!.path!, /test-classify-[0-9a-f]{8}$/);
+  assert.equal(vault.dispatchNotes().length, 2);
+});
+
+test("receipts: a daily note someone changed at that moment is left alone; the run gets its own note", async () => {
+  const { deps, vault, local } = makeDeps();
+  seedCandidates(vault);
+  classifierSkill(vault, { runner: "server" });
+  local.respond = () => ({ importance: "alpha" });
+  await runSkillsOnce(deps);
+  const daily = vault.dispatchNotes()[0]!;
+  vault.notes.get("skill-classify")!.metadata!.lastRun = null;
+  const write = vault.updateNote.bind(vault);
+  vault.updateNote = async (id, p) => { if (id === daily.id) throw new VaultConflictError(409, {}, "conflict"); return write(id, p); };
+  await runSkillsOnce(deps);
+  assert.equal(vault.notes.get(daily.id)!.metadata!.runs, 1);
+  assert.equal(vault.dispatchNotes().length, 2);
+});
+
+test("receipts: when today's note cannot be read, the run still gets its own", async () => {
+  const { deps, vault, local } = makeDeps();
+  seedCandidates(vault);
+  classifierSkill(vault, { runner: "server" });
+  local.respond = () => ({ importance: "alpha" });
+  const read = vault.getNote.bind(vault);
+  vault.getNote = async (id) => { if (id.endsWith("-daily")) throw new VaultError(503, "restarting"); return read(id); };
+  await runSkillsOnce(deps);
+  assert.match(vault.dispatchNotes()[0]!.path!, /test-classify-[0-9a-f]{8}$/);
 });
 
 test("pass: a misconfigured structured skill is a FAILED dispatch (lastRun still written, like the desktop)", async () => {
@@ -781,6 +938,49 @@ test("pass: admission refusal keeps the skill due (no lastRun, no dispatch note,
   assert.equal(vault.dispatchNotes().length, 1);
 });
 
+// Owner report 2026-11-28: classify was deferred for the MINI's memory pressure while the model ran
+// on the Studio (LM Link: the Mini's LM Studio on 127.0.0.1 relays to it).
+test("hostMemoryGuardApplies: loopback keeps it; a remote URL or hostMemoryGuard:false skips it", () => {
+  assert.equal(hostMemoryGuardApplies({}, "http://127.0.0.1:1234/v1"), true);
+  assert.equal(hostMemoryGuardApplies({}, "http://localhost:1234/v1"), true);
+  assert.equal(hostMemoryGuardApplies({}, "http://[::1]:1234/v1"), true);
+  assert.equal(hostMemoryGuardApplies({}, "http://studio.example.test:1234/v1"), false, "the model is on another machine");
+  assert.equal(hostMemoryGuardApplies({ hostMemoryGuard: false }, "http://127.0.0.1:1234/v1"), false, "a relay (LM Link)");
+  assert.equal(hostMemoryGuardApplies({ hostMemoryGuard: "no" }, "http://127.0.0.1:1234/v1"), true, "only false opts out");
+  assert.equal(hostMemoryGuardApplies({}, "not a url"), true, "fail safe");
+});
+
+test("pass: hostMemoryGuard:false runs under this host's memory pressure (reachability still checked); other skills stay guarded", async () => {
+  const { deps, vault, local } = makeDeps();
+  seedCandidates(vault);
+  classifierSkill(vault, { runner: "server", hostMemoryGuard: false });
+  local.status_ = { reachable: true, loaded: true };
+  // "critical" (4) is what stops a guarded run BETWEEN notes; admission refuses from "warn" (2).
+  (deps as { memoryProbe: () => MemorySample | null }).memoryProbe = () => ({ swapUsedPct: 75, freePct: 40, swapFreeMb: 900, pressureLevel: 4 });
+  const r = await runSkillsOnce(deps);
+  assert.deepEqual(r.refused, []);
+  assert.deepEqual(r.dispatched, ["test-classify"]);
+  assert.ok(local.calls.length > 0, "classified despite the kernel 'warn' level");
+  const done = vault.dispatchNotes()[0]!;
+  assert.doesNotMatch(done.content ?? "", /Stopped early/, "no between-notes pressure stop either");
+
+  // The same pressure, the same skill WITHOUT the opt-out: deferred as before.
+  const g = makeDeps();
+  seedCandidates(g.vault);
+  classifierSkill(g.vault, { runner: "server" });
+  g.local.status_ = { reachable: true, loaded: true };
+  g.setMemory({ swapUsedPct: 75, freePct: 40, swapFreeMb: 900, pressureLevel: 2 });
+  const rg = await runSkillsOnce(g.deps);
+  assert.match(rg.refused[0]!.reason, /kernel level warn/);
+
+  // Opted out but LM Studio down: still refused.
+  const u = makeDeps();
+  seedCandidates(u.vault);
+  classifierSkill(u.vault, { runner: "server", hostMemoryGuard: false });
+  u.local.status_ = { reachable: false, loaded: null, error: "fetch failed" };
+  assert.match((await runSkillsOnce(u.deps)).refused[0]!.reason, /unreachable/);
+});
+
 test("pass: LM Studio unreachable → refused (stays due), nothing flagged", async () => {
   const { deps, vault } = makeDeps();
   seedCandidates(vault);
@@ -805,7 +1005,7 @@ test("pass: agentic skills go to the claude runner with the resolved prompt; the
   claude.calls[0]!.finish({ status: "completed", output: "did it", error: null, startedAt: NOW.getTime(), completedAt: NOW.getTime() + 5000, durationSecs: 5 });
   await settleSkillWrites();
   const [d] = vault.dispatchNotes();
-  assert.equal(d!.path, "vault/agent/dispatches/2026-03-10/daily-thing-c0000000");
+  assert.equal(d!.path, "vault/agent/dispatches/2026-03-10/daily-thing-daily");
   assert.match(d!.content, /\n---\n\ndid it\n$/);
 });
 

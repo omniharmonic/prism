@@ -16,6 +16,7 @@
  * "unavailable" (never its title or rows); view changes save to the database
  * note only for people who may edit it (else they stay in this tab).
  */
+import { LoadingRows } from "../ui/Skeleton";
 import "./database.css";
 import { lazy, Suspense } from "react";
 import { useNote } from "../../app/hooks/useParachute";
@@ -34,12 +35,12 @@ export function DatabaseBlock({ noteId, viewId, readOnly }: { noteId: string; vi
   const valid = NOTE_ID.test(noteId);
   const { data: note, isLoading, isError } = useNote(valid ? noteId : null);
   if (!valid) return <div className="db-block-state" role="note">This database link is not valid.</div>;
-  if (isLoading) return <div className="db-block-state" role="status">Loading database…</div>;
+  if (isLoading) return <LoadingRows label="Loading database…" rows={4} className="db-block-state" />;
   if (isError || !note) return <div className="db-block-state" role="note">This database is unavailable. It may have moved, or you may not have access.</div>;
   if (inferContentType(note) !== "database") return <div className="db-block-state" role="note">This block points at a page that is not a database.</div>;
   return (
     <div className="db-block" contentEditable={false} data-prism-database={note.id} data-view={viewId ?? undefined}>
-      <Suspense fallback={<div className="db-block-state" role="status">Loading database…</div>}>
+      <Suspense fallback={<LoadingRows label="Loading database…" rows={4} className="db-block-state" />}>
         <DatabasePage key={`${note.id}:${viewId ?? ""}`} note={note} readOnly={readOnly} embedded={{ viewId: viewId ?? undefined }} />
       </Suspense>
     </div>

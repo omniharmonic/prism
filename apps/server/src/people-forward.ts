@@ -117,13 +117,15 @@ export class ForwardLinker {
   }
 
   /**
-   * `email-from` for the sender (when `sender`) and `email-to` for each direct
-   * recipient (when `recipients`) — by EXACT address only. Bulk-labelled mail
+   * `email-from` for the sender (when `sender`), `email-to` for each direct
+   * recipient (when `recipients`) and `email-cc` for each Cc recipient (when
+   * `cc`) — by EXACT address only. A person already linked from this mail (the
+   * sender, or someone in both To and Cc) gets one link, the first one. Bulk-labelled mail
    * links only an exact sender address and queues nothing; a role mailbox
    * (no-reply, team@, support@ …) never links; a mailing's recipient list is
    * never linked. Never the owner.
    */
-  async email(m: { from?: string | null; to?: string | null; labels?: unknown }, want: { sender: boolean; recipients: boolean }): Promise<ForwardPlan> {
+  async email(m: { from?: string | null; to?: string | null; cc?: string | null; labels?: unknown }, want: { sender: boolean; recipients: boolean; cc?: boolean }): Promise<ForwardPlan> {
     const plan: ForwardPlan = { links: [], pending: [] };
     const { idx, owner } = await this.people();
     const bulk = strings(m.labels).some((l) => BULK_LABELS.has(l.toUpperCase()));
@@ -140,6 +142,14 @@ export class ForwardLinker {
         for (const r of to) {
           if (owner.emails.has(r.email) || isNonhumanEmail(r.email)) continue;
           this.one(idx, plan, REL.EMAIL_TO, { email: r.email, name: r.name || null }, seen, { excludePerson: me });
+        }
+    }
+    if (want.cc && !bulk) {
+      const cc = addressList(m.cc ?? "");
+      if (cc.length <= (this.opts.maxRecipients ?? 10))
+        for (const r of cc) {
+          if (owner.emails.has(r.email) || isNonhumanEmail(r.email)) continue;
+          this.one(idx, plan, REL.EMAIL_CC, { email: r.email, name: r.name || null }, seen, { excludePerson: me });
         }
     }
     return plan;

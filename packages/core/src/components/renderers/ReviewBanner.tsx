@@ -25,7 +25,7 @@ const wrap: React.CSSProperties = {
   margin: "0 auto",
   maxWidth: "var(--content-measure)",
   border: "1px solid var(--glass-border)",
-  borderRadius: 10,
+  borderRadius: "var(--radius-md)",
   background: "var(--glass-bg, var(--glass))",
   padding: "10px 12px",
   display: "flex",
@@ -38,7 +38,7 @@ const line: React.CSSProperties = {
   alignItems: "center",
   gap: 8,
   flexWrap: "wrap",
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
   lineHeight: 1.45,
   color: "var(--text-secondary)",
 };
@@ -47,10 +47,10 @@ const button: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
-  fontSize: 12.5,
+  fontSize: "var(--text-sm)",
   fontWeight: 500,
   padding: "5px 10px",
-  borderRadius: 6,
+  borderRadius: "var(--radius-sm)",
   border: "1px solid var(--glass-border)",
   background: "var(--glass)",
   color: "var(--text-primary)",
@@ -132,14 +132,14 @@ export function ReviewBanner({
               onClick={() => void submit()}
               data-testid="submit-for-review"
             >
-              <Send size={13} /> {status.kind === "sending" ? "Submitting…" : "Submit for review"}
+              <Send size={14} /> {status.kind === "sending" ? "Submitting…" : "Submit for review"}
             </button>
           </>
         )}
 
         <span style={{ flex: 1 }} />
         <button type="button" style={linkButton} onClick={() => void toggleHistory()} data-testid="review-history-toggle">
-          <History size={13} /> History
+          <History size={14} /> History
         </button>
       </div>
 
@@ -163,21 +163,21 @@ export function ReviewBanner({
 function RevisionList({ revisions, error }: { revisions: NoteRevision[] | null; error: string | null }) {
   if (error) {
     return (
-      <div style={{ ...line, fontSize: 12.5 }} data-testid="review-history">
+      <div style={{ ...line, fontSize: "var(--text-sm)" }} data-testid="review-history">
         Couldn&apos;t load the history: {error}
       </div>
     );
   }
   if (revisions === null) {
     return (
-      <div style={{ ...line, fontSize: 12.5 }} data-testid="review-history">
+      <div style={{ ...line, fontSize: "var(--text-sm)" }} data-testid="review-history">
         Loading history…
       </div>
     );
   }
   if (revisions.length === 0) {
     return (
-      <div style={{ ...line, fontSize: 12.5 }} data-testid="review-history">
+      <div style={{ ...line, fontSize: "var(--text-sm)" }} data-testid="review-history">
         No recorded revisions yet — approved changes to this note will show up here.
       </div>
     );
@@ -191,7 +191,7 @@ function RevisionList({ revisions, error }: { revisions: NoteRevision[] | null; 
         <div
           key={r.id}
           data-testid="review-history-row"
-          style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "var(--text-secondary)" }}
+          style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--text-caption)", color: "var(--text-secondary)" }}
         >
           <span style={{ whiteSpace: "nowrap" }}>{formatTime(r.at)}</span>
           <span style={{ color: "var(--text-primary)" }}>{r.author || "unknown"}</span>
@@ -199,7 +199,7 @@ function RevisionList({ revisions, error }: { revisions: NoteRevision[] | null; 
           {r.published && (
             <span
               style={{
-                fontSize: 10.5,
+                fontSize: "var(--text-xs)",
                 padding: "1px 6px",
                 borderRadius: 999,
                 border: "1px solid var(--glass-border)",

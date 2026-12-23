@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Named Mini rollout helper: dry run by default, nonsensitive TTS paths only.
+"""Named Mini rollout helper: dry run by default, nonsensitive TTS values only.
 Does not restart services or read Keychain. deploy.sh retains environment rendering.
+The Omni voice token is only ever a Keychain *reference* (--omni-voice-token-ref writes
+OMNI_TTS_OMNI_VOICE_TOKEN=@keychain, rendered by secrets.sh); the value is never accepted.
 """
 import argparse
 import datetime
@@ -9,29 +11,42 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--server-dir", type=Path, required=True)
-parser.add_argument("--hermes-root", type=Path)
-parser.add_argument("--python", type=Path)
 parser.add_argument("--kokoro-executable", type=Path)
 parser.add_argument("--kokoro-cache", type=Path)
+parser.add_argument("--omni-voice-url")
+parser.add_argument("--omni-voice-token-ref", action="store_true", help="write OMNI_TTS_OMNI_VOICE_TOKEN=@keychain (a reference, never a value)")
 parser.add_argument("--apply", action="store_true")
 args = parser.parse_args()
 values = {}
-if bool(args.hermes_root) != bool(args.python) or bool(args.kokoro_executable) != bool(args.kokoro_cache):
-    parser.error("supply both paths for each selected provider")
-if args.hermes_root:
-    values.update(OMNI_TTS_HERMES_ROOT=str(args.hermes_root), OMNI_TTS_PYTHON=str(args.python))
+if bool(args.kokoro_executable) != bool(args.kokoro_cache):
+    parser.error("supply both Kokoro paths")
 if args.kokoro_executable:
     values.update(OMNI_TTS_KOKORO_EXECUTABLE=str(args.kokoro_executable), OMNI_TTS_KOKORO_CACHE=str(args.kokoro_cache))
+path_values = dict(values)
+if args.omni_voice_url:
+    # Same rule as the provider: https on *.ts.net, or http on loopback; no credentials/query/fragment.
+    try:
+        parts = urlsplit(args.omni_voice_url)
+        host = (parts.hostname or "").lower()
+        parts.port
+    except ValueError:
+        parser.error("invalid Omni voice URL")
+    tailnet = parts.scheme == "https" and host.endswith(".ts.net") and len(host) > len(".ts.net")
+    loopback = parts.scheme == "http" and host in ("localhost", "127.0.0.1", "::1")
+    if not (tailnet or loopback) or parts.username or parts.password or parts.query or parts.fragment or not re.fullmatch(r"[A-Za-z0-9_./:\[\]-]+", args.omni_voice_url):
+        parser.error("Omni voice URL must be https on a *.ts.net host or http on loopback, without credentials, query or fragment")
+    values["OMNI_TTS_OMNI_VOICE_URL"] = args.omni_voice_url.rstrip("/")
+if args.omni_voice_token_ref:
+    values["OMNI_TTS_OMNI_VOICE_TOKEN"] = "@keychain"
 if not values:
-    parser.error("select Hermes or Kokoro configuration")
-for path in [args.server_dir, *map(Path, values.values())]:
+    parser.error("select Kokoro or Omni voice configuration")
+for path in [args.server_dir, *map(Path, path_values.values())]:
     if not path.is_absolute() or not path.exists() or not re.fullmatch(r"/[A-Za-z0-9_./-]+", str(path)):
         parser.error("existing absolute paths with no dotenv metacharacters required")
-if args.hermes_root and (not (args.hermes_root / "tools/tts_tool.py").is_file() or not args.python.is_file()):
-    parser.error("installed Hermes generator and Python required")
 if args.kokoro_executable and (not args.kokoro_executable.is_file() or not os.access(args.kokoro_executable, os.X_OK) or not args.kokoro_cache.is_dir()):
     parser.error("executable Kokoro worker and cache directory required")
 target = args.server_dir / (".env.tmpl" if (args.server_dir / ".env.tmpl").exists() else ".env")

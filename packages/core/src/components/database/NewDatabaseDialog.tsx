@@ -245,7 +245,7 @@ export function NewDatabaseDialog({ folder = "", initialName = "", initialView =
                   <button type="button" className="db-ghost" onClick={() => setAdding(false)}>Cancel</button>
                 </div>
               ) : (
-                <button type="button" className="db-ghost" disabled={busy || tagLocked || properties.length >= 60} onClick={() => setAdding(true)}><Plus size={13} aria-hidden="true" /> Add a property</button>
+                <button type="button" className="db-ghost" disabled={busy || tagLocked || properties.length >= 60} onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" /> Add a property</button>
               )}
             </section>
 

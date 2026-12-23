@@ -182,7 +182,7 @@ export function ExportDialog({ target, onClose }: { target: ExportTarget; onClos
             <span className="spacer">{pdf ? "" : zip ? "Downloads a .zip" : `Downloads one .${format === "markdown" ? "md" : "html"} file`}</span>
             <button type="button" className="transfer-btn focus-ring" onClick={close}>Cancel</button>
             <button type="button" className="transfer-btn focus-ring" data-primary="true" onClick={() => void start()}>
-              {pdf ? <Printer size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
+              {pdf ? <Printer size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
               {pdf ? "Print…" : "Export"}
             </button>
           </div>
@@ -232,11 +232,11 @@ export function ExportDialog({ target, onClose }: { target: ExportTarget; onClos
             {saved?.error && <div className="transfer-note" data-tone="error" role="alert" style={{ flex: 1 }}>{saved.error}</div>}
             {saved ? (
               <button type="button" className="transfer-btn focus-ring" onClick={() => blob.current && void saveNatively(blob.current.id, blob.current.name)}>
-                <Download size={15} aria-hidden="true" /> {saved.name ? "Save another copy…" : "Save…"}
+                <Download size={16} aria-hidden="true" /> {saved.name ? "Save another copy…" : "Save…"}
               </button>
             ) : (
               <button type="button" className="transfer-btn focus-ring" onClick={() => blob.current && (blob.current.data ? saveBlob(blob.current.name, blob.current.data) : downloadExportDirectly(blob.current.id))}>
-                <Download size={15} aria-hidden="true" /> Download again
+                <Download size={16} aria-hidden="true" /> Download again
               </button>
             )}
             <button type="button" className="transfer-btn focus-ring" data-primary="true" onClick={onClose}>Done</button>

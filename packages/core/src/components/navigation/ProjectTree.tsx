@@ -48,6 +48,7 @@ import { useNoteShortcuts } from "./NoteShortcuts";
 import { useSwipeActions } from "../../lib/gestures/useSwipeActions";
 import "../pages/pages.css";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { useRowWindow } from "./useRowWindow";
 
 // Icon mapping for content types
 const TYPE_ICONS: Record<ContentType, React.ElementType> = {
@@ -97,6 +98,8 @@ function normalizePath(path: string): string {
 
 export function buildTree(notes: NoteTreeEntry[]): TreeNode[] {
   const root: TreeNode = { name: "", fullPath: "", rawPath: "", children: [] };
+  // First child of each name, per parent: a folder of 8,000 pages must not be searched 8,000 times.
+  const named = new Map<TreeNode, Map<string, TreeNode>>();
   for (const note of withoutTrashed(notes)) {
     const rawPath = note.path || "Unsorted";
     const normalized = normalizePath(rawPath);
@@ -111,10 +114,15 @@ export function buildTree(notes: NoteTreeEntry[]): TreeNode[] {
     for (let i = 0; i < parts.length; i++) {
       const leaf = i === parts.length - 1;
       const fp = parts.slice(0, i + 1).join("/");
-      let child = current.children.find((c) => c.name === parts[i] && !(leaf && c.note));
+      let names = named.get(current);
+      if (!names) named.set(current, (names = new Map()));
+      let child = names.get(parts[i]!);
+      // Two notes at one path stay two rows; sub-pages go under the first.
+      if (leaf && child?.note) child = undefined;
       if (!child) {
         child = { name: parts[i]!, fullPath: fp, rawPath: leaf ? rawPath : rawPrefix + fp, children: [] };
         current.children.push(child);
+        if (!names.has(child.name)) names.set(child.name, child);
       }
       if (leaf) {
         child.note = note;
@@ -166,6 +174,23 @@ function findNode(nodes: TreeNode[], pred: (n: TreeNode) => boolean): TreeNode |
  */
 const rowLabel = (node: TreeNode): string => (node.note ? containerTitle(node.note.path, node.note.metadata) : null) ?? node.name;
 const pageRef = (node: TreeNode): PageRef => ({ id: node.note!.id, path: node.note!.path, title: rowLabel(node) });
+/** One line of the sidebar: a page or folder, or the name box of a folder being created. */
+type Row = { key: string; depth: number; node: TreeNode; pos: number; of: number; naming?: true };
+/** The rows on show, top to bottom: every node whose ancestors are all open. */
+function visibleRows(tree: TreeNode[], expanded: Record<string, true>, namingIn: string | null): Row[] {
+  const rows: Row[] = [];
+  const walk = (nodes: TreeNode[], depth: number) => {
+    for (const [i, node] of nodes.entries()) {
+      const key = rawKey(node);
+      rows.push({ key, depth, node, pos: i + 1, of: nodes.length });
+      if (!expanded[node.rawPath]) continue;
+      if (namingIn === node.rawPath && !node.note) rows.push({ key: `${key}\u0000new`, depth: depth + 1, node, pos: 0, of: 0, naming: true });
+      walk(node.children, depth + 1);
+    }
+  };
+  walk(tree, 0);
+  return rows;
+}
 const rawKey = (n: TreeNode) => `${n.rawPath}\u0000${n.note?.id ?? ""}`;
 
 // ─── Folder context menu (plain folders only; pages use the page menu) ─────
@@ -235,7 +260,7 @@ function FolderMenu({
           className="w-full flex items-center gap-2 px-3 py-1.5 text-xs hover:bg-[var(--glass-hover)] transition-colors"
           style={{ color: danger ? "var(--color-danger)" : "var(--text-primary)" }}
         >
-          <Icon size={13} style={{ color: danger ? "var(--color-danger)" : "var(--text-secondary)" }} />
+          <Icon size={14} style={{ color: danger ? "var(--color-danger)" : "var(--text-secondary)" }} />
           {label}
         </button>
       ))}
@@ -273,7 +298,7 @@ function InlineEdit({ initialValue, onConfirm, onCancel, label }: { initialValue
       }}
       onBlur={doConfirm}
       autoFocus
-      className="w-full h-6 px-1.5 text-sm rounded outline-none"
+      className="w-full h-6 px-1.5 text-sm rounded-control outline-none"
       style={{ background: "var(--glass)", border: "1px solid var(--color-accent)", color: "var(--text-primary)", fontSize: 16 }}
     />
   );
@@ -298,21 +323,21 @@ function FolderMoveDialog({ node, allPaths, onMove, onClose }: { node: TreeNode;
           placeholder="Search folders..."
           aria-label="Search folders"
           autoFocus
-          className="w-full h-8 rounded-md px-2.5 text-sm outline-none mb-2"
+          className="w-full min-h-control rounded-control px-2.5 text-sm outline-none mb-2"
           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
         />
         <div className="max-h-48 overflow-auto space-y-0.5">
-          <button onClick={() => onMove("")} className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-[var(--glass-hover)] transition-colors" style={{ color: "var(--text-secondary)" }}>
+          <button onClick={() => onMove("")} className="w-full text-left px-2 py-1.5 rounded-control text-xs hover:bg-[var(--glass-hover)] transition-colors" style={{ color: "var(--text-secondary)" }}>
             / (vault root)
           </button>
           {filtered.map((p) => (
-            <button key={p} onClick={() => onMove(p)} className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-[var(--glass-hover)] transition-colors truncate" style={{ color: "var(--text-secondary)" }}>
+            <button key={p} onClick={() => onMove(p)} className="w-full text-left px-2 py-1.5 rounded-control text-xs hover:bg-[var(--glass-hover)] transition-colors truncate" style={{ color: "var(--text-secondary)" }}>
               {normalizePath(p)}
             </button>
           ))}
         </div>
         <div className="flex justify-end mt-3">
-          <button onClick={onClose} className="px-3 py-1.5 rounded-md text-xs hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)" }}>
+          <button onClick={onClose} className="px-3 min-h-control py-1 rounded-control text-xs hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)" }}>
             Cancel
           </button>
         </div>
@@ -488,8 +513,12 @@ export function ProjectTree() {
   );
 
   // ─── Drag to reorder / reparent ──────────────────
-  const canDropOn = (target: TreeNode, dragged: TreeNode) =>
-    target !== dragged && !(dragged.note?.path && (target.rawPath === dragged.note.path || isUnder(target.rawPath, dragged.note.path))) && !protectionReason({ path: target.rawPath });
+  // A page drags with its sub-pages; a plain folder drags with everything under it.
+  // Neither may land on itself or anywhere inside itself.
+  const canDropOn = (target: TreeNode, dragged: TreeNode) => {
+    const from = dragged.note?.path ?? dragged.rawPath;
+    return target !== dragged && !!from && target.rawPath !== from && !isUnder(target.rawPath, from) && !protectionReason({ path: target.rawPath });
+  };
 
   const siblingsOf = (parentRaw: string): TreeNode[] => {
     if (!parentRaw || parentRaw === "vault") return tree;
@@ -499,7 +528,15 @@ export function ProjectTree() {
   const handleDrop = async (target: TreeNode, zone: DropZone) => {
     const dragged = drag?.node;
     setDrag(null);
-    if (!dragged?.note?.path || !canDropOn(target, dragged)) return;
+    if (!dragged || !canDropOn(target, dragged)) return;
+    if (!dragged.note) {
+      // A plain folder: into the target (a folder, or a page's middle), or beside a page
+      // (its parent). Folders sort by name, so there is no order to write.
+      const dest = zone === "inside" || !target.note ? target.rawPath : parentOf(target.rawPath);
+      if (dest !== parentOf(dragged.rawPath)) await handleFolderMove(dragged, dest);
+      return;
+    }
+    if (!dragged.note.path) return;
     const page = pageRef(dragged);
     const currentParent = parentOf(dragged.note.path);
     if (zone === "inside" || !target.note) {
@@ -551,6 +588,48 @@ export function ProjectTree() {
     [lastClickedId, tree],
   );
 
+  // ─── The rows on show, and which of them are mounted ─────
+  const expanded = usePagesUI((s) => s.expanded);
+  const revealPath = usePagesUI((s) => s.revealTarget?.path ?? null);
+  const namingIn = newFolder?.parentPath ?? null;
+  const rows = useMemo(() => visibleRows(tree, expanded, namingIn), [tree, expanded, namingIn]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const view = useRowWindow(listRef, rows.length);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const pendingFocus = useRef<string | null>(null);
+  const focusRow = (key: string) => {
+    const row = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-row]") ?? []).find((el) => el.dataset.row === key);
+    const button = row?.querySelector<HTMLElement>(".page-tree-open");
+    button?.focus();
+    return !!button;
+  };
+  const moveFocus = (from: string, to: "first" | "last" | 1 | -1) => {
+    const at = rows.findIndex((r) => r.key === from);
+    const step = to === "last" || to === -1 ? -1 : 1;
+    let i = to === "first" ? 0 : to === "last" ? rows.length - 1 : at + to;
+    while (rows[i]?.naming) i += step;
+    const row = rows[i];
+    if (!row) return false;
+    if (focusRow(row.key)) return true;
+    pendingFocus.current = row.key;
+    setFocusedKey(row.key); // mounts it wherever it is
+    view.scrollToIndex(i);
+    return true;
+  };
+  useEffect(() => {
+    if (pendingFocus.current && focusRow(pendingFocus.current)) pendingFocus.current = null;
+  });
+  // Rows that stay mounted wherever the list is scrolled: unmounting one would drop the keyboard
+  // focus, cancel a drag, or lose a half-typed name; a row to reveal has to exist to scroll to.
+  const mounted = useMemo(() => {
+    const shown = rows.slice(view.start, view.end).map((row, i) => ({ row, index: view.start + i }));
+    if (!view.windowed) return shown;
+    const keep = new Set([focusedKey, drag && rawKey(drag.node), renaming && rawKey(renaming)]);
+    const extra = rows.flatMap((row, index) =>
+      (index < view.start || index >= view.end) && (keep.has(row.key) || row.naming || (revealPath !== null && row.node.rawPath === revealPath)) ? [{ row, index }] : []);
+    return extra.length ? [...shown, ...extra].sort((a, b) => a.index - b.index) : shown;
+  }, [rows, view.start, view.end, view.windowed, focusedKey, drag, renaming, revealPath]);
+
   const handleBatchTrash = useCallback(async () => {
     setBatchTrashConfirm(false);
     const byId = new Map((notes ?? []).map((n) => [n.id, n]));
@@ -581,6 +660,33 @@ export function ProjectTree() {
     );
   }
 
+  const ctx: TreeCtx = {
+    onContextMenu: handleContextMenu,
+    renamingNode: renaming,
+    onRenameConfirm: handleRename,
+    onRenameCancel: () => setRenaming(null),
+    selectedIds,
+    onNodeClick: handleNodeClick,
+    onAddInside: (n) => {
+      if (n.note) usePagesUI.getState().openCreate({ folder: n.note.path ?? n.rawPath });
+      else setCreationFolder(n.rawPath);
+    },
+    onMenu: (n, el) => {
+      contextTrigger.current = el;
+      const r = el.getBoundingClientRect();
+      if (n.note) {
+        if (isMobile) usePagesUI.getState().openActions(pageRef(n), { onRename: () => setRenaming(n) });
+        else setPageMenu({ x: r.left, y: r.bottom + 4, node: n });
+      } else setFolderMenu({ x: r.left, y: r.bottom + 4, node: n });
+    },
+    drag,
+    setDrag,
+    canDropOn,
+    onDrop: (n, z) => void handleDrop(n, z),
+    isMobile,
+    moveFocus,
+  };
+
   return (
     <>
       {moveProgress && (
@@ -597,7 +703,7 @@ export function ProjectTree() {
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-2 px-3 py-2 border-b text-xs" style={{ background: "var(--glass)", borderColor: "var(--glass-border)" }}>
           <span style={{ color: "var(--text-secondary)" }}>{selectedIds.size} selected</span>
-          <button onClick={() => setBatchTrashConfirm(true)} className="px-2 py-1 rounded" style={{ color: "var(--color-danger)" }}>
+          <button onClick={() => setBatchTrashConfirm(true)} className="px-2 py-1 rounded-control" style={{ color: "var(--color-danger)" }}>
             Move to Trash
           </button>
           <button onClick={() => setSelectedIds(new Set())} className="ml-auto" style={{ color: "var(--text-muted)" }}>
@@ -607,41 +713,25 @@ export function ProjectTree() {
       )}
 
       <div className="py-0.5" role="tree" aria-label="Pages">
-        {tree.map((node) => (
-          <TreeNodeView
-            key={rawKey(node)}
-            node={node}
-            depth={0}
-            ctx={{
-              onContextMenu: handleContextMenu,
-              renamingNode: renaming,
-              onRenameConfirm: handleRename,
-              onRenameCancel: () => setRenaming(null),
-              newFolder,
-              onNewFolderConfirm: handleNewFolderConfirm,
-              onNewFolderCancel: () => setNewFolder(null),
-              selectedIds,
-              onNodeClick: handleNodeClick,
-              onAddInside: (n) => {
-                if (n.note) usePagesUI.getState().openCreate({ folder: n.note.path ?? n.rawPath });
-                else setCreationFolder(n.rawPath);
-              },
-              onMenu: (n, el) => {
-                contextTrigger.current = el;
-                const r = el.getBoundingClientRect();
-                if (n.note) {
-                  if (isMobile) usePagesUI.getState().openActions(pageRef(n), { onRename: () => setRenaming(n) });
-                  else setPageMenu({ x: r.left, y: r.bottom + 4, node: n });
-                } else setFolderMenu({ x: r.left, y: r.bottom + 4, node: n });
-              },
-              drag,
-              setDrag,
-              canDropOn,
-              onDrop: (n, z) => void handleDrop(n, z),
-              isMobile,
-            }}
-          />
-        ))}
+        <div
+          ref={listRef}
+          role="presentation"
+          style={view.windowed ? { position: "relative", height: rows.length * view.rowHeight } : undefined}
+          onFocus={(e) => setFocusedKey((e.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row ?? null)}
+          onBlur={(e) => { if (!pendingFocus.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusedKey(null); }}
+        >
+          {mounted.map(({ row, index }) => {
+            const place: React.CSSProperties | undefined = view.windowed ? { position: "absolute", left: 0, right: 0, top: index * view.rowHeight } : undefined;
+            return row.naming ? (
+              <div key={row.key} role="presentation" className="flex items-center gap-1.5 py-1" style={{ ...place, paddingLeft: `${24 + row.depth * 14}px` }}>
+                <FolderPlus size={14} className="flex-shrink-0" style={{ opacity: 0.7, color: "var(--text-secondary)" }} />
+                <InlineEdit label="Folder name" initialValue="New folder" onConfirm={handleNewFolderConfirm} onCancel={() => setNewFolder(null)} />
+              </div>
+            ) : (
+              <TreeRow key={row.key} node={row.node} depth={row.depth} pos={row.pos} of={row.of} place={place} ctx={ctx} />
+            );
+          })}
+        </div>
       </div>
 
       {creationFolder !== null && <NewContentMenu initialFolder={creationFolder} returnFocus={contextTrigger.current} onClose={() => setCreationFolder(null)} />}
@@ -704,9 +794,8 @@ interface TreeCtx {
   renamingNode: TreeNode | null;
   onRenameConfirm: (node: TreeNode, newName: string) => void;
   onRenameCancel: () => void;
-  newFolder: { parentPath: string } | null;
-  onNewFolderConfirm: (name: string) => void;
-  onNewFolderCancel: () => void;
+  /** Focus another row of the list; false when there is none. */
+  moveFocus: (from: string, to: "first" | "last" | 1 | -1) => boolean;
   selectedIds: Set<string>;
   onNodeClick: (e: React.MouseEvent, node: TreeNode) => boolean;
   onAddInside: (node: TreeNode) => void;
@@ -718,7 +807,8 @@ interface TreeCtx {
   isMobile: boolean;
 }
 
-function TreeNodeView({ node, depth, ctx }: { node: TreeNode; depth: number; ctx: TreeCtx }) {
+/** One row. The list is flat: a row's level is `aria-level`, not its place in the DOM. */
+function TreeRow({ node, depth, pos, of, place, ctx }: { node: TreeNode; depth: number; pos: number; of: number; place: React.CSSProperties | undefined; ctx: TreeCtx }) {
   const scope = useScope();
   const open = usePagesUI((s) => !!s.expanded[node.rawPath]);
   const toggle = () => usePagesUI.getState().toggleExpanded(node.rawPath);
@@ -729,7 +819,6 @@ function TreeNodeView({ node, depth, ctx }: { node: TreeNode; depth: number; ctx
   const label = rowLabel(node);
   const hasChildren = node.children.length > 0;
   const isRenaming = ctx.renamingNode === node || (!!ctx.renamingNode && rawKey(ctx.renamingNode) === rawKey(node));
-  const showNewFolderInput = ctx.newFolder?.parentPath === node.rawPath && !isPage;
   const isSelected = isPage && ctx.selectedIds.has(node.note!.id);
   const contentType = node.note ? inferContentType(node.note) : "document";
   const iconOverride = usePageIconOverride(node.note?.id);
@@ -795,7 +884,7 @@ function TreeNodeView({ node, depth, ctx }: { node: TreeNode; depth: number; ctx
   };
 
   return (
-    <div data-depth={depth} style={{ overflowX: "clip" }} role="treeitem" aria-label={label} aria-level={depth + 1} aria-expanded={hasChildren ? open : undefined} aria-selected={active}>
+    <div data-depth={depth} data-row={key} style={{ overflowX: "clip", ...place }} role="treeitem" aria-label={label} aria-level={depth + 1} aria-posinset={pos} aria-setsize={of} aria-expanded={hasChildren ? open : undefined} aria-selected={active}>
       <div
         ref={setRow}
         className="page-tree-row prism-swipe-row"
@@ -804,12 +893,16 @@ function TreeNodeView({ node, depth, ctx }: { node: TreeNode; depth: number; ctx
         data-drop={dropHere ?? undefined}
         data-dragging={ctx.drag?.node === node || undefined}
         style={{ paddingLeft: 4 + depth * 14 }}
-        draggable={isPage && !isRenaming && !ctx.isMobile}
+        draggable={!isRenaming && !ctx.isMobile && (isPage || !protectionReason({ path: node.rawPath }))}
         onDragStart={(e) => {
-          if (!isPage) return;
           e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", node.note!.id);
-          e.dataTransfer.setData(PAGE_DRAG_TYPE, JSON.stringify({ ...pageRef(node), tags: node.note!.tags, scope }));
+          if (isPage) {
+            e.dataTransfer.setData("text/plain", node.note!.id);
+            e.dataTransfer.setData(PAGE_DRAG_TYPE, JSON.stringify({ ...pageRef(node), tags: node.note!.tags, scope }));
+          } else {
+            // A folder is not a page: no page payload (Trash, the editor and tabs take pages only).
+            e.dataTransfer.setData("text/plain", label);
+          }
           ctx.setDrag({ node, over: null, zone: null });
         }}
         onDragOver={(e) => {
@@ -838,7 +931,7 @@ function TreeNodeView({ node, depth, ctx }: { node: TreeNode; depth: number; ctx
             onClick={toggle}
             tabIndex={-1}
           >
-            <ChevronRight size={13} />
+            <ChevronRight size={14} />
           </button>
         ) : (
           <span className="page-tree-spacer" />
@@ -861,10 +954,7 @@ function TreeNodeView({ node, depth, ctx }: { node: TreeNode; depth: number; ctx
                 usePagesUI.getState().toggleExpanded(node.rawPath, false);
               } else if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
                 // Tree pattern: arrows walk the visible rows (Tab still leaves the tree row by row).
-                const rows = Array.from(e.currentTarget.closest('[role="tree"]')?.querySelectorAll<HTMLElement>(".page-tree-open") ?? []);
-                const at = rows.indexOf(e.currentTarget);
-                const next = e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : rows[at + (e.key === "ArrowDown" ? 1 : -1)];
-                if (next) { e.preventDefault(); next.focus(); }
+                if (ctx.moveFocus(key, e.key === "Home" ? "first" : e.key === "End" ? "last" : e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
               }
             }}
             onPointerDown={(e) => {
@@ -920,19 +1010,6 @@ function TreeNodeView({ node, depth, ctx }: { node: TreeNode; depth: number; ctx
           </span>
         )}
       </div>
-      {open && (hasChildren || showNewFolderInput) && (
-        <div role="group">
-          {showNewFolderInput && (
-            <div className="flex items-center gap-1.5 py-1" style={{ paddingLeft: `${24 + (depth + 1) * 14}px` }}>
-              <FolderPlus size={14} className="flex-shrink-0" style={{ opacity: 0.7, color: "var(--text-secondary)" }} />
-              <InlineEdit label="Folder name" initialValue="New folder" onConfirm={ctx.onNewFolderConfirm} onCancel={ctx.onNewFolderCancel} />
-            </div>
-          )}
-          {node.children.map((child) => (
-            <TreeNodeView key={rawKey(child)} node={child} depth={depth + 1} ctx={ctx} />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

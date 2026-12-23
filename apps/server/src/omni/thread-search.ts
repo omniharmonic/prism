@@ -13,6 +13,8 @@
  * the name Hermes' titler gave it. Index failures are logged and never reach a turn or a list.
  */
 import { db } from "../db";
+import { stripSpokenGuidance } from "./voice-turn";
+import { splitAttachments } from "./uploads";
 import { hermes, HermesError, type HermesMessage, type HermesSession } from "./hermes-client";
 import { getThread, setAutoTitle } from "./store";
 import { onTurnEnded } from "./turns";
@@ -68,7 +70,7 @@ export function transcriptText(messages: HermesMessage[]): string {
   const parts: string[] = [];
   for (const m of messages) {
     if (!m || m.display_kind === "hidden" || (m.role !== "user" && m.role !== "assistant")) continue;
-    const t = textOf(m.content).replace(NOTES_SUFFIX, "").trim();
+    const t = stripSpokenGuidance(splitAttachments(textOf(m.content)).text).replace(NOTES_SUFFIX, "").trim();
     if (t && t !== "(empty)") parts.push(t);
   }
   const body = parts.join("\n\n");

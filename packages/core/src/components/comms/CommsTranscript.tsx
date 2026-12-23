@@ -110,7 +110,7 @@ function LazyPlayer({ a, load, thumb }: { a: CommsAttachment; load: (token: stri
           load(a.mediaToken!).then((u) => { setSrc(u); setState("idle"); }, () => setState("failed"));
         }}
       >
-        <Play size={13} aria-hidden="true" /> {state === "loading" ? "Loading…" : `Play ${label.charAt(0).toLowerCase()}${label.slice(1)}`}{a.durationMs ? ` · ${duration(a.durationMs)}` : ""}
+        <Play size={14} aria-hidden="true" /> {state === "loading" ? "Loading…" : `Play ${label.charAt(0).toLowerCase()}${label.slice(1)}`}{a.durationMs ? ` · ${duration(a.durationMs)}` : ""}
       </button>
       {state === "failed" && <span role="alert" className="prism-comms-attachment-label">Couldn’t load this {a.kind === "video" ? "video" : "recording"}.</span>}
     </span>

@@ -41,8 +41,25 @@ export function parseBbRef(ref: unknown): BbRef | null {
   // Round-trip exact (no lenient base64 aliases) and the same value rules as minting.
   return bbRef(m[1] as BbRef["kind"], value) === ref ? { kind: m[1] as BbRef["kind"], value } : null;
 }
+// A vault ref names an Omni/Media attachment (`vault://attachment/a_<22 chars>`). Minting one proves
+// nothing by itself: the listing mints only for attachments it has just checked, and the route
+// checks again before it serves a byte.
+const VAULT_REF_RE = /^vault:\/\/attachment\/(a_[A-Za-z0-9_-]{22})$/;
+export const vaultAttachmentRef = (id: string): string | null => (typeof id === "string" && /^a_[A-Za-z0-9_-]{22}$/.test(id) ? `vault://attachment/${id}` : null);
+export function parseVaultRef(ref: unknown): string | null {
+  return typeof ref === "string" && ref.length <= 64 ? VAULT_REF_RE.exec(ref)?.[1] ?? null : null;
+}
+
+// A link-preview image (comms/link-previews.ts): `link://image/<sha256>` names an entry of the media
+// DiskCache the preview fetch stored after sniffing it as a raster image. Nothing else is reachable.
+const LINK_IMAGE_REF_RE = /^link:\/\/image\/([0-9a-f]{64})$/;
+export const linkImageRef = (key: string): string | null => (typeof key === "string" && /^[0-9a-f]{64}$/.test(key) ? `link://image/${key}` : null);
+export function parseLinkImageRef(ref: unknown): string | null {
+  return typeof ref === "string" && ref.length <= 80 ? LINK_IMAGE_REF_RE.exec(ref)?.[1] ?? null : null;
+}
+
 /** A ref a media token may carry. */
-export const isMediaRef = (ref: unknown): ref is string => !!parseMxc(ref) || !!parseBbRef(ref);
+export const isMediaRef = (ref: unknown): ref is string => !!parseMxc(ref) || !!parseBbRef(ref) || !!parseVaultRef(ref) || !!parseLinkImageRef(ref);
 
 export const MEDIA_TOKEN_TTL_MS = 6 * 60 * 60_000;
 export const MEDIA_TOKEN_BUCKET_MS = 60 * 60_000;
@@ -143,6 +160,8 @@ export const MEDIA_REFRESH_GRACE_MS = 30 * 24 * 60 * 60_000;
 export function refreshMediaToken(token: string, actor: { email: string; deviceId?: string }, now = Date.now()): string | null {
   const v = verifyMediaToken(token, actor, now, { acceptExpiredForMs: MEDIA_REFRESH_GRACE_MS });
   if (!v.ok) return null;
+  // Vault tokens come only from the Omni listing (this thread's drafts / latest note), never a refresh.
+  if (parseVaultRef(v.claims.mxc)) return null;
   return mintMediaToken(v.claims.mxc, actor, { ...(v.claims.thumb ? { thumb: v.claims.thumb } : {}), now });
 }
 

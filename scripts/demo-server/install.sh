@@ -140,7 +140,9 @@ if [ ! -f "$DEMO_PREFIX/.prism-host" ]; then
 fi
 ENVF="$DEMO_PREFIX/config/.env"
 # A small footprint beside production on the same Mac (one conversion thread, a smaller heap).
-for kv in CONVERT_THREADS=1 CONVERT_HEAP_MB=384; do
+# Comms (the iPhone app's sample inbox, seed.mjs): reading on, every way of SENDING explicitly off
+# (no bridge, no mail account is configured either; a send answers "turned off on this server").
+for kv in CONVERT_THREADS=1 CONVERT_HEAP_MB=384 COMMS_ENABLED=true COMMS_EMAIL_ENABLED=true COMMS_SEND_ENABLED=false COMMS_EMAIL_SEND_ENABLED=false; do
   if [ "$DRY_RUN" = 1 ]; then echo "+ add ${kv} to $ENVF unless it is set"
   elif ! grep -q "^${kv%%=*}=" "$ENVF"; then printf '%s\n' "$kv" >> "$ENVF"; fi
 done

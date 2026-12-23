@@ -24,6 +24,7 @@
 import { runParachute } from "../src/parachute-cli";
 import { syncMirror, type MirrorVault } from "../src/worker/vault-mirror";
 import type { VaultMirror } from "../src/db";
+import { fetchWholeList } from "@prism/core/list-all";
 import type { Note } from "../src/parachute";
 
 const HUB = (process.env.PARACHUTE_URL ?? "http://localhost:1940").replace(/\/+$/, "");
@@ -82,7 +83,7 @@ function liveVault(v: Scratch): MirrorVault & { list(): Promise<Note[]> } {
       const sp = new URLSearchParams({ limit: "50000" });
       if (pathPrefix) sp.set("path_prefix", pathPrefix);
       if (includeContent) sp.set("include_content", "true");
-      return (await req(`/notes?${sp}`)).json() as Promise<Note[]>;
+      return (await fetchWholeList(req, sp)).json() as Promise<Note[]>;
     },
     list() {
       // include_content so the ASSERTIONS can inspect content; the engine's own

@@ -144,14 +144,14 @@ test("apply runs the plan with the tidy routes' own writes, is idempotent, and u
   assert.deepEqual(r.skipped, {});
 
   // A: the handle is on the person, compare-and-set; the thread points at them.
-  assert.deepEqual(fv.notes.get("p_ann")!.metadata!.channels, { matrix: "@whatsapp_15550001111:hs" });
+  assert.deepEqual(fv.notes.get("p_ann")!.metadata!.channels, { matrix: ["@whatsapp_15550001111:hs"] });
   const patch = fv.calls.find((c) => c.method === "PATCH" && c.path.endsWith("/notes/p_ann"))!;
   assert.ok((patch.body as { if_updated_at?: string }).if_updated_at);
   assert.equal(getThread(t.ann)!.personId, "p_ann");
   // B: a new person with the handle in the right field and source "comms-tidy".
   const beaId = getThread(t.bea)!.personId!;
   const bea = fv.notes.get(beaId)!;
-  assert.deepEqual(bea.metadata, { type: "person", name: "Bea Frequent", source: "comms-tidy", channels: { matrix: "@whatsapp_15550003333:hs", whatsapp: "@whatsapp_15550003333:hs" } });
+  assert.deepEqual(bea.metadata, { type: "person", name: "Bea Frequent", source: "comms-tidy", channels: { matrix: ["@whatsapp_15550003333:hs"], whatsapp: ["@whatsapp_15550003333:hs"] } });
   assert.deepEqual(bea.tags, ["person"]);
   // C: questions in the review queue, nothing written to any person; no merge recommendation.
   const cands = db.prepare(`SELECT source_note_id, origin, reason, candidate_ids, status FROM identity_candidates ORDER BY source_note_id`).all() as Record<string, string>[];
@@ -543,7 +543,7 @@ test("--promote-exact-names links an exact full-name single-candidate match (key
   assert.equal(tierOf(plan, mo).tier === "A", false, "a first name only is never promoted");
   const r = await applyPlan(plan, { actor, paceMs: 0, sleep: noSleep, now: NOW });
   assert.equal(r.done.link, 2);
-  assert.deepEqual(fv.notes.get("p_jo")!.metadata!.channels, { matrix: "@whatsapp_15550009001:hs" }, "the chat's key is recorded on the person");
+  assert.deepEqual(fv.notes.get("p_jo")!.metadata!.channels, { matrix: ["@whatsapp_15550009001:hs"] }, "the chat's key is recorded on the person");
   assert.ok((fv.notes.get("n_c_jo")!.links ?? []).some((l) => l.targetId === "p_jo"));
   assert.equal(getThread(jo)!.personId, "p_jo");
   const u = await undoBatch("primary", plan.batchId, { paceMs: 0, sleep: noSleep });

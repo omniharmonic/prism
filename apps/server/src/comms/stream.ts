@@ -31,7 +31,8 @@
 // cleans up its timer and its listener on every way out (client disconnect included).
 import { wellFormedDeep } from "./wire";
 import type { Context } from "hono";
-import { eventBounds, eventsAfter, onCommsEvent, pruneEventsThrottled } from "./store";
+import { eventBounds, eventsAfter, getThread, onCommsEvent, pruneEventsThrottled } from "./store";
+import { withLinkPreviews } from "./link-previews";
 import { messageOut, type MediaActor } from "./timeline";
 import { withReadState } from "./receipts";
 import { roomOfMessage } from "./forums";
@@ -55,6 +56,9 @@ function dataOf(payload: unknown, actor: MediaActor): Record<string, unknown> {
     let m = p.message as Message;
     // Read receipts (Task 8): the state NOW, so a replayed frame never shows an older one.
     if (m.sender?.isSelf && typeof m.threadId === "string") m = withReadState([m], roomOfMessage(m))[0]!;
+    // Link previews: the same marking as the timeline route (a no-op while switched off).
+    const thread = typeof m.threadId === "string" && Array.isArray(m.linkPreviews) ? getThread(m.threadId) : null;
+    if (thread) m = withLinkPreviews(thread, [m])[0]!;
     out.message = messageOut(m, actor);
   }
   return wellFormedDeep(out);

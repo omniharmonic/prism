@@ -7,6 +7,7 @@ import type { AvatarRef, Capabilities, Message, MessagePreview, Network, Thread 
 import { NEEDS_ATTENTION, COMMS_STATUSES, isCommsStatus, type CommsStatus } from "./triage";
 import { likePattern, searchTextOf } from "./search-text";
 import { indexLiveMessages, unindexMessage } from "./search-index";
+import { getNotifySettings } from "./notify-settings";
 
 export type Folder = "inbox" | "unknown" | "low" | "spam" | "archived";
 export type CommsEventKind = "thread.updated" | "message.created" | "message.updated" | "message.deleted" | "reaction.changed";
@@ -444,21 +445,26 @@ export function pruneEvents(now: number = Date.now()): number {
 }
 
 /**
- * Messages: a conversation the owner archived comes back to the inbox when someone writes in it.
- * Only the owner's own Comms archive (o_archived = 1) and only for a message sent after it was
- * archived (a backfill of older messages never un-archives); it returns to the source's state
- * (o_archived NULL). The owner's own messages and system lines do not count.
+ * With "Keep chats archived" on (the default since the owner's 2026-11-28 ruling: "keep it out of
+ * my space but accessible") nothing here runs: an archived chat stays in the Archived folder,
+ * quietly (notify.ts never pushes an archived thread), until the owner unarchives it.
+ *
+ * With it off, the Messages rule: a conversation the owner archived comes back to the inbox when
+ * someone writes in it. Only the owner's own Comms archive (o_archived = 1) and only for a message
+ * sent after it was archived (a backfill of older messages never un-archives); it returns to the
+ * source's state (o_archived NULL). The owner's own messages and system lines do not count.
  */
 function unarchiveOnArrival(threadId: string, m: Message): void {
   // Omni posting into a room is not "someone wrote" (final review M4).
   if (m.sender?.isSelf || m.sender?.isOmni || m.system || m.redacted || typeof m.sentAt !== "string") return;
+  if (getNotifySettings().keepArchived) return;
   const sent = Date.parse(m.sentAt);
   if (!Number.isFinite(sent)) return;
   const row = db.prepare(`SELECT o_archived_at AS at FROM comms_threads WHERE id = ? AND o_archived = 1`).get(threadId) as { at: string | null } | undefined;
   if (!row) return;
   // A Telegram forum (comms/forums.ts) stays archived (controller ruling, 2026-11-23): its many
   // topics would bring it back all day. Only the owner's Unarchive does; it never pushes meanwhile
-  // (notify.ts blocks archived threads). Ordinary DMs and groups keep the Messages rule.
+  // (notify.ts blocks archived threads). With keepArchived off, DMs and groups keep the Messages rule.
   if (db.prepare(`SELECT 1 FROM comms_thread_members m JOIN comms_conversations c ON c.id = m.conversation_id
     WHERE m.thread_id = ? AND c.source_ref LIKE 'forum:%' LIMIT 1`).get(threadId)) return;
   // Compared as instants, not strings (ISO precision may differ).
@@ -570,6 +576,21 @@ export function threadMembers(threadId: string): ConversationMember[] {
 export function personMemberIds(personId: string): string[] {
   return (db.prepare(`SELECT DISTINCT cm.member_id AS id FROM comms_conversation_members cm
     JOIN comms_conversations c ON c.id = cm.conversation_id WHERE cm.person_id = ? AND c.kind = 'dm' LIMIT 200`).all(personId) as { id: string }[]).map((r) => r.id);
+}
+
+/** A display thread's member rows, each with the network of the conversation it is in (contact sources). */
+export function threadMemberSources(threadId: string): (ConversationMember & { network: Network })[] {
+  return (db.prepare(`SELECT cm.member_id AS member_id, cm.person_id AS person_id, c.network AS network FROM comms_thread_members m
+    JOIN comms_conversation_members cm ON cm.conversation_id = m.conversation_id
+    JOIN comms_conversations c ON c.id = cm.conversation_id WHERE m.thread_id = ?`).all(threadId) as { member_id: string; person_id: string | null; network: Network }[])
+    .map((r) => ({ memberId: r.member_id, personId: r.person_id, network: r.network }));
+}
+
+/** personMemberIds with each id's conversation network: the same number in an iMessage and an SMS chat is two rows. */
+export function personMemberSources(personId: string): { memberId: string; network: Network }[] {
+  return (db.prepare(`SELECT DISTINCT cm.member_id AS id, c.network AS network FROM comms_conversation_members cm
+    JOIN comms_conversations c ON c.id = cm.conversation_id WHERE cm.person_id = ? AND c.kind = 'dm'
+    ORDER BY cm.member_id, c.network LIMIT 400`).all(personId) as { id: string; network: Network }[]).map((r) => ({ memberId: r.id, network: r.network }));
 }
 
 /** Set the person a (single-conversation) display thread is with; null clears it. */

@@ -73,6 +73,12 @@ test("native link: the shell's path opens that page as a tab — no navigation",
   expect(navigations).toEqual([]);
   // The hook handed the path over once: nothing is left to take.
   expect(await page.evaluate(() => (window as any).__PRISM_SHELL__.takePendingLink())).toBeNull();
+  // The shell keeps a link until a live page's hook answers that it has it (links.rs handed_over):
+  // the hook says yes for a path it took, and no for anything it refused.
+  expect(await page.evaluate(() => (window as any).__PRISM_SHELL__.openLink("/page/plan"))).toBe(true);
+  expect(await page.evaluate(() => (window as any).__PRISM_SHELL__.openLink("not-a-path"))).toBe(false);
+  expect(await page.evaluate(() => (window as any).__PRISM_SHELL__.openLink(42))).toBe(false);
+  await expect(tabs(page).getByRole("button", { name: "Open Plan", exact: true })).toBeVisible();
 
   // A second link while the app is running opens the other page.
   await deliver(page, "/page/notes");

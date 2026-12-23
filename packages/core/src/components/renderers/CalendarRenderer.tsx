@@ -53,18 +53,18 @@ export default function CalendarRenderer({ note: _note }: RendererProps) {
         style={{ borderBottom: "1px solid var(--glass-border)", background: "var(--bg-surface)" }}
       >
         <div className="flex items-center gap-2">
-          <button onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="p-1 rounded hover:bg-[var(--glass-hover)]">
+          <button onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="p-1 rounded-control hover:bg-[var(--glass-hover)]">
             <ChevronLeft size={16} style={{ color: "var(--text-secondary)" }} />
           </button>
           <h2 className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
             {monthDay(weekStart)} – {monthDay(weekEnd, true)}
           </h2>
-          <button onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="p-1 rounded hover:bg-[var(--glass-hover)]">
+          <button onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="p-1 rounded-control hover:bg-[var(--glass-hover)]">
             <ChevronRight size={16} style={{ color: "var(--text-secondary)" }} />
           </button>
           <button
             onClick={() => setCurrentDate(new Date())}
-            className="text-xs px-2 py-0.5 rounded hover:bg-[var(--glass-hover)]"
+            className="text-xs px-2 py-0.5 rounded-control hover:bg-[var(--glass-hover)]"
             style={{ color: "var(--text-secondary)" }}
           >
             Today
@@ -100,7 +100,7 @@ export default function CalendarRenderer({ note: _note }: RendererProps) {
       <div className="flex-1 overflow-auto">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
-            <span className="text-sm" style={{ color: "var(--text-muted)" }}>Loading events...</span>
+            <span className="text-sm" style={{ color: "var(--text-muted)" }}>Loading events…</span>
           </div>
         ) : view === "week" ? (
           <WeekView days={days} events={events || []} />

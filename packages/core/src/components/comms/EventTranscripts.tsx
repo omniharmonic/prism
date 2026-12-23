@@ -120,7 +120,7 @@ function StoredEventTranscripts({ noteId, eventId, onOpen }: Props) {
               onClick={() =>
                 onOpen(note.id, leafTitle(note.path, note.metadata) || "Transcript")
               }
-              className="interactive focus-ring flex w-full min-h-control min-w-0 items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm"
+              className="interactive focus-ring flex w-full min-h-control min-w-0 items-start gap-2 rounded-control px-2 py-1.5 text-left text-sm"
             >
               <FileText size={16} className="mt-0.5 shrink-0" />
               <span className="min-w-0 break-words [overflow-wrap:anywhere]">

@@ -91,7 +91,7 @@ test("a new person's metadata obeys the vault field shapes (lists are lists, no 
     for (const v of Object.values(md)) assert.notEqual(v, "");
   }
   const m = newPersonMetadata("Ann", [{ kind: "matrix", value: "@whatsapp_15550001111:hs" }], "whatsapp");
-  assert.deepEqual(m.channels, { matrix: "@whatsapp_15550001111:hs", whatsapp: "@whatsapp_15550001111:hs" });
+  assert.deepEqual(m.channels, { matrix: ["@whatsapp_15550001111:hs"], whatsapp: ["@whatsapp_15550001111:hs"] });
 });
 
 // ── the list ─────────────────────────────────────────────────────────────────
@@ -136,7 +136,7 @@ test("link writes the handle onto the person (compare-and-set), links the thread
   assert.equal(r.body.thread.personId, "p_ann");
   assert.equal(r.body.thread.needsTidy, undefined);
   const note = fv.notes.get("p_ann")!;
-  assert.deepEqual(note.metadata!.channels, { email: ["ann@example.test"], matrix: "@whatsapp_15550001111:hs" });
+  assert.deepEqual(note.metadata!.channels, { email: ["ann@example.test"], matrix: ["@whatsapp_15550001111:hs"] });
   const write = fv.calls.find((c) => c.method === "PATCH" && c.path.endsWith("/notes/p_ann"))!;
   assert.ok((write.body as { if_updated_at?: string }).if_updated_at, "compare-and-set, never force");
   assert.equal((write.body as { force?: boolean }).force, undefined);
@@ -193,7 +193,7 @@ test("create: refuses silently duplicating a name; allowSimilar creates and file
   assert.equal(note.path, "vault/people/ann-lee-2", "the existing note's path is never adopted");
   assert.deepEqual(note.tags, ["person"]);
   assert.deepEqual(shapeViolations(note.metadata, "person"), []);
-  assert.deepEqual(note.metadata, { type: "person", name: "Ann Lee", channels: { matrix: "@whatsapp_15550001111:hs", whatsapp: "@whatsapp_15550001111:hs" } });
+  assert.deepEqual(note.metadata, { type: "person", name: "Ann Lee", channels: { matrix: ["@whatsapp_15550001111:hs"], whatsapp: ["@whatsapp_15550001111:hs"] } });
   assert.ok(fv.notes.get("p_ann"), "the other person is untouched (no merge)");
   const recs = listRecommendations("primary");
   assert.equal(recs.length, 1);
@@ -217,6 +217,27 @@ test("create for an iMessage number stores the phone in E.164; bad names are ref
   const note = fv.notes.get(made.body.action.personId)!;
   assert.deepEqual(note.metadata, { type: "person", name: "Dana Diaz", phone: "+15550002222" });
   assert.equal((await post("create", { threadId: th, name: "Dana Diaz" })).body.error, "already_linked");
+});
+
+test("create / link re-title the DM at once (the chat must not keep reading as its number); undo puts the handle back", async () => {
+  // 2026-11-29: a person created from Comms for an iMessage number was saved, the tidy prompt
+  // went away, but the chat kept showing "+1 …" until the next BlueBubbles projection pass
+  // (≤ 30 min, with a contact book cached ≤ 30 min) — it read as "not saved".
+  const th = dm("c1", "+1 555-000-2222", "tel:+15550002222", { network: "imessage", titleSource: "handle" });
+  const made = await post("create", { threadId: th, name: "Dana Diaz" });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  assert.equal(getThread(th)!.title, "Dana Diaz");
+  assert.equal(getThread(th)!.titleSource, "person");
+  assert.equal((await post("undo", { actionId: made.body.action.id })).status, 200);
+  assert.equal(getThread(th)!.titleSource, "handle");
+  assert.equal(getThread(th)!.title, "+1 555-000-2222");
+
+  const th2 = dm("c2", "+1 555-000-3333", "tel:+15550003333", { network: "imessage", titleSource: "handle" });
+  person("p_eve", "Eve Example");
+  const linked = await post("link", { threadId: th2, personId: "p_eve" });
+  assert.equal(linked.status, 200, JSON.stringify(linked.body));
+  assert.equal(getThread(th2)!.title, "Eve Example");
+  assert.equal(getThread(th2)!.titleSource, "person");
 });
 
 // ── ignore + gates ───────────────────────────────────────────────────────────

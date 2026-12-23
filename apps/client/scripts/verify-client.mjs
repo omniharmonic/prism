@@ -563,9 +563,15 @@ if (!existsSync(dist)) {
   // App lock gate: a link is handed to the page only after the lock state is known AND the app is unlocked.
   check(
     /lock_ready: !cfg!\(target_os = "ios"\)/.test(linksRs) &&
-      /if !inner\.page_ready \|\| !inner\.lock_ready \|\| !signed_in \|\| !unlocked \{\s*return None;/.test(linksRs) &&
+      /if inner\.offered \|\| !inner\.page_ready \|\| !inner\.lock_ready \|\| !signed_in \|\| !unlocked \{\s*return None;/.test(linksRs) &&
       /Ok\(ios\) => ios\.wait_unlocked\(\)\.await,\s*Err\(_\) => false,/.test(linksRs),
     "links.rs: delivery waits for the app lock (unknown or unreachable lock state = keep the link)",
+  );
+  // A link handed to the page is not handed over again until the page answers (acknowledged), so one tap opens once.
+  check(
+    /if inner\.offered \|\| [^{]*\{\s*return None;\s*\}\s*inner\.offered = true;/.test(linksRs) &&
+      /inner\.page_ready && inner\.lock_ready && !inner\.offered/.test(linksRs),
+    "links.rs: a link already offered to the page is not offered again until the page answers",
   );
   check(/set_lock_ready\(\);\s*links::deliver\(&handle\);/.test(libRs) && libRs.indexOf("configure_lock(lock.mode.as_str(), lock.minutes, true)") < libRs.indexOf("set_lock_ready()"), "lib.rs: links are released only after the saved lock was applied at launch");
   check(/func whenUnlocked/.test(swift) && /LockPolicy\.mayDeliverLink\(mode: mode, locked: locked, active: active, backgroundedAt: backgroundedAt\)/.test(swift) && /static func mayDeliverLink/.test(lockSrc), "Swift: waitUnlocked answers by LockPolicy.mayDeliverLink (tested)");

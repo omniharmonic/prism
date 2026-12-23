@@ -38,7 +38,7 @@ export function HistoryCard({ ctx }: { ctx: GovCtx }) {
         </Button>
         <Button
           variant="ghost"
-          icon={<GitFork size={13} />}
+          icon={<GitFork size={14} />}
           data-testid="gov-history-fork"
           onClick={() =>
             void ctx.run(() => govApi.fork(noteId.trim())).then((r) => {
@@ -52,7 +52,7 @@ export function HistoryCard({ ctx }: { ctx: GovCtx }) {
 
       {forkId && (
         <div style={{ ...row, marginTop: 10 }}>
-          <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>Your fork: {forkId}</span>
+          <span style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>Your fork: {forkId}</span>
           <Button size="sm" onClick={() => void ctx.run(() => govApi.proposeMerge(forkId))}>
             Propose merging it back
           </Button>
@@ -60,13 +60,13 @@ export function HistoryCard({ ctx }: { ctx: GovCtx }) {
       )}
 
       {revisions !== null && revisions.length === 0 && (
-        <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 10 }}>No governed revisions for this note.</p>
+        <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", marginTop: 10 }}>No governed revisions for this note.</p>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
         {(revisions ?? []).map((r) => (
           <div key={r.id} style={{ ...subCard, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12.5, color: "var(--text-primary)" }}>
+            <span style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)" }}>
               {r.origin} by {r.author} · {ago(r.at)}
             </span>
             {r.published ? <Badge variant="success">live</Badge> : <Badge>staged</Badge>}

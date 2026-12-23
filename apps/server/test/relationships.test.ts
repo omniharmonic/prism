@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { CANONICAL_RELATIONSHIPS, REL, SYNONYMS, VAULT_MANAGED, classifyRelationship, isCanonicalRelationship, normalizeRelationship, noteKinds } from "../src/relationships";
 
 test("the canonical set is exactly what the UI and ingesters read", () => {
-  assert.deepEqual([...CANONICAL_RELATIONSHIPS].sort(), ["assigned-to", "attended-by", "belongs-to", "email-from", "email-to", "has-transcript", "member-of", "messages-with", "references", "related-to", "works-at"]);
+  assert.deepEqual([...CANONICAL_RELATIONSHIPS].sort(), ["assigned-to", "attended-by", "belongs-to", "email-cc", "email-from", "email-to", "has-transcript", "member-of", "messages-with", "references", "related-to", "works-at"]);
   // VaultMessagesDashboard filters on these two literals; EventTranscripts on has-transcript.
   assert.equal(REL.MESSAGES_WITH, "messages-with");
   assert.equal(REL.EMAIL_FROM, "email-from");

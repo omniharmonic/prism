@@ -35,7 +35,8 @@
  *     owner cancelled via POST /api/agent/skills/:name/cancel) is persisted as an
  *     `agent-dispatch` + `agent-output` note at
  *     `vault/agent/dispatches/<date>/<slug>-<id8>` with the desktop's content
- *     and metadata shape (AgentActivity reads it unchanged).
+ *     and metadata shape (AgentActivity reads it unchanged). COMPLETED runs share one
+ *     note per skill per day, `<slug>-daily` (`dailyDispatchNote`, `metadata.runs`).
  *
  * INTENTIONAL CHANGES (each documented in CLAUDE.md "Server skill scheduler"):
  *   - Agentic skills routed to a local model run on the claude runner (the
@@ -68,7 +69,7 @@ import { containerTitle } from "@prism/core/pages";
 import { roleAtLeast, workspaceRole } from "../roles";
 import { randomUUID } from "node:crypto";
 import { config } from "../config";
-import { VaultConflictError, vaultClient, type Note } from "../parachute";
+import { VaultConflictError, VaultError, vaultClient, type Note } from "../parachute";
 import { resolveVaultEntry } from "../db";
 import {
   admissionVerdict,
@@ -84,7 +85,7 @@ import {
 } from "../agent-exec";
 import { profileAllowedTools } from "../agent-profiles";
 import { openAICompatible, ProviderCallError } from "../providers/openai-compatible";
-import { claudeProviderId, getModelsConfig, localProviderId, resolveChain, type ResolvedStep } from "../providers/config";
+import { claudeProviderId, getModelsConfig, isLoopbackHost, localProviderId, resolveChain, type ResolvedStep } from "../providers/config";
 import type { ModelsConfig, RouteStep } from "../providers/types";
 import { noteExhausted, noteServed, type Attempt } from "../providers/router";
 
@@ -105,10 +106,10 @@ const DEFAULT_INTERVAL_SECS = 3600;
 
 /** The vault surface the scheduler uses (a subset of `vaultClient()`). */
 export interface SkillVault {
-  listNotes(opts: { tags?: string[]; limit?: number; includeContent?: boolean }): Promise<Note[]>;
+  listNotes(opts: { tags?: string[]; limit?: number; includeContent?: boolean; orderBy?: "updated_at" | "created_at" }): Promise<Note[]>;
   getNote(id: string): Promise<Note>;
   createNote(p: { content: string; path?: string; metadata?: Record<string, unknown>; tags?: string[] }): Promise<Note>;
-  updateNote(id: string, p: { metadata?: Record<string, unknown>; ifUpdatedAt?: string }): Promise<Note>;
+  updateNote(id: string, p: { content?: string; metadata?: Record<string, unknown>; ifUpdatedAt?: string }): Promise<Note>;
   addTags(id: string, tags: string[]): Promise<void>;
 }
 
@@ -303,6 +304,24 @@ export function resolveTemplate(prompt: string, now: Date): string {
     .replaceAll("{{now}}", now.toISOString());
 }
 
+/**
+ * Does THIS host's memory guard apply to a legacy local run? It protects the machine the model
+ * runs on, so it applies only when the model server is on this host (loopback base URL, as the
+ * provider layer's `memory_guard` default does) and the skill note does not opt out with
+ * `hostMemoryGuard: false`. The opt-out exists for a loopback LM Studio that only RELAYS to a
+ * model on another machine (LM Link): its base URL is 127.0.0.1, yet this host's memory pressure
+ * says nothing about the run (owner, 2026-11-28: classify deferred for the Mini's swap while the
+ * model was on the Studio). Reachability is still checked either way.
+ */
+export function hostMemoryGuardApplies(meta: Meta, localBaseUrl: string): boolean {
+  if (meta.hostMemoryGuard === false) return false;
+  try {
+    return isLoopbackHost(new URL(localBaseUrl).hostname);
+  } catch {
+    return true; // an unparseable URL keeps the guard (fail safe)
+  }
+}
+
 /** `effective_routing`: (useLocal, model). */
 export function effectiveRouting(meta: Meta, s: SkillsSettings): { useLocal: boolean; model: string; provider: string } {
   const po = asStr(meta.provider);
@@ -350,6 +369,14 @@ export interface StructuredConfig {
   allowedValues: string[];
   alsoAddTags: string[];
   shortcutLabels: Map<string, string>;
+  /** Candidate order. Unset = the vault's default (newest CREATED first, the desktop's behaviour).
+   *  "updated_at" suits notes updated in place (chat threads: ingest strips the verdict on every
+   *  new message, so a long-lived thread must be found by its last update, not its creation). */
+  orderBy?: "updated_at";
+  /** At most this many notes classified per run, newest first across every source tag (by
+   *  `orderBy`'s field, else by creation); the rest wait for the next run.
+   *  Unset = no cap beyond `limit`. Keeps a backlog from holding the model for half an hour. */
+  maxPerRun?: number;
 }
 
 /** Parse the `structured` block; throws an Error naming the missing field. */
@@ -372,7 +399,12 @@ export function parseStructuredConfig(meta: Meta): StructuredConfig {
   if (o.shortcutLabels && typeof o.shortcutLabels === "object" && !Array.isArray(o.shortcutLabels)) {
     for (const [k, v] of Object.entries(o.shortcutLabels as Meta)) if (typeof v === "string") shortcut.set(k, v);
   }
+  if (o.orderBy !== undefined && o.orderBy !== "updated_at") throw new Error("'structured.orderBy' must be \"updated_at\" when set");
+  const maxPerRun = o.maxPerRun === undefined ? undefined : asU64(o.maxPerRun);
+  if (o.maxPerRun !== undefined && !(maxPerRun && maxPerRun > 0)) throw new Error("'structured.maxPerRun' must be a positive integer when set");
   return {
+    ...(o.orderBy === "updated_at" ? { orderBy: "updated_at" as const } : {}),
+    ...(maxPerRun ? { maxPerRun } : {}),
     sourceTags,
     excludeTags: strArray("excludeTags"),
     limit: asU64(o.limit) ?? 50,
@@ -404,17 +436,40 @@ export function shortcutLabel(note: Note, cfg: StructuredConfig): string | null 
   return null;
 }
 
+const THREAD_CUT_MARKER = "[… earlier messages omitted]\n";
+
+/**
+ * The note body the classifier sees, at most `cap` Unicode scalars. Emails keep their head (the
+ * newest text is on top). A chat thread (`message-thread`) grows at the bottom, so a long one keeps
+ * its heading line, a marker, and its NEWEST messages, starting at a message boundary. Keeping the
+ * head of a thread showed the model months-old history and never the message that needs triage.
+ */
+export function noteBodyForPrompt(note: Note, cap: number): string {
+  const chars = Array.from(stripUrls(note.content ?? ""));
+  if (chars.length <= cap || !(note.tags ?? []).includes("message-thread")) return chars.slice(0, cap).join("");
+  const nl = chars.indexOf("\n");
+  const firstLine = nl > 0 ? chars.slice(0, nl) : [];
+  const heading = firstLine[0] === "#" && firstLine.length <= cap / 4 ? firstLine.join("") + "\n" : "";
+  const room = cap - Array.from(heading).length - Array.from(THREAD_CUT_MARKER).length;
+  if (room <= 0) return chars.slice(chars.length - cap).join("");
+  let tail = chars.slice(chars.length - room).join("");
+  const boundary = tail.indexOf("\n[");
+  if (boundary >= 0) tail = tail.slice(boundary + 1);
+  return heading + THREAD_CUT_MARKER + tail;
+}
+
 /** Per-note user prompt (build_note_prompt). `cap` counts Unicode scalars. */
 export function buildNotePrompt(note: Note, today: string, cap: number): string {
   const title = note.path ? (containerTitle(note.path, note.metadata) ?? note.path.split("/").pop() ?? "Untitled") : "Untitled";
   const m = note.metadata ?? {};
   let header = `Today's date: ${today}\n`;
   if (typeof m.from === "string") header += `From: ${m.from}\n`;
-  if (typeof m.date === "string") header += `Message date: ${m.date}\n`;
+  // A chat thread has no `date` of its own; its last message time stands in for it.
+  const date = typeof m.date === "string" ? m.date : typeof m.lastMessageAt === "string" ? m.lastMessageAt : null;
+  if (date) header += `Message date: ${date}\n`;
   const labels = sourceLabels(note);
   if (labels.length) header += `Source labels: ${labels.join(", ")}\n`;
-  const body = Array.from(stripUrls(note.content ?? "")).slice(0, cap).join("");
-  return `${header}Title: ${title}\n\n${body}`;
+  return `${header}Title: ${title}\n\n${noteBodyForPrompt(note, cap)}`;
 }
 
 /** extract_json: whole string, else the first `{` … last `}` slice. */
@@ -518,7 +573,7 @@ export async function runStructured(
   const candidates: Note[] = [];
   const seen = new Set<string>();
   for (const tag of cfg.sourceTags) {
-    for (const n of await vault.listNotes({ tags: [tag], limit: cfg.limit, includeContent: true })) {
+    for (const n of await vault.listNotes({ tags: [tag], limit: cfg.limit, includeContent: true, ...(cfg.orderBy ? { orderBy: cfg.orderBy } : {}) })) {
       if (!seen.has(n.id)) {
         seen.add(n.id);
         candidates.push(n);
@@ -526,10 +581,19 @@ export async function runStructured(
     }
   }
   // 2. Drop already-processed + already-flagged notes.
-  const todo = candidates.filter((n) => {
+  let todo = candidates.filter((n) => {
     const tags = n.tags ?? [];
     return !tags.includes(REVIEW_TAG) && !cfg.excludeTags.some((ex) => tags.includes(ex));
   });
+  // 2b. The per-run cap, newest first ACROSS source tags (candidates come tag by tag; an unsorted
+  // slice would starve the later tags): by last update with orderBy, else by creation.
+  let waitingNext = 0;
+  if (cfg.maxPerRun !== undefined && todo.length > cfg.maxPerRun) {
+    const key = (n: Note) => (cfg.orderBy === "updated_at" ? n.updatedAt ?? n.createdAt : n.createdAt);
+    todo = [...todo].sort((a, b) => key(b).localeCompare(key(a)));
+    waitingNext = todo.length - cfg.maxPerRun;
+    todo = todo.slice(0, cfg.maxPerRun);
+  }
   const total = todo.length;
   if (total === 0) return "No unprocessed notes to classify.";
 
@@ -610,6 +674,7 @@ export async function runStructured(
   if (unanswered > 0) summary += `, ${unanswered} left for the next run (the local model did not answer)`;
   summary += `.\n${breakdown.length ? breakdown.join(", ") : "(none)"}`;
   if (stopped) summary += `\nStopped early after ${processed} of ${total} (${stopped}); the rest are picked up next run.`;
+  if (waitingNext > 0) summary += `\n${waitingNext} more wait for the next run (maxPerRun ${cfg.maxPerRun}).`;
   return summary;
 }
 
@@ -771,6 +836,29 @@ export function dispatchNote(id: string, skill: string, r: RunResult): {
   };
 }
 
+/** Runs listed on a daily receipt (the count goes on). */
+export const DAILY_RUN_LINES = 100;
+const RUNS_HEADING = "## Earlier runs today";
+
+/**
+ * The receipt for a run that COMPLETED: one note per skill per day, holding the latest run in
+ * full and a line for each earlier one. (One note per run was ~270 notes a day, a third of the
+ * vault.) A failed or cancelled run keeps a note of its own (`dispatchNote`).
+ */
+export function dailyDispatchNote(skill: string, r: RunResult, prev: Pick<Note, "content" | "metadata"> | null): ReturnType<typeof dispatchNote> {
+  const base = dispatchNote("", skill, r);
+  const m = prev?.metadata ?? {};
+  const before = prev && typeof m.runs === "number" ? m.runs : 0;
+  let content = base.content;
+  if (prev) {
+    const at = (prev.content ?? "").lastIndexOf(`\n${RUNS_HEADING}\n\n`);
+    const lines = at < 0 ? [] : prev.content!.slice(at + RUNS_HEADING.length + 3).split("\n").filter((l) => l.startsWith("- "));
+    const line = `- ${asStr(m.startedAt) ?? "?"} · ${typeof m.durationSecs === "number" ? `${m.durationSecs}s` : "?"}`;
+    content += `\n${RUNS_HEADING}\n\n${[line, ...lines].slice(0, DAILY_RUN_LINES).join("\n")}\n`;
+  }
+  return { ...base, path: base.path.replace(/-$/, "-daily"), content, metadata: { ...base.metadata, runs: before + 1 } };
+}
+
 // ── the pass ─────────────────────────────────────────────────────────────────
 
 export interface PassResult {
@@ -909,9 +997,29 @@ async function patchSkillMeta(vault: SkillVault, note: Note, patch: Meta, log: S
   }
 }
 
+/** Create or extend today's receipt; whatever goes wrong, the run still gets a note of its own. */
+async function persistDaily(vault: SkillVault, id: string, skill: string, r: RunResult): Promise<void> {
+  try {
+    const path = dailyDispatchNote(skill, r, null).path;
+    let prev: Note | null = null;
+    try {
+      const n = await vault.getNote(path);
+      if (n?.path === path && (n.tags ?? []).includes("agent-dispatch") && !(n.tags ?? []).includes("prism-trashed")) prev = n;
+    } catch (e) {
+      if (!(e instanceof VaultError && e.status === 404)) throw e;
+    }
+    const d = dailyDispatchNote(skill, r, prev);
+    if (!prev) await vault.createNote(d);
+    else await vault.updateNote(prev.id, { content: d.content, metadata: d.metadata, ifUpdatedAt: prev.updatedAt ?? prev.createdAt });
+  } catch {
+    await vault.createNote(dispatchNote(id, skill, r));
+  }
+}
+
 async function persist(deps: SkillsDeps, id: string, skill: string, r: RunResult, onOutcome?: (r: RunResult) => void): Promise<void> {
   try {
-    await deps.vault.createNote(dispatchNote(id, skill, r));
+    if (r.status !== "completed") await deps.vault.createNote(dispatchNote(id, skill, r));
+    else await persistDaily(deps.vault, id, skill, r);
   } catch (e) {
     deps.log(`[skills] failed to persist dispatch ${id}: ${(e as Error).message}`);
   }
@@ -1063,15 +1171,21 @@ export async function runSkillsOnce(deps: SkillsDeps, onOutcome?: (r: RunResult)
         await misconfigured(e);
         continue;
       }
-      const verdict = await admitLocal(deps, route.model);
+      const guarded = hostMemoryGuardApplies(meta, deps.settings.localBaseUrl);
+      const verdict = guarded
+        ? await admitLocal(deps, route.model)
+        : await deps.local.status(route.model).then(
+            (st) => (st.reachable ? { ok: true as const, reason: null } : { ok: false as const, reason: `local model server unreachable${st.error ? ` (${st.error})` : ""}` }),
+            (e) => ({ ok: false as const, reason: `local model server unreachable (${(e as Error).message})` }),
+          );
       // Acquire the slot AFTER the async admission (M1): someone else may have
       // taken it while we awaited LM Studio / the memory probe → defer.
       const slot = verdict.ok ? tryAcquireLocalModel() : null;
       if (!verdict.ok || !slot) {
-        refuse(verdict.ok ? "another local-model run is in progress" : verdict.reason!, !verdict.ok && !!verdict.jit);
+        refuse(verdict.ok ? "another local-model run is in progress" : verdict.reason!, !verdict.ok && "jit" in verdict && !!verdict.jit);
         continue;
       }
-      pick = { local: deps.local, model: route.model, guarded: true, slot, provider: "local" };
+      pick = { local: deps.local, model: route.model, guarded, slot, provider: "local" };
     }
 
     if (pick && pick !== "claude") {

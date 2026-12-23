@@ -17,12 +17,14 @@ import { config } from "../config";
 import { requireCommsOwner } from "./guard";
 import { getSecret } from "../secrets";
 import { MatrixClient, type MatrixCreds } from "../worker/matrix";
-import { mediaFetcherFor, parseBbRef, refreshMediaToken, verifyMediaToken, type BbRef, type Thumb } from "./media";
+import { mediaFetcherFor, parseBbRef, parseLinkImageRef, parseVaultRef, refreshMediaToken, verifyMediaToken, type BbRef, type Thumb } from "./media";
 import { blueBubblesClient } from "../bluebubbles/config";
 import { notePhotoAbsent } from "../bluebubbles/contacts";
 import { BlueBubblesError } from "../bluebubbles/client";
 import { looksActive, sniffAttachment, isInlineType } from "../media/sniff-file";
 import { sniffRaster } from "../media/sniff";
+import { mediaCache } from "../routes/media";
+import { openOmniMedia } from "./omni-media";
 import { AUDIO_MAX_INPUT_BYTES, cachedRendition, needsTranscode, sniffAudio, transcodeToM4a, TranscodeError } from "./audio-transcode";
 
 export const MEDIA_MAX_BYTES = 200 * 1024 * 1024;
@@ -145,9 +147,13 @@ commsMediaRoute.get("/:token", async (c) => {
   if (!g.ok) return g.res;
   const v = verifyMediaToken(c.req.param("token"), g.actor);
   if (!v.ok) return c.json({ error: v.status === 410 ? "media_expired" : "forbidden" }, v.status);
+  const vaultId = parseVaultRef(v.claims.mxc);
+  if (vaultId) return serveVault(c, vaultId, c.req.header("range"), v.claims.exp);
+  const linkImage = parseLinkImageRef(v.claims.mxc);
+  if (linkImage) return serveLinkImage(c, linkImage, v.claims.exp);
   const bb = parseBbRef(v.claims.mxc);
   // `?format=m4a`: a rendition AVFoundation can play (Ogg/Opus, AMR, WebM → AAC); see audio-transcode.ts.
-  if (c.req.query("format") === "m4a" && !v.claims.thumb) return servePlayableAudio(c, g.vaultId, v.claims.mxc, bb, v.claims.exp);
+  if (c.req.query("format") === "m4a" && !v.claims.thumb) return servePlayableAudio(c, g.vaultId, v.claims.mxc, v.claims.exp);
   if (bb) return serveBlueBubbles(c, bb, v.claims.thumb, v.claims.exp);
 
   let creds: MatrixCreds | null = null;
@@ -256,6 +262,22 @@ function hardened(c: import("hono").Context, type: string, inline: boolean, exp:
   if (!inline) c.header("Content-Disposition", "attachment");
 }
 
+/** A link-preview image (comms/link-previews.ts): bytes the preview fetch sniffed and cached. */
+async function serveLinkImage(c: import("hono").Context, key: string, exp: number): Promise<Response> {
+  let hit: Awaited<ReturnType<ReturnType<typeof mediaCache>["get"]>>;
+  try {
+    hit = await mediaCache().get(key);
+  } catch {
+    return c.json({ error: "busy" }, 503);
+  }
+  // Re-sniffed on the way out: only a raster image is ever served from here.
+  const type = hit ? sniffRaster(hit.body) : null;
+  if (!hit || !type) return c.json({ error: "media_unavailable" }, 404);
+  hardened(c, type, true, exp);
+  c.header("Content-Length", String(hit.body.length));
+  return c.body(new Uint8Array(hit.body));
+}
+
 async function serveBlueBubbles(c: import("hono").Context, ref: BbRef, thumb: Thumb | null, exp: number): Promise<Response> {
   const client = blueBubblesClient();
   if (!client) return c.json({ error: "source_unconfigured" }, 503);
@@ -362,6 +384,104 @@ async function serveBlueBubbles(c: import("hono").Context, ref: BbRef, thumb: Th
   return c.body(guardedBody(joined, () => ctrl.abort()), 200);
 }
 
+// ── Omni media from the vault (a picture or video Omni put under Omni/Media/) ───────────────
+// Checked again on every request (omni-media.ts: live note, not trashed, under Omni/Media/), typed by
+// the SNIFFED bytes like BlueBubbles media, streamed with the same caps and deadlines.
+
+/** The first `n` bytes of a response body (then the rest is dropped). */
+async function readHead(res: Response, n: number): Promise<Buffer> {
+  const reader = res.body!.getReader();
+  const chunks: Buffer[] = [];
+  let have = 0;
+  try {
+    while (have < n) {
+      let timer: NodeJS.Timeout | undefined;
+      const next = await Promise.race([
+        reader.read(),
+        new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("timeout")), IDLE_TIMEOUT_MS); }),
+      ]).finally(() => clearTimeout(timer));
+      if (next.done) break;
+      chunks.push(Buffer.from(next.value.buffer, next.value.byteOffset, next.value.byteLength));
+      have += next.value.byteLength;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return Buffer.concat(chunks).subarray(0, n);
+}
+
+let vaultHeadersTimeoutMs = HEADERS_TIMEOUT_MS;
+/** Tests: a short deadline for the vault's response headers; null restores it. */
+export function setVaultHeadersTimeoutForTests(ms: number | null): void { vaultHeadersTimeoutMs = ms ?? HEADERS_TIMEOUT_MS; }
+
+/** `openOmniMedia` raced against the headers deadline; a response that arrives late is cancelled. */
+async function openWithDeadline(id: string, range: string | null): ReturnType<typeof openOmniMedia> {
+  let timer: NodeJS.Timeout | undefined;
+  const open = openOmniMedia(id, range);
+  try {
+    return await Promise.race([
+      open,
+      new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("timeout")), vaultHeadersTimeoutMs); }),
+    ]);
+  } catch (e) {
+    open.then((r) => r?.res.body?.cancel().catch(() => {}), () => {});
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function serveVault(c: import("hono").Context, id: string, rangeHeader: string | undefined, exp: number): Promise<Response> {
+  const fail = (res: Response | undefined): Response | null => {
+    if (!res) return c.json({ error: "media_unavailable" }, 404);
+    if (res.status === 404) { void res.body?.cancel().catch(() => {}); return c.json({ error: "media_unavailable" }, 404); }
+    if (res.status === 416) { void res.body?.cancel().catch(() => {}); return c.json({ error: "range_not_satisfiable" }, 416); }
+    if ((res.status !== 200 && res.status !== 206) || !res.body) { void res.body?.cancel().catch(() => {}); return c.json({ error: "media_upstream" }, 502); }
+    return null;
+  };
+  // The type comes from the file's own first bytes, whatever range was asked for.
+  let head: Buffer;
+  try {
+    const first = await openWithDeadline(id, `bytes=0-${SNIFF_BYTES - 1}`);
+    if (!first) return c.json({ error: "media_unavailable" }, 404);
+    const bad = fail(first.res);
+    if (bad) return bad;
+    head = await readHead(first.res, SNIFF_BYTES);
+  } catch {
+    return c.json({ error: "media_upstream" }, 502);
+  }
+  const sniffed = sniffAttachment(head);
+  if (!sniffed && looksActive(head)) return c.json({ error: "unsupported_type" }, 415);
+  const type = sniffed ?? "application/octet-stream";
+
+  const range = safeRange(rangeHeader);
+  let opened: Awaited<ReturnType<typeof openOmniMedia>>;
+  try {
+    opened = await openWithDeadline(id, range ?? null);
+  } catch {
+    return c.json({ error: "media_upstream" }, 502);
+  }
+  if (!opened) return c.json({ error: "media_unavailable" }, 404);
+  const up = opened.res;
+  const bad = fail(up);
+  if (bad) return bad;
+  const len = up.headers.get("content-length");
+  if (len !== null && (!/^\d{1,15}$/.test(len) || Number(len) > MEDIA_MAX_BYTES)) {
+    void up.body?.cancel().catch(() => {});
+    return c.json({ error: "media_upstream" }, 502);
+  }
+  const cr = up.headers.get("content-range");
+  if (up.status === 206 && (!cr || !CONTENT_RANGE_RE.test(cr))) {
+    void up.body?.cancel().catch(() => {});
+    return c.json({ error: "media_upstream" }, 502);
+  }
+  hardened(c, type, isInlineType(type) && type !== "application/pdf", exp);
+  c.header("Accept-Ranges", "bytes");
+  if (len !== null) c.header("Content-Length", len);
+  if (up.status === 206 && cr) c.header("Content-Range", cr);
+  return c.body(guardedBody(up.body!, () => {}), up.status as 200 | 206);
+}
+
 // ── playable audio (owner-testing round 4) ───────────────────────────────────────────────────
 
 /** Read a whole upstream body, capped, with an idle deadline per chunk. Null = too large / stalled. */
@@ -389,16 +509,24 @@ async function readAllCapped(body: ReadableStream<Uint8Array>, max: number, abor
   }
 }
 
-/** The original bytes + the type the source declared, or an error response. */
-async function originalBytes(c: import("hono").Context, vaultId: string, mxc: string, bb: BbRef | null): Promise<{ bytes: Buffer; declared: string | null } | Response> {
+/** What a source answered when it could not give the bytes: the route's error code and HTTP status. */
+export type MediaBytesError = { error: string; status: 404 | 413 | 415 | 502 | 503 };
+
+/**
+ * The original bytes + the type the source declared (a Matrix `mxc://` or a BlueBubbles `bb://attachment/…` ref),
+ * or the error the routes answer with. No Hono context, so the loopback hooks reuse it. `maxBytes` lowers the cap.
+ */
+export async function originalMediaBytes(vaultId: string, ref: string, maxBytes: number = AUDIO_MAX_INPUT_BYTES): Promise<{ bytes: Buffer; declared: string | null } | MediaBytesError> {
+  const bb = parseBbRef(ref);
+  if (!bb && !ref.startsWith("mxc://")) return { error: "media_unavailable", status: 404 };
   const ctrl = new AbortController();
   const headersTimer = setTimeout(() => ctrl.abort(), HEADERS_TIMEOUT_MS);
   let up: Response;
   try {
     if (bb) {
-      if (bb.kind === "contact") return c.json({ error: "unsupported_type" }, 415);
+      if (bb.kind === "contact") return { error: "unsupported_type", status: 415 };
       const client = blueBubblesClient();
-      if (!client) return c.json({ error: "source_unconfigured" }, 503);
+      if (!client) return { error: "source_unconfigured", status: 503 };
       up = await client.downloadAttachment(bb.value, { signal: ctrl.signal });
     } else {
       let creds: MatrixCreds | null = null;
@@ -407,13 +535,13 @@ async function originalBytes(c: import("hono").Context, vaultId: string, mxc: st
       } catch {
         creds = null;
       }
-      if (!creds?.homeserver || !creds.accessToken) return c.json({ error: "source_unconfigured" }, 503);
-      up = await mediaFetcherFor(creds, (cr) => new MatrixClient(cr, withIdentityEncoding(fetch))).downloadMedia(mxc, { signal: ctrl.signal });
+      if (!creds?.homeserver || !creds.accessToken) return { error: "source_unconfigured", status: 503 };
+      up = await mediaFetcherFor(creds, (cr) => new MatrixClient(cr, withIdentityEncoding(fetch))).downloadMedia(ref, { signal: ctrl.signal });
     }
   } catch (e) {
     ctrl.abort();
-    if (e instanceof BlueBubblesError && e.status === 401) return c.json({ error: "source_unconfigured" }, 503);
-    return c.json({ error: "media_upstream" }, 502);
+    if (e instanceof BlueBubblesError && e.status === 401) return { error: "source_unconfigured", status: 503 };
+    return { error: "media_upstream", status: 502 };
   } finally {
     clearTimeout(headersTimer);
   }
@@ -421,13 +549,13 @@ async function originalBytes(c: import("hono").Context, vaultId: string, mxc: st
     ctrl.abort();
     up.body?.cancel().catch(() => {});
   };
-  if (up.status === 404) { discard(); return c.json({ error: "media_unavailable" }, 404); }
-  if (up.status === 401 || up.status === 403) { discard(); return c.json({ error: "source_unconfigured" }, 503); }
-  if (up.status !== 200 || !up.body) { discard(); return c.json({ error: "media_upstream" }, 502); }
+  if (up.status === 404) { discard(); return { error: "media_unavailable", status: 404 }; }
+  if (up.status === 401 || up.status === 403) { discard(); return { error: "source_unconfigured", status: 503 }; }
+  if (up.status !== 200 || !up.body) { discard(); return { error: "media_upstream", status: 502 }; }
   const len = up.headers.get("content-length");
-  if (len !== null && /^\d{1,15}$/.test(len) && Number(len) > AUDIO_MAX_INPUT_BYTES) { discard(); return c.json({ error: "too_large" }, 413); }
-  const bytes = await readAllCapped(up.body, AUDIO_MAX_INPUT_BYTES, () => ctrl.abort());
-  if (!bytes) return c.json({ error: "too_large" }, 413);
+  if (len !== null && /^\d{1,15}$/.test(len) && Number(len) > maxBytes) { discard(); return { error: "too_large", status: 413 }; }
+  const bytes = await readAllCapped(up.body, maxBytes, () => ctrl.abort());
+  if (!bytes) return { error: "too_large", status: 413 };
   return { bytes, declared: up.headers.get("content-type") };
 }
 
@@ -454,12 +582,12 @@ function sendAudio(c: import("hono").Context, bytes: Buffer, type: string, exp: 
   return c.body(new Uint8Array(bytes), 200);
 }
 
-async function servePlayableAudio(c: import("hono").Context, vaultId: string, mxc: string, bb: BbRef | null, exp: number): Promise<Response> {
+async function servePlayableAudio(c: import("hono").Context, vaultId: string, mxc: string, exp: number): Promise<Response> {
   // A rendition made earlier: no upstream call at all.
   const cached = await cachedRendition(mxc);
   if (cached) return sendAudio(c, cached, "audio/mp4", exp);
-  const orig = await originalBytes(c, vaultId, mxc, bb);
-  if (orig instanceof Response) return orig;
+  const orig = await originalMediaBytes(vaultId, mxc);
+  if ("error" in orig) return c.json({ error: orig.error }, orig.status);
   const head = orig.bytes.subarray(0, 64);
   if (!needsTranscode(head, orig.declared)) {
     // Already playable (AAC/MP4, MP3, CAF, WAV, …): the original, typed by its bytes.

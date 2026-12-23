@@ -18,5 +18,5 @@
   list.toggle("light", light);
   list.toggle("dark", !light);
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", light ? "#f4f4f6" : "#0a0a0b");
+  if (meta) meta.setAttribute("content", light ? "#ffffff" : "#191a1e");
 })();

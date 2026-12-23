@@ -14,7 +14,7 @@ touches the production user's files, ports, launchd agents or tunnel.
 | `seed.mjs` / `seed-lib.mjs` / `content.mjs` | the seed (sample pages + reviewer) over the demo server's HTTP API |
 | `parachute.plist.in` | the demo Parachute's launchd agent (rendered by `install.sh`) |
 | `cloudflared.yml.template` | the demo's Cloudflare tunnel (template only) |
-| `reviewer-notes.template.md` | the App Review notes text (no secrets) |
+| `reviewer-notes.template.md` | the App Review notes text (no secrets): Prism Workspace, and a Comms section |
 
 ## Design
 
@@ -110,6 +110,35 @@ owner and not an admin — so App Review can try **Settings → Account → Dele
 `~/PrismDemo/parachute/logs/demo-parachute.log` for diagnosis. To remove it all: `prism uninstall
 --prefix ~/PrismDemo/Host --delete-data --yes`, `launchctl bootout gui/$(id -u)/local.prism-demo.parachute`,
 delete the plist and `~/PrismDemo`, then the user.
+
+## Comms sample inbox (the Comms app's review)
+
+`content.mjs` also seeds what the Comms iPhone app shows: 8 fictional email conversations
+(`email`-tagged vault notes under `Messages/Email/`: one-to-one, a group thread, a four-message
+book-club thread, a reply by the account owner, four unread, a newsletter and a receipt that file
+under Low Priority; timestamps are relative to the seed run) and people notes carrying the
+correspondents' example.com addresses, so a thread links to a person. Why email only: Comms
+projects chats (iMessage, WhatsApp, Telegram, groups, forums) only from a live bridge (Matrix or
+BlueBubbles), and the demo has none; the one source built from plain vault notes is email
+(`apps/server/src/comms/email.ts`). A chat-style sample would need a demo source in the server itself
+(not done here).
+
+- `install.sh` puts `COMMS_ENABLED=true`, `COMMS_EMAIL_ENABLED=true` and, explicitly,
+  `COMMS_SEND_ENABLED=false`, `COMMS_EMAIL_SEND_ENABLED=false` into the demo's `config/.env`.
+  `seed.mjs` refuses (like for a production port) when the demo `.env` switches on
+  `COMMS_SEND_ENABLED`, `COMMS_EMAIL_SEND_ENABLED`, `BLUEBUBBLES_ENABLED`, `OMNI_ENABLED` or
+  `COMMS_NOTIFY_ENABLED`. Nothing configures a Matrix account, BlueBubbles, a mail account or push.
+- **What a reviewer sees when sending.** Every send path is gated on those switches. A reply or
+  new message answers `403 send_disabled` ("Sending email is turned off on this server") and the
+  thread's `capabilities.send` is `false`, so the app shows sending as unavailable; a reaction is
+  refused (email has none); nothing is stored as sent and no socket is opened (the demo has no
+  mail or bridge credentials to open one with). `apps/server/test/demo-server.test.ts` checks this
+  against the real routes, with the fetch layer recording every host.
+- **Comms is owner-only on the server** (`requireCommsOwner`), but the Prism reviewer is a workspace
+  *member* (so account deletion can be tried). With `DEMO_COMMS_OWNER_LOGIN=1` in `demo.env`,
+  `seed.mjs` (via `reset.sh`) also sets a password for the demo owner and prints it once, next to the
+  reviewer's; use that login for the Comms submission. Default: off (the owner stays
+  link-only, as above). The demo owner owns only sample data on an isolated host.
 
 ## What App Review sees
 

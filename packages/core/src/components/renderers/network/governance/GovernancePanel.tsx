@@ -174,7 +174,7 @@ export function GovernancePanel() {
   if (loading) {
     return (
       <div className="prism-governance" style={page}>
-        <p style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+        <p style={{ color: "var(--text-secondary)", fontSize: "var(--text-sm)" }}>
           Loading governance…
         </p>
       </div>

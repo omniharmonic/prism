@@ -99,7 +99,7 @@ export function VaultSwitcher({ onManage, placement = "above" }: { onManage: () 
         onMouseEnter={(e) => (e.currentTarget.style.background = "var(--glass-hover)")}
         onMouseLeave={(e) => (e.currentTarget.style.background = open ? "var(--glass-hover)" : "transparent")}
       >
-        <Database size={15} style={{ flexShrink: 0, color: "var(--text-muted)" }} />
+        <Database size={16} style={{ flexShrink: 0, color: "var(--text-muted)" }} />
         <span
           style={{
             flex: 1,
@@ -137,7 +137,7 @@ export function VaultSwitcher({ onManage, placement = "above" }: { onManage: () 
         >
           {showWorkspaces && (
             <>
-              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600, color: "var(--text-muted)", padding: "6px 8px 4px" }}>
+              <div style={{ fontSize: "var(--text-xs)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600, color: "var(--text-muted)", padding: "6px 8px 4px" }}>
                 Workspace
               </div>
               {workspaces.map((w) => {
@@ -147,7 +147,7 @@ export function VaultSwitcher({ onManage, placement = "above" }: { onManage: () 
                     key={w.id}
                     role="menuitem"
                     onClick={() => switchWorkspace(w)}
-                    style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 8px", borderRadius: 7, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", color: "var(--text-primary)" }}
+                    style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 8px", borderRadius: "var(--radius-md)", border: "none", background: "transparent", cursor: "pointer", textAlign: "left", color: "var(--text-primary)" }}
                     onMouseEnter={(e) => (e.currentTarget.style.background = "var(--glass-hover)")}
                     onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                   >
@@ -162,7 +162,7 @@ export function VaultSwitcher({ onManage, placement = "above" }: { onManage: () 
           )}
           <div
             style={{
-              fontSize: 10.5,
+              fontSize: "var(--text-xs)",
               textTransform: "uppercase",
               letterSpacing: "0.06em",
               fontWeight: 600,
@@ -185,7 +185,7 @@ export function VaultSwitcher({ onManage, placement = "above" }: { onManage: () 
                   alignItems: "center",
                   gap: 8,
                   padding: "7px 8px",
-                  borderRadius: 7,
+                  borderRadius: "var(--radius-md)",
                   border: "none",
                   background: "transparent",
                   cursor: "pointer",
@@ -228,7 +228,7 @@ export function VaultSwitcher({ onManage, placement = "above" }: { onManage: () 
               alignItems: "center",
               gap: 8,
               padding: "7px 8px",
-              borderRadius: 7,
+              borderRadius: "var(--radius-md)",
               border: "none",
               background: "transparent",
               cursor: "pointer",

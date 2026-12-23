@@ -18,11 +18,13 @@
   --glass-border: #33353d;
   --glass-border-strong: #454852;
   --surface-selected: #253449;
+  --skeleton: #2b2d34;
   --color-accent: #77a9f4;
   --color-accent-hover: #8eb8f7;
   --focus-ring: #8eb8f7;
   --action-bg: #316ed6;
   --action-hover: #295ebb;
+  --action-active: #234f9f;
   --action-fg: #ffffff;
   /* Danger as TEXT on the elevated/menu surfaces is AA (5.1:1 on #292a30); as a FILL under white
      text it is --danger-bg (5.7:1) — one hue cannot do both in dark (NP-AX-04). */
@@ -30,7 +32,7 @@
   --danger-bg: #c02a45;
   /* A plain highlight (<mark>, a search match): a tint the text stays AA on, in both themes. */
   --highlight-bg: color-mix(in srgb, var(--color-warning) 30%, transparent);
-  --workspace-control-height: 34px;
+  --workspace-control-height: var(--control-h-md);
   --content-measure: 760px;
   --context-panel-width: 360px;
 }
@@ -45,14 +47,16 @@ html.light {
   --text-primary: #292a30;
   --text-secondary: #565964;
   /* AA (≥4.5:1) on white, the sidebar and hover rows (NP-AX-04). */
-  --text-muted: #676a76;
+  --text-muted: #626571;
   --glass: #ffffff;
   --glass-hover: #f2f3f5;
   --glass-active: #e9edf3;
-  --glass-border: #e7e7e5;
+  --glass-border: #e5e7eb;
   --glass-border-strong: #d0d2d6;
-  --surface-hover: #ececea;
-  --surface-active: #e4e5e4;
+  /* The same cool grey as the frame and the borders (they were warm, and read as a stain beside them). */
+  --surface-hover: #eeeff2;
+  --surface-active: #e4e6ea;
+  --skeleton: #e9ebef;
   --surface-selected: #e9f0fd;
   --color-accent: #2a62c4;
   --color-accent-hover: #2357b8;
@@ -66,6 +70,7 @@ html.light {
   --focus-ring: #2f6bd4;
   --action-bg: #2f6bd4;
   --action-hover: #2357b8;
+  --action-active: #1d4899;
   --action-fg: #ffffff;
   --highlight-bg: #fdecb0;
 }
@@ -137,15 +142,15 @@ button:not(:disabled), [role="button"] { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 :where(button, [role="button"]):disabled { opacity: .5; }
 :where(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
 
 .workspace-navigation .workspace-nav-row {
   min-height: var(--workspace-control-height);
-  border-radius: 6px;
-  transition: background-color 100ms ease;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-fast) ease;
 }
 .workspace-navigation .workspace-nav-row[data-active="true"] {
   background: var(--surface-selected);
@@ -162,7 +167,7 @@ button:disabled { cursor: not-allowed; }
 .workspace-skip-link {
   position: fixed; left: 12px; top: -100px; z-index: 1000;
   background: var(--bg-elevated); border: 1px solid var(--glass-border-strong);
-  border-radius: 6px; padding: 8px 12px;
+  border-radius: var(--radius-sm); padding: 8px 12px;
 }
 .workspace-skip-link:focus { top: 12px; }
 
@@ -189,14 +194,14 @@ button:disabled { cursor: not-allowed; }
 .workspace-vault-heading { padding: 0 12px 14px; }
 .workspace-vault-heading:empty { display: none; }
 .workspace-navigation .workspace-nav-row:hover { background: var(--glass-hover); }
-.workspace-navigation .workspace-nav-row[data-active="true"] { color: var(--text-accent, var(--color-accent)); }
-.workspace-navigation .workspace-section-actions { display: flex; opacity: 0; transition: opacity 100ms ease; }
+.workspace-navigation .workspace-nav-row[data-active="true"] { color: var(--text-primary); }
+.workspace-navigation .workspace-section-actions { display: flex; opacity: 0; transition: opacity var(--motion-fast) ease; }
 .workspace-navigation section:hover .workspace-section-actions,
 .workspace-navigation section:focus-within .workspace-section-actions { opacity: 1; }
 .workspace-new-page {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--control-h-lg);
-  border-radius: 7px; padding: 6px 12px; background: var(--action-bg);
-  color: var(--action-fg); font-size: 14px; font-weight: 550; border: 0;
+  border-radius: var(--control-radius); padding: 6px 12px; background: var(--action-bg);
+  color: var(--action-fg); font-size: var(--text-base); font-weight: 550; border: 0;
 }
 .workspace-new-page:hover { background: var(--action-hover); }
 @media (pointer: coarse) {
@@ -204,11 +209,15 @@ button:disabled { cursor: not-allowed; }
   .workspace-navigation button { min-height: 44px; }
 }
 
-.workspace-navigation[data-density="comfortable"] { --workspace-control-height: 38px; }
-.workspace-navigation[data-density="compact"] { --workspace-control-height: 30px; }
+/* ONE row height for the whole sidebar: destinations, favourites, the page tree and the footer. */
+.workspace-navigation[data-density="comfortable"] { --workspace-control-height: var(--control-h-md); }
+.workspace-navigation[data-density="compact"] { --workspace-control-height: var(--control-h-sm); }
+/* The sidebar sits on the frame, not on the page: a hover darkens it, the open page is a lit row. */
+.workspace-navigation { --nav-selected: var(--glass-active); }
+html.light .workspace-navigation { --glass-hover: #e4e7ed; --nav-selected: var(--bg-surface); }
 .workspace-navigation-preferences {
   width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
-  margin: auto; padding: 24px; border: 1px solid var(--glass-border); border-radius: 12px;
+  margin: auto; padding: 24px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg);
   background: var(--bg-elevated); color: var(--text-primary); box-shadow: 0 16px 64px rgb(0 0 0 / 15%);
 }
 .workspace-navigation-preferences::backdrop { background: rgb(20 22 28 / 30%); }
@@ -240,13 +249,13 @@ button:disabled { cursor: not-allowed; }
 .prism-tabs[data-inline] { display: inline-flex; gap: 14px; box-shadow: none; }
 .prism-tab {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
-  min-height: 36px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
-  background: none; color: var(--text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap;
+  min-height: var(--control-h-lg); padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: none; color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; white-space: nowrap;
 }
 .prism-tab:hover:not(:disabled) { color: var(--text-primary); }
 .prism-tab:disabled { opacity: .5; }
 .prism-tab[aria-selected="true"], .prism-tab[aria-pressed="true"] { color: var(--text-primary); border-bottom-color: var(--text-primary); font-weight: 600; }
-.prism-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 4px; }
+.prism-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--radius-xs); }
 @media (max-width: 767px), (pointer: coarse) { .prism-tab { min-height: 44px; min-width: 44px; } }
 /* Where the strip sits in a header that already draws the line. */
 .document-companion-tabs.prism-tabs, .workspace-context-tabs .prism-tabs { box-shadow: none; }

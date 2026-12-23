@@ -54,3 +54,19 @@ test("source: no hard-coded 44 px touch size on desktop controls", () => {
   // Use `min-h-control` / `min-w-control` / `size-control` (tokens.css), or `coarse:` for touch-only sizes.
   expect(offenders).toEqual([]);
 });
+
+/* A variable that is defined nowhere fails silently: the rule using it is dropped (square chips, no drop
+   outline, an error in body colour). Tailwind also drops an @theme variable only other stylesheets use. */
+test("every design token used without a fallback has a value", async ({ page }) => {
+  const root = path.resolve(here, "../../../packages/core/src");
+  const files = fs.readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => /\.(css|tsx?)$/.test(f)).map((f) => fs.readFileSync(path.join(root, f), "utf8"));
+  const text = files.join("\n");
+  const defined = new Set([...text.matchAll(/(--[\w-]+)["']?\]?\s*:/g), ...text.matchAll(/setProperty\(\s*["'](--[\w-]+)/g)].map((m) => m[1]!));
+  const used = new Set([...text.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]!));
+  expect([...used].filter((name) => !defined.has(name))).toEqual([]);
+
+  await page.goto("/e2e-fixtures/calendar.html");
+  const scale = [...used].filter((name) => /^--(radius|text|control|motion|surface|skeleton|action|glass|bg|color)\b/.test(name) && !/^--(text-align)/.test(name));
+  const empty = await page.evaluate((names) => names.filter((n) => !getComputedStyle(document.documentElement).getPropertyValue(n).trim()), scale);
+  expect(empty).toEqual([]);
+});

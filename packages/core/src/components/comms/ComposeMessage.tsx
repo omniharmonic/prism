@@ -186,7 +186,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
           </h3>
           <button
             onClick={onClose}
-            className="p-1 rounded hover:bg-[var(--glass-hover)]"
+            className="p-1 rounded-control hover:bg-[var(--glass-hover)]"
           >
             <X size={16} style={{ color: "var(--text-muted)" }} />
           </button>
@@ -209,7 +209,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
                 </span>
                 <button
                   onClick={() => { setSelectedPerson(null); setSelectedChannel(null); }}
-                  className="p-0.5 rounded hover:bg-[var(--glass-hover)]"
+                  className="p-0.5 rounded-control hover:bg-[var(--glass-hover)]"
                 >
                   <X size={12} style={{ color: "var(--text-muted)" }} />
                 </button>
@@ -220,7 +220,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
                   className="flex items-center gap-2 px-3 rounded-lg"
                   style={{ background: "var(--glass)", border: "1px solid var(--glass-border)" }}
                 >
-                  <Search size={13} style={{ color: "var(--text-muted)" }} />
+                  <Search size={14} style={{ color: "var(--text-muted)" }} />
                   <input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -243,7 +243,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
                         className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-[var(--glass-hover)] transition-colors"
                         style={{ color: "var(--text-primary)" }}
                       >
-                        <User size={13} style={{ color: "var(--text-muted)" }} />
+                        <User size={14} style={{ color: "var(--text-muted)" }} />
                         {getPersonName(person)}
                       </button>
                     ))}
@@ -269,7 +269,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
                     <button
                       key={ch.platform}
                       onClick={() => setSelectedChannel(ch)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                      className="flex items-center gap-1.5 px-3 min-h-control py-1 rounded-control text-xs font-medium transition-colors"
                       style={{
                         background: selectedChannel?.platform === ch.platform
                           ? `color-mix(in srgb, ${ch.color} 25%, transparent)`
@@ -310,7 +310,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
                 onKeyDown={handleKeyDown}
                 placeholder="Type your message..."
                 rows={4}
-                className="w-full resize-none rounded-lg px-3 py-2 text-sm outline-none"
+                className="w-full resize-none rounded-control px-3 py-2 text-sm outline-none"
                 style={{
                   background: "var(--glass)",
                   border: "1px solid var(--glass-border)",
@@ -338,7 +338,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
         >
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded-lg text-xs hover:bg-[var(--glass-hover)] transition-colors"
+            className="px-3 min-h-control py-1 rounded-control text-xs hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: "var(--text-secondary)" }}
           >
             Cancel
@@ -346,7 +346,7 @@ export function ComposeMessage({ onClose }: ComposeMessageProps) {
           <button
             onClick={handleSend}
             disabled={!matchedRoom || !messageBody.trim() || sending}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 min-h-control py-1 rounded-control text-xs font-medium transition-colors disabled:opacity-40"
             style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
           >
             <Send size={12} />

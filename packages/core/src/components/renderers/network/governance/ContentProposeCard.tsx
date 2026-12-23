@@ -48,11 +48,11 @@ export function ContentProposeCard({ ctx }: { ctx: GovCtx }) {
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ ...row, gap: 16 }}>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer", color: "var(--text-primary)" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", cursor: "pointer", color: "var(--text-primary)" }}>
             <input type="radio" aria-label="edit an existing note" checked={mode === "edit_note"} onChange={() => setMode("edit_note")} />
             Edit an existing note
           </label>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer", color: "var(--text-primary)" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", cursor: "pointer", color: "var(--text-primary)" }}>
             <input type="radio" aria-label="add a new entry" checked={mode === "new_entry"} onChange={() => setMode("new_entry")} />
             Add a new entry
           </label>
@@ -84,8 +84,8 @@ export function ContentProposeCard({ ctx }: { ctx: GovCtx }) {
               width: "100%",
               minHeight: 100,
               padding: 10,
-              borderRadius: 8,
-              fontSize: 13,
+              borderRadius: "var(--radius-md)",
+              fontSize: "var(--text-sm)",
               background: "var(--glass)",
               color: "var(--text-primary)",
               border: "1px solid var(--glass-border)",
@@ -100,7 +100,7 @@ export function ContentProposeCard({ ctx }: { ctx: GovCtx }) {
         </p>
 
         <div>
-          <Button variant="primary" onClick={() => void submit()} icon={<Send size={13} />} data-testid="gov-propose-submit">
+          <Button variant="primary" onClick={() => void submit()} icon={<Send size={14} />} data-testid="gov-propose-submit">
             Propose
           </Button>
         </div>

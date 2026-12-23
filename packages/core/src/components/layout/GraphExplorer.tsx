@@ -270,7 +270,7 @@ function Explorer({
                 setSearch("");
               }}
             >
-              <ArrowLeft size={15} />
+              <ArrowLeft size={16} />
             </button>
           )}
           <div className="min-w-0 flex-1">
@@ -288,7 +288,7 @@ function Explorer({
                 useUIStore.getState().setGraphFullscreen(true);
               }}
             >
-              <Maximize2 size={15} />
+              <Maximize2 size={16} />
             </button>
           )}
         </div>
@@ -313,7 +313,7 @@ function Explorer({
             Steps
             <select
               aria-label="Connection depth"
-              className="rounded-md bg-[var(--bg-elevated)] p-1"
+              className="rounded-control bg-[var(--bg-elevated)] p-1"
               value={depth}
               onChange={(e) => setDepth(Number(e.target.value))}
             >
@@ -327,7 +327,7 @@ function Explorer({
         </div>
         <div className="prism-graph__filters">
           <label className="prism-graph__search">
-            <Search size={15} aria-hidden="true" />
+            <Search size={16} aria-hidden="true" />
             <input
               aria-label="Search loaded connections"
               placeholder="Find in these connections…"
@@ -340,7 +340,7 @@ function Explorer({
               Relationship
               <select
                 aria-label="Relationship filter"
-                className="min-w-0 flex-1 rounded-md bg-[var(--bg-elevated)] p-1.5"
+                className="min-w-0 flex-1 rounded-control bg-[var(--bg-elevated)] p-1.5"
                 value={relation}
                 onChange={(e) => setRelation(e.target.value)}
               >

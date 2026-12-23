@@ -159,6 +159,9 @@ function envConfig(): AttachmentsConfig {
 let cfg = envConfig();
 let uploadSlots = new Semaphore(cfg.maxConcurrentUploads, 16);
 
+/** The per-note and per-vault byte quotas (server-side importers that bypass the upload route apply the same ones). */
+export const attachmentQuotas = (): { noteQuotaBytes: number; vaultQuotaBytes: number } => ({ noteQuotaBytes: cfg.noteQuotaBytes, vaultQuotaBytes: cfg.vaultQuotaBytes });
+
 /** Test seam: override config (null = env) and clear the caches. */
 export function configureAttachments(over: Partial<AttachmentsConfig> | null): void {
   cfg = over ? { ...envConfig(), ...over } : envConfig();

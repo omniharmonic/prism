@@ -10,6 +10,7 @@
  * Reading a kept text is audited by the server; nothing here stores it (it lives in
  * component state until the row is closed).
  */
+import { LoadingRows } from "../ui/Skeleton";
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { isDesktop } from "../../lib/platform";
@@ -185,7 +186,7 @@ export function RecoveredText({ noteId, vaultHeaders, fallback = null, bare = fa
               {open?.id === entry.id && (
                 <div role="region" aria-label={`Text of ${name(entry.noteId)} as it was`} className="mt-2">
                   {open.error ? <p role="alert" className="text-xs">{open.error}</p>
-                    : open.body === null ? <p role="status" className="text-xs text-[var(--text-secondary)]">Loading…</p>
+                    : open.body === null ? <LoadingRows label="Loading text…" />
                     : (
                       <>
                         <pre tabIndex={0} className="focus-ring m-0 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] p-3 text-xs text-[var(--text-primary)]">{open.body || "(empty)"}</pre>
@@ -225,7 +226,7 @@ export function RecoveredText({ noteId, vaultHeaders, fallback = null, bare = fa
                         This drops the changes for good{typing.permanent ? "" : " — the server has not given up on saving them"}; the page becomes the stored page again (what it holds now is kept under Recovered text). Type <strong>{typing.expect}</strong> to confirm.
                       </label>
                       <input id={fieldId} autoComplete="off" spellCheck={false} value={typing.typed} onChange={(e) => setDiscard({ ...typing, typed: e.target.value })}
-                        className="focus-ring min-h-9 min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-2 text-base text-[var(--text-primary)] sm:text-sm" />
+                        className="focus-ring min-h-control min-w-0 flex-1 rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] px-2 text-base text-[var(--text-primary)] sm:text-sm" />
                       <button type="submit" className={danger} disabled={busy || typing.typed.trim() !== typing.expect}>Discard changes</button>
                       <button type="button" className={btn} disabled={busy} onClick={() => setDiscard(null)}>Cancel</button>
                     </form>

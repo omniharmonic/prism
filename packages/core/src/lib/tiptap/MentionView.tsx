@@ -144,7 +144,7 @@ function PageChip({ id, chip }: { id: string | null; chip: React.RefObject<HTMLS
         {...hover.handlers}
       >
         <span className="prism-mention-icon" aria-hidden="true">
-          {icon ? icon : state === "missing" ? <Lock size={12} /> : state === "deleted" ? <Trash2 size={12} /> : <FileText size={13} />}
+          {icon ? icon : state === "missing" ? <Lock size={12} /> : state === "deleted" ? <Trash2 size={12} /> : <FileText size={14} />}
         </span>
         <span className="prism-mention-text">{title}</span>
       </span>
@@ -310,7 +310,7 @@ function DatePopover({ anchor, attrs, editable, reason, onSave, onClose, noteId 
             {noteId && (
               <label className="prism-mention-check">
                 <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} />
-                <Bell size={13} aria-hidden="true" /> Remind me
+                <Bell size={14} aria-hidden="true" /> Remind me
               </label>
             )}
             {error && <p role="alert" className="prism-mention-error">{error}</p>}

@@ -17,7 +17,7 @@ import {
 import { getNotifySettings, updateNotifySettings, _resetNotifySettingsForTests, sanitizeNotifySettings, DEFAULT_NOTIFY_SETTINGS } from "../src/comms/notify-settings";
 import {
   _resetNotifyForTests, buildCommsNotification, decideOnArrival, flush, processEvents, setNotifyDepsForTests, setNotifyTuningForTests,
-  _waitingForTests, _burstsForTests, MAX_AGE_MS,
+  _waitingForTests, _burstsForTests, MAX_AGE_MS, LATE_PUSH_MAX_AGE_MS,
 } from "../src/comms/notify";
 import { liveCommsApnsTokens, saveCommsApnsToken, configureApns, _resetApns, apnsTopicForApplication, sendApns, type ApnsRequest } from "../src/apns";
 import type { Message } from "../src/comms/types";
@@ -304,7 +304,9 @@ test("decideOnArrival: D18 defaults, never-folders, muted, network off, known-pe
   updateNotifySettings({ networks: { whatsapp: true }, enabled: false });
   assert.equal(decideOnArrival(S(), urgent, m), "never");
   updateNotifySettings({ enabled: true });
-  // known person DM, no verdict → now; but not once the thread's last verdict is a switched-off one
+  // knownPeopleImmediately alone (knownPeopleAlways off): known person DM, no verdict → now; but not
+  // once the thread's last verdict is a switched-off one
+  updateNotifySettings({ knownPeopleAlways: false });
   const known = conv("k");
   db.prepare("UPDATE comms_threads SET person_id = 'person-1' WHERE id = ?").run(known);
   assert.equal(decideOnArrival(S(), getThread(known)!, m), "now");
@@ -315,6 +317,66 @@ test("decideOnArrival: D18 defaults, never-folders, muted, network off, known-pe
   // already read past the message → never
   markThreadRead(urgent.id);
   assert.equal(decideOnArrival(S(), urgent, { sentAt: at(1) }), "never");
+});
+
+// Owner, 2026-11-28: "notifications from people I know, and only for other messages when something
+// has been tagged as relevant". Known = a vault person note; DMs always notify, whatever the tag;
+// Mute, Archive and a folder set to "none" still win.
+test("knownPeopleAlways (default on): a known person's DM notifies whatever its tag; mute/archive/folder none/network off win; groups follow the tags", async () => {
+  assert.equal(S().knownPeopleAlways, true);
+  const m = { sentAt: recent() };
+  const known = (id: string, over: Partial<ConversationRow> = {}) => {
+    const t = conv(id, over);
+    db.prepare("UPDATE comms_threads SET person_id = 'person-1' WHERE id = ?").run(t);
+    return t;
+  };
+  for (const status of ["low", "social", "informational", "unclassified"] as const)
+    assert.equal(decideOnArrival(S(), getThread(known(`k-${status}`, { status }))!, m), "now", status);
+  // A "low" tag files the thread in Low Priority: still notifies for a known person.
+  assert.equal(decideOnArrival(S(), getThread(known("k-lowfolder", { status: "low", folder: "low" }))!, m), "now");
+  // …but not for a stranger in Low Priority, nor in Strangers / Spam.
+  assert.equal(decideOnArrival(S(), getThread(conv("x-low", { status: "low", folder: "low" }))!, m), "never");
+  assert.equal(decideOnArrival(S(), getThread(known("k-spam", { folder: "spam" }))!, m), "never");
+  // What still wins.
+  const muted = known("k-muted", { status: "low" });
+  setOverride(muted, { muted: true });
+  assert.equal(decideOnArrival(S(), getThread(muted)!, m), "never");
+  const arch = known("k-arch", { status: "low" });
+  setOverride(arch, { archived: true });
+  assert.equal(decideOnArrival(S(), getThread(arch)!, m), "never", "archived beats people I know");
+  updateNotifySettings({ networks: { whatsapp: false } });
+  assert.equal(decideOnArrival(S(), getThread(known("k-net", { status: "low" }))!, m), "never");
+  updateNotifySettings({ networks: { whatsapp: true } });
+  // A known sender's GROUP follows the tags (the setting is about DMs).
+  const g = known("k-group", { kind: "group", status: "informational" });
+  assert.equal(decideOnArrival(S(), getThread(g)!, m), "wait");
+  // …and it makes a sound: an "informational" tag is passive for others, never for a known DM.
+  const level = (t: string) => (buildCommsNotification(getThread(t)!, msg(t, 1), 1, S(), 0).payload.aps as Record<string, unknown>)["interruption-level"];
+  assert.equal(level(known("k-fyi", { status: "informational" })), "active");
+  assert.equal(level(conv("x-fyi", { status: "informational" })), "passive");
+  // Off → the narrower knownPeopleImmediately rule.
+  updateNotifySettings({ knownPeopleAlways: false });
+  assert.equal(decideOnArrival(S(), getThread(known("k-off", { status: "informational" }))!, m), "wait");
+  assert.equal(decideOnArrival(S(), getThread(known("k-off2", { status: "low", folder: "low" }))!, m), "never");
+});
+
+test("a verdict more than an hour late pushes nothing (the post-deploy backlog never floods)", async () => {
+  process.env.COMMS_NOTIFY_ENABLED = "true";
+  const cap = capture();
+  const w = conv("late");
+  _resetNotifyForTests();
+  appendEvent("message.created", w, { threadId: w, message: msg(w, 0, { id: "l1", sentAt: recent() }) });
+  await processEvents();
+  assert.deepEqual(_waitingForTests(), [w]);
+  setNotifyTuningForTests({ now: () => Date.now() + LATE_PUSH_MAX_AGE_MS + 60_000 });
+  db.prepare("UPDATE comms_conversations SET status = 'action-required' WHERE id = 'late'").run();
+  appendEvent("thread.updated", w, { threadId: w });
+  await processEvents();
+  assert.deepEqual(_waitingForTests(), [], "decided");
+  assert.deepEqual(_burstsForTests(), [], "nothing queued");
+  await flush(w);
+  assert.equal(cap.sent.length, 0);
+  assert.equal(LATE_PUSH_MAX_AGE_MS, 60 * 60_000);
 });
 
 test("payload privacy: hidePreviews → no sender, no title, no text", () => {
@@ -484,8 +546,9 @@ test("M1/M2: verdicts are seeded at start; the badge and interruption level use 
 
 // ── polish r2: archived / muted threads never push ─────────────────────────────
 
-test("a message that un-archives a thread never pushes (Messages brings it back quietly); the next one does", async () => {
+test("Keep chats archived off: a message that un-archives a thread never pushes (Messages brings it back quietly); the next one does", async () => {
   process.env.COMMS_NOTIFY_ENABLED = "true";
+  updateNotifySettings({ keepArchived: false });
   const cap = capture();
   const t = conv("arch", { status: "urgent" }); // urgent: would push "now" if it were in the inbox
   _resetNotifyForTests();

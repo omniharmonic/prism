@@ -119,7 +119,7 @@ function PhoneCrumbs({ crumbs, title }: { crumbs: Crumb[]; title: string }) {
         }}
       >
         <span className="truncate">{title}</span>
-        <ChevronDown size={13} aria-hidden="true" className="shrink-0" />
+        <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
       </button>
       {menu && (
         <PageMenuPopover
@@ -129,7 +129,7 @@ function PhoneCrumbs({ crumbs, title }: { crumbs: Crumb[]; title: string }) {
           items={crumbs.map((c) => ({
             id: c.raw,
             label: c.label,
-            icon: pages.has(c.raw) ? <FileText size={15} /> : <Folder size={15} />,
+            icon: pages.has(c.raw) ? <FileText size={16} /> : <Folder size={16} />,
             onClick: () => { setMenu(null); go(c); },
           }))}
         />
@@ -214,7 +214,7 @@ function LiveCrumbs({ crumbs, room, bar }: { crumbs: Crumb[]; room?: CrumbRoom; 
           items={menu.hidden.map((c) => ({
             id: c.raw,
             label: c.label,
-            icon: pages.has(c.raw) ? <FileText size={15} /> : <Folder size={15} />,
+            icon: pages.has(c.raw) ? <FileText size={16} /> : <Folder size={16} />,
             onClick: () => {
               setMenu(null);
               go(c);

@@ -118,7 +118,7 @@ export function DocumentOutline({ editor }: { editor: Editor }) {
   return <div ref={root} className="document-outline">
     <button ref={button} type="button" className="document-outline-toggle focus-ring" aria-expanded={open} aria-controls={id}
       onMouseDown={event => event.preventDefault()} onClick={() => setOpen(value => !value)}>
-      <ListTree size={15} aria-hidden="true" /> <span>Outline</span>
+      <ListTree size={16} aria-hidden="true" /> <span>Outline</span>
     </button>
     {open && <nav id={id} aria-label="Document outline" className="document-outline-popover" data-beside={fit ? "" : undefined} style={fit ? { width: fit } : undefined}>
       <div className="document-outline-title">On this page</div>
@@ -136,7 +136,7 @@ export function DocumentOutline({ editor }: { editor: Editor }) {
         {noteId && heading.text.trim() && heading.text !== "Untitled heading" && <button type="button" className="document-outline-link focus-ring"
           aria-label="Copy link to heading" aria-describedby={`${id}-h${heading.position}`} title="Copy link to heading"
           onMouseDown={event => event.preventDefault()} onClick={() => copyLink(heading)}>
-          {copied?.position === heading.position && copied.ok ? <Check size={13} aria-hidden="true" /> : <Link2 size={13} aria-hidden="true" />}
+          {copied?.position === heading.position && copied.ok ? <Check size={14} aria-hidden="true" /> : <Link2 size={14} aria-hidden="true" />}
         </button>}
       </div>) : <p>Add headings to navigate this page.</p>}
       <span className="sr-only" aria-live="polite">{copied ? (copied.ok ? "Copied link to heading" : "Couldn’t copy the link") : ""}</span>

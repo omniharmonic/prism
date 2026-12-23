@@ -312,6 +312,17 @@ function replaceRows(st: State, rows: TreeRow[], src: string, ms: number): void 
   for (const x of w) x.resolve();
 }
 
+/** Every note of the vault as rows, from the lean REST list. */
+async function leanRows(st: State): Promise<TreeRow[]> {
+  const notes = await vaultClient(st.entry.id).listNotes({ includeContent: false, includeMetadata: [...TREE_META_KEYS] });
+  const rows: TreeRow[] = [];
+  for (const n of notes) {
+    const r = rowFromNote(n);
+    if (r) rows.push(r);
+  }
+  return rows;
+}
+
 async function rebuild(st: State, why: string): Promise<void> {
   if (st.rebuilding) {
     st.rebuildAgain = true;
@@ -322,12 +333,7 @@ async function rebuild(st: State, why: string): Promise<void> {
       st.rebuildAgain = false;
       const t0 = Date.now();
       try {
-        const notes = await vaultClient(st.entry.id).listNotes({ includeContent: false, includeMetadata: [...TREE_META_KEYS] });
-        const rows: TreeRow[] = [];
-        for (const n of notes) {
-          const r = rowFromNote(n);
-          if (r) rows.push(r);
-        }
+        const rows = await leanRows(st);
         if (!st.stopped) replaceRows(st, rows, `list(${why})`, Date.now() - t0);
       } catch (e) {
         console.warn(`[tree] vault=${st.entry.id} lean list failed (${why}): ${(e as Error).message}`);
@@ -378,6 +384,51 @@ function onClosed(st: State, ws: TreeSocket): void {
   // No socket → fall back to a lean REST build so the tree is never unavailable, then retry the socket.
   if (!st.loaded && !st.stopped && !st.rebuilding) void rebuild(st, "ws-unavailable");
   scheduleReconnect(st);
+}
+
+/** Changes that arrived while the rows were being read may be newer than what was read:
+ *  apply them to the new rows too (an older upsert is ignored there, as always). */
+function replayEarly(st: State): void {
+  for (const e of st.early.splice(0)) {
+    if ("row" in e) upsertRow(st, e.row);
+    else removeRow(st, e.remove);
+  }
+}
+
+/**
+ * The snapshot was cut short (`truncated: true`, vault 0.9 past 5,000 records): the rows come
+ * from the lean list, while this socket's changes are kept (`early`) and replayed onto them.
+ * The projection is live only after that. A list that fails leaves it not live: the socket is
+ * closed, and the usual fallback and reconnect follow.
+ */
+async function completeTruncated(st: State, ws: TreeSocket, cut: TreeRow[]): Promise<void> {
+  const t0 = Date.now();
+  let rows: TreeRow[] | null = null;
+  try {
+    rows = await leanRows(st);
+    if (rows.length < cut.length) {
+      // An unpatched 0.9.1 also cuts lists (to 1,000): the snapshot is the better of the two.
+      console.warn(`[tree] vault=${st.entry.id} INCOMPLETE: the snapshot stopped at ${cut.length} notes and the list at ${rows.length}`);
+      rows = cut;
+    }
+  } catch (e) {
+    console.warn(`[tree] vault=${st.entry.id} lean list failed (snapshot-truncated): ${(e as Error).message}`);
+  }
+  if (st.ws !== ws || st.stopped) return; // a newer socket, or none, took over
+  if (!rows) {
+    onClosed(st, ws);
+    try {
+      ws.close();
+    } catch {
+      /* already closed */
+    }
+    return;
+  }
+  st.wsLive = true;
+  st.backoff = 2000;
+  clearTimeout(st.timers.snapshot);
+  replaceRows(st, rows, "list(snapshot-truncated)", Date.now() - t0);
+  replayEarly(st);
 }
 
 function connect(st: State): void {
@@ -441,7 +492,7 @@ function connect(st: State): void {
     st.lastHeard = Date.now();
     if (ev.data === "pong") st.ponged = true;
     if (typeof ev.data !== "string" || ev.data === "pong") return;
-    let f: { type?: string; notes?: unknown[]; note?: unknown; id?: unknown; done?: boolean };
+    let f: { type?: string; notes?: unknown[]; note?: unknown; id?: unknown; done?: boolean; truncated?: boolean };
     try {
       f = JSON.parse(ev.data);
     } catch {
@@ -454,19 +505,18 @@ function connect(st: State): void {
         const r = rowFromNote(n);
         if (r) acc.push(r);
       }
-      if (f.done) {
+      if (f.done && f.truncated) {
+        // Vault 0.9 stops a snapshot at 5,000 records and says so. Those rows are not
+        // the vault: read the whole list instead, then go live on this socket.
+        st.pending = null;
+        void completeTruncated(st, ws, acc);
+      } else if (f.done) {
         st.pending = null;
         st.wsLive = true;
         st.backoff = 2000;
         clearTimeout(st.timers.snapshot);
         replaceRows(st, acc, "subscribe-snapshot", Date.now() - t0);
-        // Changes that arrived while the snapshot was coming in may be newer than the
-        // chunk that carried their note: apply them to the new rows too (an older
-        // upsert is ignored there, as always).
-        for (const e of st.early.splice(0)) {
-          if ("row" in e) upsertRow(st, e.row);
-          else removeRow(st, e.remove);
-        }
+        replayEarly(st);
       }
     } else if (f.type === "upsert") {
       const r = rowFromNote(f.note);

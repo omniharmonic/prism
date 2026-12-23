@@ -50,6 +50,14 @@ export function bbThreadSource(threadId: string): { chatGuid: string; network: N
   return r ? { chatGuid: r.ref, network: r.network } : null;
 }
 
+/** The display thread of an iMessage/SMS chat this connector projected, by its chat GUID; null when
+ *  Comms knows no such chat (an Omni draft proposed with only the GUID is bound through this). */
+export function bbThreadForChat(chatGuid: string): string | null {
+  if (!chatGuid || chatGuid.length > 255 || chatGuid.startsWith("!")) return null;
+  const rows = db.prepare(`SELECT thread_id AS t FROM comms_thread_members WHERE conversation_id = ?`).all(conversationIdForChat(chatGuid)) as { t: string }[];
+  return rows.map((r) => r.t).find((t) => bbThreadSource(t)?.chatGuid === chatGuid) ?? null;
+}
+
 const MAX_PREVIEW_CHARS = 1000;
 const firstName = (n: string): string => n.trim().split(/\s+/)[0] ?? "";
 
@@ -132,7 +140,15 @@ export async function projectChat(chat: BbChat, book: ContactBook, opts: Project
   const before = db.prepare("SELECT * FROM comms_conversations WHERE id = ?").get(id) as
     { folder?: string; last_preview_json?: string | null; last_event_at?: string; vault_note_id?: string | null; status?: string | null } | undefined;
 
-  const last = opts.last ?? chat.lastMessage ?? null;
+  let last = opts.last ?? chat.lastMessage ?? null;
+  // A group's latest message can arrive without its handle (seen for "left the conversation"
+  // lines, whose preview then read "Unknown: Unknown left…"). The same message read with
+  // `with: handle` names the sender, as the open thread does.
+  if (last && kind === "group" && !last.isFromMe && !last.handle?.address) {
+    const guid = last.guid;
+    const named = (await recentMessages())?.find((r) => r.guid === guid && r.handle?.address);
+    if (named) last = { ...last, handle: named.handle };
+  }
   const fresh = last && (!before?.last_event_at || (last.dateCreated ?? 0) >= Date.parse(before.last_event_at));
   const preview = fresh && last ? previewOf(last, chat, book, network) : null;
   const lastPreview = preview ?? (before?.last_preview_json ? (JSON.parse(before.last_preview_json) as MessagePreview) : null);
@@ -203,7 +219,7 @@ export async function applyLiveTapback(m: BbMessage, chat: BbChat, book: Contact
  * the chat's projection. Returns the thread id.
  */
 export async function publishLive(kind: "new" | "updated", m: BbMessage, chat: BbChat, book: ContactBook, reader: BbReader, vaultNoteId?: string | null): Promise<string> {
-  const threadId = await projectChat(chat, book, { ...(kind === "new" ? { last: m } : { last: (await reader.getChat(chat.guid).catch(() => null))?.lastMessage ?? null }), ...(vaultNoteId ? { vaultNoteId } : {}) });
+  const threadId = await projectChat(chat, book, { reader, ...(kind === "new" ? { last: m } : { last: (await reader.getChat(chat.guid).catch(() => null))?.lastMessage ?? null }), ...(vaultNoteId ? { vaultNoteId } : {}) });
   const network = chatNetworkOf(chat);
   if (tapbackOf(m)) {
     const target = await applyLiveTapback(m, chat, book, reader);

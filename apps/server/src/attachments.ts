@@ -212,11 +212,11 @@ function base(vaultId: string) {
  * accepts multipart, so the bytes are held once (the parsed request body) and
  * re-framed by fetch.
  */
-export async function vaultUpload(vaultId: string, bytes: Blob, filename: string): Promise<{ path: string; size: number }> {
+export async function vaultUpload(vaultId: string, bytes: Blob, filename: string, timeoutMs = 60_000): Promise<{ path: string; size: number }> {
   const { api, auth } = base(vaultId);
   const form = new FormData();
   form.append("file", bytes, filename);
-  const r = await fetch(`${api}/storage/upload`, { method: "POST", headers: { Authorization: auth }, body: form, signal: AbortSignal.timeout(60_000) });
+  const r = await fetch(`${api}/storage/upload`, { method: "POST", headers: { Authorization: auth }, body: form, signal: AbortSignal.timeout(timeoutMs) });
   if (!r.ok) throw new VaultIoError(r.status, `storage upload: ${r.status}`);
   const b = (await r.json()) as { path?: unknown; size?: unknown };
   if (typeof b.path !== "string" || !b.path) throw new VaultIoError(502, "storage upload: no path");

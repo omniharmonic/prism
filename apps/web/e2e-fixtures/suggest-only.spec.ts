@@ -10,7 +10,7 @@
  * with the SAME requestId and applied once; editors keep normal editing.
  */
 import { test, expect, type Page } from "@playwright/test";
-import { connect, startRealServer, type RealServer } from "./real-server";
+import { connect, resetRetries, startRealServer, type RealServer } from "./real-server";
 
 let server: RealServer;
 test.describe.configure({ mode: "serial" });
@@ -177,7 +177,7 @@ test("a lost response is retried with the same requestId and applied once", asyn
   await page.route(/\/api\/collab\/[^/]+\/commands/, async (route) => {
     bodies.push(route.request().postData() ?? "");
     const url = new URL(route.request().url());
-    const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}` });
+    const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}`, maxRetries: resetRetries(route) });
     if (first) {
       first = false;
       return route.abort("connectionreset"); // applied on the server, response lost

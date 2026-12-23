@@ -99,7 +99,7 @@ export default function NetworkRenderer(_props: RendererProps) {
   // Role still loading (web, first paint before getViewer resolves).
   if (role === null) {
     return (
-      <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)", fontSize: 13 }}>
+      <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-secondary)", fontSize: "var(--text-sm)" }}>
         Loading…
       </div>
     );

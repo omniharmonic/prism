@@ -253,7 +253,7 @@ export default function AgentActivity(_props: RendererProps) {
                   <button
                     onClick={() => stopSkill(r.skill)}
                     disabled={r.cancelRequested}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] disabled:opacity-50 hover:bg-[var(--glass-hover)]"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-control text-[10px] disabled:opacity-50 hover:bg-[var(--glass-hover)]"
                     style={{ color: "var(--color-danger)", border: "1px solid var(--glass-border)" }}
                     title="Stop this run (it is recorded as cancelled)"
                     aria-label={`Stop ${r.skill}`}
@@ -277,14 +277,14 @@ export default function AgentActivity(_props: RendererProps) {
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => { setShowSkillBuilder(true); setShowSkillConfig(true); }}
-                  className="p-1 rounded hover:bg-[var(--glass-hover)] transition-colors"
+                  className="p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
                   title="Create new skill"
                 >
                   <PlusCircle size={12} style={{ color: "var(--color-accent)" }} />
                 </button>
                 <button
                   onClick={() => { setShowSkillConfig(!showSkillConfig); setShowSkillBuilder(false); }}
-                  className="p-1 rounded hover:bg-[var(--glass-hover)] transition-colors"
+                  className="p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
                   title="Configure skills"
                 >
                   <Settings2 size={12} style={{ color: showSkillConfig ? "var(--color-accent)" : "var(--text-muted)" }} />
@@ -325,7 +325,7 @@ export default function AgentActivity(_props: RendererProps) {
                   // to read/edit it — on-demand running is a host process.
                   onClick={() => (isWeb ? openNote(skill.id, skill.skillName) : handleDispatch(skill.skillName, skill.prompt))}
                   title={isWeb ? "Open this skill" : "Run this skill now"}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-left transition-colors hover:bg-[var(--glass-hover)]"
+                  className="flex items-center gap-2 px-3 py-2 rounded-control text-xs text-left transition-colors hover:bg-[var(--glass-hover)]"
                   style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
                 >
                   {isWeb ? (
@@ -348,7 +348,7 @@ export default function AgentActivity(_props: RendererProps) {
                   <button
                     onClick={() => queueRun(skill.id)}
                     disabled={queued[skill.id] === "queued"}
-                    className="absolute right-6 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-[var(--glass-hover)] transition-colors disabled:opacity-60"
+                    className="absolute right-6 top-1/2 -translate-y-1/2 p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors disabled:opacity-60"
                     title={
                       queued[skill.id] === "queued"
                         ? "Queued: the server scheduler runs it within a minute (a daily skill waits for its hour)"
@@ -381,7 +381,7 @@ export default function AgentActivity(_props: RendererProps) {
                 onChange={(e) => setCustomPrompt(e.target.value)}
                 placeholder="Ask the agent on your Prism server…"
                 rows={2}
-                className="flex-1 rounded-lg px-3 py-2 outline-none resize-none"
+                className="flex-1 rounded-control px-3 py-2 outline-none resize-none"
                 style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontSize: 16 }}
               />
               <button
@@ -391,7 +391,7 @@ export default function AgentActivity(_props: RendererProps) {
                   setCustomPrompt("");
                 }}
                 disabled={!customPrompt.trim()}
-                className="p-2 rounded-lg transition-colors disabled:opacity-30"
+                className="p-2 rounded-control transition-colors disabled:opacity-30"
                 style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
                 title="Start an agent chat"
               >
@@ -410,13 +410,13 @@ export default function AgentActivity(_props: RendererProps) {
                 onChange={(e) => setCustomPrompt(e.target.value)}
                 placeholder="Describe what you want the agent to do..."
                 rows={2}
-                className="flex-1 rounded-lg px-3 py-2 text-xs outline-none resize-none"
+                className="flex-1 rounded-control px-3 py-2 text-xs outline-none resize-none"
                 style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
               />
               <button
                 onClick={handleCustomDispatch}
                 disabled={!customPrompt.trim()}
-                className="p-2 rounded-lg transition-colors disabled:opacity-30"
+                className="p-2 rounded-control transition-colors disabled:opacity-30"
                 style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
               >
                 <Send size={14} />
@@ -427,17 +427,17 @@ export default function AgentActivity(_props: RendererProps) {
 
         {/* Active dispatches (cancel is host-side → desktop only) */}
         {active.length > 0 && (
-          <DispatchSection title="Active" icon={<Loader2 size={13} className="animate-spin" />} dispatches={active} onCancel={isWeb ? undefined : handleCancel} onOpen={isWeb ? openNote : undefined} />
+          <DispatchSection title="Active" icon={<Loader2 size={14} className="animate-spin" />} dispatches={active} onCancel={isWeb ? undefined : handleCancel} onOpen={isWeb ? openNote : undefined} />
         )}
 
         {/* Completed */}
         {completed.length > 0 && (
-          <DispatchSection title={`Completed (${completed.length})`} icon={<CheckCircle2 size={13} />} dispatches={completed} defaultClosed onOpen={isWeb ? openNote : undefined} />
+          <DispatchSection title={`Completed (${completed.length})`} icon={<CheckCircle2 size={14} />} dispatches={completed} defaultClosed onOpen={isWeb ? openNote : undefined} />
         )}
 
         {/* Failed */}
         {failed.length > 0 && (
-          <DispatchSection title={`Failed (${failed.length})`} icon={<XCircle size={13} />} dispatches={failed} defaultClosed onOpen={isWeb ? openNote : undefined} />
+          <DispatchSection title={`Failed (${failed.length})`} icon={<XCircle size={14} />} dispatches={failed} defaultClosed onOpen={isWeb ? openNote : undefined} />
         )}
 
         {/* Empty state */}
@@ -462,14 +462,14 @@ function SessionsSection({ sessions }: { sessions: AgentSessionSummary[] }) {
     <div>
       <div className="flex items-center justify-between mb-2">
         <button onClick={() => setOpen(!open)} className="flex items-center gap-2 hover:opacity-80" style={{ color: "var(--text-secondary)" }}>
-          {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           <span className="text-xs font-semibold uppercase tracking-wider">
             Chat sessions ({sessions.length}){running ? ` · ${running} running` : ""}
           </span>
         </button>
         <button
           onClick={() => openAgentChat({ sessionId: null, ask: {} })}
-          className="p-1 rounded hover:bg-[var(--glass-hover)] transition-colors"
+          className="p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
           title="New agent chat"
         >
           <PlusCircle size={12} style={{ color: "var(--color-accent)" }} />
@@ -493,7 +493,7 @@ function SessionsSection({ sessions }: { sessions: AgentSessionSummary[] }) {
               <button
                 key={s.id}
                 onClick={() => openAgentChat({ sessionId: s.id })}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left hover:bg-[var(--glass-hover)] transition-colors"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-control text-left hover:bg-[var(--glass-hover)] transition-colors"
                 style={{ background: "var(--glass)", border: "1px solid var(--glass-border)" }}
                 data-testid="activity-session-row"
               >
@@ -534,7 +534,7 @@ function DispatchSection({
         className="flex items-center gap-2 mb-2 hover:opacity-80"
         style={{ color: "var(--text-secondary)" }}
       >
-        {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         {icon}
         <span className="text-xs font-semibold uppercase tracking-wider">{title}</span>
       </button>
@@ -579,7 +579,7 @@ function DispatchCard({ dispatch, onCancel, onOpen }: { dispatch: AgentDispatch;
         {dispatch.status === "running" && onCancel && (
           <button
             onClick={(e) => { e.stopPropagation(); onCancel(dispatch.id); }}
-            className="p-0.5 rounded hover:bg-[var(--glass-active)]"
+            className="p-0.5 rounded-control hover:bg-[var(--glass-active)]"
             title="Cancel"
           >
             <Square size={10} style={{ color: "var(--color-danger)" }} />
@@ -670,7 +670,7 @@ function SkillBuilder({ onCreated, onCancel }: { onCreated: () => void; onCancel
     <div className="rounded-lg overflow-hidden" style={{ background: "var(--glass)", border: "2px solid var(--color-accent)" }}>
       <div className="flex items-center justify-between px-3 py-2" style={{ background: "rgba(var(--accent-rgb, 99,102,241), 0.1)", borderBottom: "1px solid var(--glass-border)" }}>
         <span className="text-xs font-semibold" style={{ color: "var(--color-accent)" }}>New Skill</span>
-        <button onClick={onCancel} className="p-0.5 rounded hover:bg-[var(--glass-hover)]">
+        <button onClick={onCancel} className="p-0.5 rounded-control hover:bg-[var(--glass-hover)]">
           <X size={12} style={{ color: "var(--text-muted)" }} />
         </button>
       </div>
@@ -679,7 +679,7 @@ function SkillBuilder({ onCreated, onCancel }: { onCreated: () => void; onCancel
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Skill name (e.g., Weekly Report)"
-          className="w-full rounded px-2 py-1.5 text-xs outline-none"
+          className="w-full rounded-control px-2 py-1.5 text-xs outline-none"
           style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
           autoFocus
         />
@@ -687,7 +687,7 @@ function SkillBuilder({ onCreated, onCancel }: { onCreated: () => void; onCancel
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Short description"
-          className="w-full rounded px-2 py-1.5 text-xs outline-none"
+          className="w-full rounded-control px-2 py-1.5 text-xs outline-none"
           style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
         />
         <textarea
@@ -695,7 +695,7 @@ function SkillBuilder({ onCreated, onCancel }: { onCreated: () => void; onCancel
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="What should the agent do? Describe the task in detail...&#10;&#10;Use {{today}}, {{yesterday}}, {{now}} for dynamic dates.&#10;Use Parachute MCP tools to search, create, and update notes."
           rows={6}
-          className="w-full rounded px-2 py-1.5 text-xs outline-none resize-none font-mono"
+          className="w-full rounded-control px-2 py-1.5 text-xs outline-none resize-none font-mono"
           style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-secondary)" }}
         />
         <div className="flex items-center gap-2">
@@ -704,7 +704,7 @@ function SkillBuilder({ onCreated, onCancel }: { onCreated: () => void; onCancel
           <select
             value={interval}
             onChange={(e) => setInterval(Number(e.target.value))}
-            className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+            className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
             style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
           >
             {INTERVAL_OPTIONS.map((opt) => (
@@ -717,7 +717,7 @@ function SkillBuilder({ onCreated, onCancel }: { onCreated: () => void; onCancel
               <select
                 value={runAtHour}
                 onChange={(e) => setRunAtHour(Number(e.target.value))}
-                className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+                className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
                 style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
               >
                 {HOUR_OPTIONS.map((opt) => (
@@ -730,7 +730,7 @@ function SkillBuilder({ onCreated, onCancel }: { onCreated: () => void; onCancel
         <button
           onClick={handleCreate}
           disabled={!name.trim() || !prompt.trim() || saving}
-          className="w-full py-1.5 rounded text-xs font-medium transition-colors disabled:opacity-50"
+          className="w-full py-1.5 rounded-control text-xs font-medium transition-colors disabled:opacity-50"
           style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
         >
           {saving ? "Creating..." : "Create Skill"}
@@ -853,20 +853,20 @@ function SkillConfigCard({
             {skill.description}
           </div>
         </button>
-        <button onClick={onRun} className="p-1 rounded hover:bg-[var(--glass-hover)]" title={runLabel} aria-label={runLabel}>
+        <button onClick={onRun} className="p-1 rounded-control hover:bg-[var(--glass-hover)]" title={runLabel} aria-label={runLabel}>
           <Play size={12} style={{ color: "var(--color-accent)" }} />
         </button>
         {confirmingDelete ? (
           <span className="flex items-center gap-1">
-            <button onClick={handleDelete} className="px-1.5 py-0.5 rounded text-[10px] font-medium" style={{ background: "var(--color-error, #ef4444)", color: "white" }} title="Confirm delete">
+            <button onClick={handleDelete} className="px-1.5 py-0.5 rounded-control text-[10px] font-medium" style={{ background: "var(--color-error, #ef4444)", color: "white" }} title="Confirm delete">
               Delete
             </button>
-            <button onClick={() => setConfirmingDelete(false)} className="p-1 rounded hover:bg-[var(--glass-hover)]" title="Cancel">
+            <button onClick={() => setConfirmingDelete(false)} className="p-1 rounded-control hover:bg-[var(--glass-hover)]" title="Cancel">
               <X size={11} style={{ color: "var(--text-muted)" }} />
             </button>
           </span>
         ) : (
-          <button onClick={handleDelete} className="p-1 rounded hover:bg-[var(--glass-hover)]" title="Delete skill">
+          <button onClick={handleDelete} className="p-1 rounded-control hover:bg-[var(--glass-hover)]" title="Delete skill">
             <Trash2 size={12} style={{ color: "var(--text-muted)" }} />
           </button>
         )}
@@ -881,7 +881,7 @@ function SkillConfigCard({
             <select
               value={skill.intervalSecs}
               onChange={(e) => handleIntervalChange(Number(e.target.value))}
-              className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+              className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
               style={selectStyle}
               aria-label="Run interval"
             >
@@ -895,7 +895,7 @@ function SkillConfigCard({
                 <select
                   value={skill.runAtHour ?? 7}
                   onChange={(e) => handleRunAtHourChange(Number(e.target.value))}
-                  className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+                  className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
                   style={selectStyle}
                   aria-label="Run at hour"
                 >
@@ -917,7 +917,7 @@ function SkillConfigCard({
             <select
               value={skill.dependsOn ?? ""}
               onChange={(e) => handleDependsOnChange(e.target.value)}
-              className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+              className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
               style={selectStyle}
               title="Wait until this other skill has run today"
               aria-label="Depends on"
@@ -933,7 +933,7 @@ function SkillConfigCard({
             <select
               value={skill.provider ?? ""}
               onChange={(e) => handleProviderChange(e.target.value)}
-              className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+              className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
               style={selectStyle}
               aria-label="AI provider"
             >
@@ -945,7 +945,7 @@ function SkillConfigCard({
               <select
                 value={skill.model ?? ""}
                 onChange={(e) => handleSkillModelChange(e.target.value)}
-                className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+                className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
                 style={selectStyle}
                 aria-label="AI model"
               >
@@ -961,7 +961,7 @@ function SkillConfigCard({
             <select
               value={skill.executionMode || "agentic"}
               onChange={(e) => handleExecutionModeChange(e.target.value)}
-              className="rounded px-1.5 py-0.5 text-[10px] outline-none"
+              className="rounded-control px-1.5 py-0.5 text-[10px] outline-none"
               style={selectStyle}
               title="Agentic: free-form tool-calling loop. Structured: grammar-constrained classification (requires a 'structured' config block in the skill)."
               aria-label="Execution mode"
@@ -975,7 +975,7 @@ function SkillConfigCard({
             value={editPrompt}
             onChange={(e) => setEditPrompt(e.target.value)}
             rows={6}
-            className="w-full rounded px-2 py-1.5 text-[10px] outline-none resize-none font-mono"
+            className="w-full rounded-control px-2 py-1.5 text-[10px] outline-none resize-none font-mono"
             style={selectStyle}
             aria-label="Skill prompt"
           />
@@ -983,7 +983,7 @@ function SkillConfigCard({
             <button
               onClick={handleSavePrompt}
               disabled={saving}
-              className="px-3 py-1 rounded text-[10px] font-medium"
+              className="px-3 min-h-control py-1 rounded-control text-[10px] font-medium"
               style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
             >
               {saving ? "Saving..." : "Save Prompt"}
@@ -999,7 +999,7 @@ function SkillConfigCard({
                 value={structuredText}
                 onChange={(e) => setStructuredText(e.target.value)}
                 rows={8}
-                className="w-full rounded px-2 py-1.5 text-[10px] outline-none resize-y font-mono"
+                className="w-full rounded-control px-2 py-1.5 text-[10px] outline-none resize-y font-mono"
                 style={selectStyle}
                 spellCheck={false}
                 aria-label="Structured config"
@@ -1008,7 +1008,7 @@ function SkillConfigCard({
                 <button
                   onClick={handleSaveStructured}
                   disabled={saving}
-                  className="px-3 py-1 rounded text-[10px] font-medium"
+                  className="px-3 min-h-control py-1 rounded-control text-[10px] font-medium"
                   style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
                 >
                   {saving ? "Saving..." : "Save Structured Config"}

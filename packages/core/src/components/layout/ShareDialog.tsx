@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import {
   useCallback,
   useEffect,
@@ -378,6 +379,8 @@ function SharingDocument({ noteId, sharing, onClose }: Props) {
       .prism-share-dialog .share-primary { background:var(--action-bg, var(--color-accent)); color:var(--action-fg, #fff); border-color:transparent; }
       .prism-share-dialog h3 { font-size:13px; margin:0 0 8px; font-weight:600; }
       .prism-share-dialog .share-person { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:8px 0; }
+      /* Rows with no Remove button keep its column, so every permission menu ends on the same line. */
+      .prism-share-dialog section:has(.share-person > button) ~ section .share-person,.prism-share-dialog section:has(.share-person > button) .share-person { grid-template-columns:auto minmax(0,1fr) auto var(--control-h-md); }
       .prism-share-dialog .share-person .share-who { min-width:0; display:grid; gap:1px; }
       .prism-share-dialog .share-person .share-who strong { font-size:13.5px; font-weight:550; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .prism-share-dialog .share-person .share-who small { font-size:12px; color:var(--text-muted); overflow-wrap:anywhere; }
@@ -399,6 +402,7 @@ function SharingDocument({ noteId, sharing, onClose }: Props) {
       @media screen and (max-width:767px), screen and (hover:none) and (pointer:coarse) {
         .prism-share-dialog button,.prism-share-dialog input,.prism-share-dialog select,.prism-share-dialog .share-tabs button[role=tab] { min-height:var(--touch-target); }
         .prism-share-dialog > header > button { width:var(--touch-target); }
+        .prism-share-dialog section:has(.share-person > button) ~ section .share-person,.prism-share-dialog section:has(.share-person > button) .share-person { grid-template-columns:auto minmax(0,1fr) auto var(--touch-target); }
         .prism-share-dialog .share-person button { min-width:var(--touch-target); }
       }
       @media(max-width:480px) {
@@ -493,7 +497,7 @@ function SharingDocument({ noteId, sharing, onClose }: Props) {
             />
           </label>
         )}
-        {!access && !error && <p role="status">Loading sharing settings…</p>}
+        {!access && !error && <LoadingRows label="Loading sharing settings…" rows={4} icons />}
         {access && (
           <fieldset
             disabled={busy}
@@ -695,8 +699,8 @@ function SharingDocument({ noteId, sharing, onClose }: Props) {
                 )}
                 <div className="share-card share-stack">
                   <div className="share-row">
-                    {isPrivate ? <Lock size={17} /> : <Users size={17} />}
-                    <strong style={{ fontSize: 13 }}>
+                    {isPrivate ? <Lock size={18} /> : <Users size={18} />}
+                    <strong style={{ fontSize: "var(--text-sm)" }}>
                       {isPrivate ? "Private document" : "Workspace access"}
                     </strong>
                   </div>

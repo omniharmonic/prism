@@ -72,6 +72,7 @@ test("metadata_unchanged: subset semantics", () => {
   assert.ok(!metadataUnchanged(mapped, { status: "todo", priority: "high" }));
   assert.ok(!metadataUnchanged(mapped, { status: "done" }));
   assert.ok(!metadataUnchanged(mapped, null));
+  assert.ok(metadataUnchanged({ status: "done", due: null }, { status: "done" }), "the vault drops a null field");
 });
 
 test("transforms + slugify/title_case + reverse build", () => {

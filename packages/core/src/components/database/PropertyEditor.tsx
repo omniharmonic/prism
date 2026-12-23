@@ -271,7 +271,7 @@ export function PropertyEditor({ propertyKey, field, tag, rows, onClose, onConve
           <section className="db-settings" aria-label="Deleted property">
             <p>“{def.label}” is deleted: it is hidden on every page, view and filter. Its values are still stored on the pages that had one.</p>
             <div className="db-settings-row">
-              <button type="button" className="db-primary" disabled={busy} onClick={() => void apply({ deleted: false })}><RotateCcw size={13} aria-hidden="true" /> Restore property</button>
+              <button type="button" className="db-primary" disabled={busy} onClick={() => void apply({ deleted: false })}><RotateCcw size={14} aria-hidden="true" /> Restore property</button>
               {canRemoveValues && !plan && <button type="button" className="db-ghost" disabled={busy} onClick={() => void checkRemoval()}>Remove its values…</button>}
             </div>
             {plan && (
@@ -398,16 +398,16 @@ export function PropertyEditor({ propertyKey, field, tag, rows, onClose, onConve
                           {STATUS_GROUPS.map((g) => <option key={g} value={g}>{STATUS_GROUP_LABELS[g]}</option>)}
                         </select>
                       )}
-                      <button type="button" className="db-icon-btn" aria-label={`Move ${o.label} up`} disabled={busy || i === 0} onClick={() => moveOption(o.value, -1)}><ArrowUp size={13} aria-hidden="true" /></button>
-                      <button type="button" className="db-icon-btn" aria-label={`Move ${o.label} down`} disabled={busy || i === def.options.length - 1} onClick={() => moveOption(o.value, 1)}><ArrowDown size={13} aria-hidden="true" /></button>
-                      <button type="button" className="db-icon-btn" aria-label={`Delete option ${o.label}`} disabled={busy} onClick={() => void apply({ hiddenOptions: [...hiddenOptions, o.value] })}><Trash2 size={13} aria-hidden="true" /></button>
+                      <button type="button" className="db-icon-btn" aria-label={`Move ${o.label} up`} disabled={busy || i === 0} onClick={() => moveOption(o.value, -1)}><ArrowUp size={14} aria-hidden="true" /></button>
+                      <button type="button" className="db-icon-btn" aria-label={`Move ${o.label} down`} disabled={busy || i === def.options.length - 1} onClick={() => moveOption(o.value, 1)}><ArrowDown size={14} aria-hidden="true" /></button>
+                      <button type="button" className="db-icon-btn" aria-label={`Delete option ${o.label}`} disabled={busy} onClick={() => void apply({ hiddenOptions: [...hiddenOptions, o.value] })}><Trash2 size={14} aria-hidden="true" /></button>
                     </li>
                   ))}
                   {!def.options.length && <li className="db-pop-empty">No options yet.</li>}
                 </ul>
                 <form className="db-settings-row" onSubmit={(e) => { e.preventDefault(); void addOption(); }}>
                   <input className="db-control" aria-label="New option" placeholder="New option" value={newOption} maxLength={80} disabled={busy} onChange={(e) => setNewOption(e.target.value)} />
-                  <button type="submit" className="db-ghost" disabled={busy || !newOption.trim()}><Plus size={13} aria-hidden="true" /> Add option</button>
+                  <button type="submit" className="db-ghost" disabled={busy || !newOption.trim()}><Plus size={14} aria-hidden="true" /> Add option</button>
                 </form>
                 {hiddenOptions.length > 0 && (
                   <ul className="db-option-list" aria-label="Deleted options">
@@ -424,7 +424,7 @@ export function PropertyEditor({ propertyKey, field, tag, rows, onClose, onConve
 
             <section className="db-settings" aria-label="Delete">
               {deleting === null ? (
-                <button type="button" className="db-ghost" style={{ color: "var(--color-danger)", justifySelf: "start" }} disabled={busy} onClick={() => setDeleting("keep")}><Trash2 size={13} aria-hidden="true" /> Delete property…</button>
+                <button type="button" className="db-ghost" style={{ color: "var(--color-danger)", justifySelf: "start" }} disabled={busy} onClick={() => setDeleting("keep")}><Trash2 size={14} aria-hidden="true" /> Delete property…</button>
               ) : (
                 <div role="group" aria-label="Delete property" className="db-plan">
                   <p>Deleting hides “{def.label}” on every <code>#{tag}</code> page, view and filter. What should happen to its values?</p>

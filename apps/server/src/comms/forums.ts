@@ -288,6 +288,7 @@ export function mergeForumThreads(): number {
         // Notifications already sent, Omni notes closed, search hits: now the forum's.
         db.prepare(`INSERT OR IGNORE INTO comms_notify_log (thread_id, message_id, at) SELECT ?, message_id, at FROM comms_notify_log WHERE thread_id = ?`).run(ft, old);
         db.prepare(`INSERT OR IGNORE INTO comms_omni_dismissed (thread_id, turn_id, at) SELECT ?, turn_id, at FROM comms_omni_dismissed WHERE thread_id = ?`).run(ft, old);
+        db.prepare(`UPDATE comms_omni_links SET comms_thread_id = ? WHERE comms_thread_id = ?`).run(ft, old);
         db.prepare(`UPDATE comms_search_rows SET thread_id = ? WHERE thread_id = ?`).run(ft, old);
         db.prepare(`UPDATE comms_search_media SET thread_id = ? WHERE thread_id = ?`).run(ft, old);
         // The topic's cached window stays (it IS the topic's cache); its messages now name the forum + topic.

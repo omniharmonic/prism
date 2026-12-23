@@ -657,7 +657,7 @@ function FilesPicker({ anchor, open, def, value, noteId, onClose, onPick }: {
         <ul>
           {files.map((f) => (
             <li key={f.url}>
-              {isImageFileName(f.name) ? <img className="db-file-thumb" src={f.url} alt="" /> : <Paperclip size={13} aria-hidden="true" />}
+              {isImageFileName(f.name) ? <img className="db-file-thumb" src={f.url} alt="" /> : <Paperclip size={14} aria-hidden="true" />}
               <button type="button" className="db-file-name focus-ring" onClick={() => void downloadOwnAttachment(serverFetch, f.url, f.name).catch(() => setErr("Couldn’t download this file."))}>{f.name}</button>
               <button type="button" className="db-opt-remove" aria-label={`Remove ${f.name}`} disabled={busy}
                 onClick={() => { const rest = files.filter((x) => x.url !== f.url).map((x) => fileRef(x.name, x.url)); void onPick(rest.length ? rest : null); }}>
@@ -670,7 +670,7 @@ function FilesPicker({ anchor, open, def, value, noteId, onClose, onPick }: {
           <>
             <input ref={input} type="file" multiple hidden aria-label={`Upload to ${def.label}`} onChange={(e) => void add(e.target.files)} />
             <button type="button" className="db-files-upload focus-ring" disabled={busy} onClick={() => input.current?.click()}>
-              <Upload size={13} aria-hidden="true" /> {busy ? "Uploading…" : "Upload a file"}
+              <Upload size={14} aria-hidden="true" /> {busy ? "Uploading…" : "Upload a file"}
             </button>
           </>
         ) : <p className="db-empty">Uploading isn’t available here.</p>}

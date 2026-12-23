@@ -49,7 +49,7 @@ export function TagView({ tag }: TagViewProps) {
               {tag}
             </h1>
             <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-              {isLoading ? "Loading..." : `${notes?.length ?? 0} notes`}
+              {isLoading ? "Loading…" : `${notes?.length ?? 0} notes`}
             </p>
           </div>
           <OpenAsDatabaseButton tag={tag} />
@@ -84,9 +84,9 @@ export function TagView({ tag }: TagViewProps) {
                 <button
                   key={note.id}
                   onClick={() => handleOpenNote(note)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left hover:bg-[var(--glass-hover)] transition-colors group"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-control text-left hover:bg-[var(--glass-hover)] transition-colors group"
                 >
-                  <Icon size={15} style={{ color: "var(--text-muted)" }} />
+                  <Icon size={16} style={{ color: "var(--text-muted)" }} />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm truncate" style={{ color: "var(--text-primary)" }}>
                       {title}

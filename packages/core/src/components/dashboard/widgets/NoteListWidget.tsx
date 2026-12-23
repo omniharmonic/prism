@@ -57,9 +57,9 @@ export function NoteListWidget({ filter }: NoteListWidgetProps) {
           <button
             key={note.id}
             onClick={() => handleOpen(note as Note)}
-            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left hover:bg-[var(--glass-hover)] transition-colors"
+            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-control text-sm text-left hover:bg-[var(--glass-hover)] transition-colors"
           >
-            <FileText size={13} style={{ color: "var(--text-muted)" }} />
+            <FileText size={14} style={{ color: "var(--text-muted)" }} />
             <span className="flex-1 truncate" style={{ color: "var(--text-primary)" }}>
               {title}
             </span>

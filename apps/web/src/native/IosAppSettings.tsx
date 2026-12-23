@@ -35,7 +35,7 @@ const card = {
   borderRadius: 10,
   padding: 16,
   marginBottom: 16,
-  background: "var(--glass-bg)",
+  background: "var(--glass)",
 } as const;
 const heading = { fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 10 } as const;
 const help = { fontSize: 12.5, color: "var(--text-muted)", margin: "8px 0 0", lineHeight: 1.5 } as const;

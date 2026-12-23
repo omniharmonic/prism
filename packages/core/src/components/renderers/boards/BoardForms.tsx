@@ -55,13 +55,13 @@ function Dialog({
           aria-label="Close"
           disabled={busy}
           onClick={onClose}
-          className="grid size-control place-items-center rounded-lg hover:bg-[var(--glass-hover)]"
+          className="grid size-control place-items-center rounded-control hover:bg-[var(--glass-hover)]"
         >
           <X size={18} />
         </button>
       </header>
       {error && (
-        <p role="alert" className="mb-3 text-sm text-[var(--color-error)]">
+        <p role="alert" className="mb-3 text-sm text-[var(--color-danger)]">
           {error}
         </p>
       )}
@@ -273,7 +273,7 @@ export function BoardSettings({
             </select>
           </Field>
           {validation && (
-            <p role="alert" className="text-sm text-[var(--color-error)]">
+            <p role="alert" className="text-sm text-[var(--color-danger)]">
               {validation}
             </p>
           )}

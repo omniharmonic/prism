@@ -141,50 +141,50 @@ export function usePageMenuItems(
     {
       id: "favorite",
       label: isFav ? "Remove from Favorites" : "Add to Favorites",
-      icon: <Star size={15} fill={isFav ? "var(--color-accent)" : "none"} />,
+      icon: <Star size={16} fill={isFav ? "var(--color-accent)" : "none"} />,
       onClick: run(() => toggleFavorite({ id: page.id, title: page.title, type: "document" })),
     },
     ...(opts.sheet && sharing?.getAccess
-      ? [{ id: "share", label: "Share", icon: <Share2 size={15} />, onClick: run(() => openSharingDialog(page.id)) }]
+      ? [{ id: "share", label: "Share", icon: <Share2 size={16} />, onClick: run(() => openSharingDialog(page.id)) }]
       : []),
     // "Open in new tab" (NP-SB-07 / NP-PG-07). Another page: a tab behind the one
     // being read. The page already in front: a second browser tab on the same page
     // (the native app has one window, so it is not offered there).
     ...(!isActive
-      ? [{ id: "open-new-tab", label: "Open in new tab", icon: <ExternalLink size={15} />, onClick: run(() => openInNewTab(page.id, page.title, inferContentType(subject as Note))) }]
+      ? [{ id: "open-new-tab", label: "Open in new tab", icon: <ExternalLink size={16} />, onClick: run(() => openInNewTab(page.id, page.title, inferContentType(subject as Note))) }]
       : !native && !opts.sheet
-        ? [{ id: "open-new-tab", label: "Open in new tab", icon: <ExternalLink size={15} />, onClick: run(() => { window.open(pageLink(page.id), "_blank", "noopener"); }) }]
+        ? [{ id: "open-new-tab", label: "Open in new tab", icon: <ExternalLink size={16} />, onClick: run(() => { window.open(pageLink(page.id), "_blank", "noopener"); }) }]
         : []),
     {
       id: "add-inside",
       label: "Add a page inside",
-      icon: <FilePlus size={15} />,
+      icon: <FilePlus size={16} />,
       disabled: !subject.path || !!protectedReason,
       onClick: run(() => usePagesUI.getState().openCreate({ folder: subject.path ?? "" })),
     },
-    ...(opts.onRename ? [{ id: "rename", label: "Rename", icon: <Pencil size={15} />, disabled: !!protectedReason || !canEdit, onClick: run(opts.onRename) }] : []),
-    { id: "duplicate", label: "Duplicate", icon: <Copy size={15} />, disabled: !!protectedReason, onClick: run(() => void actions.duplicate(page)) },
+    ...(opts.onRename ? [{ id: "rename", label: "Rename", icon: <Pencil size={16} />, disabled: !!protectedReason || !canEdit, onClick: run(opts.onRename) }] : []),
+    { id: "duplicate", label: "Duplicate", icon: <Copy size={16} />, disabled: !!protectedReason, onClick: run(() => void actions.duplicate(page)) },
     ...(canTemplate
-      ? [{ id: "save-template", label: "Save as template", icon: <LayoutTemplate size={15} />, disabled: !!protectedReason, detail: protectedReason ?? undefined, onClick: run(() => void actions.saveAsTemplate(page)) }]
+      ? [{ id: "save-template", label: "Save as template", icon: <LayoutTemplate size={16} />, disabled: !!protectedReason, detail: protectedReason ?? undefined, onClick: run(() => void actions.saveAsTemplate(page)) }]
       : []),
     {
       id: "move",
       label: "Move to…",
-      icon: <FolderInput size={15} />,
+      icon: <FolderInput size={16} />,
       disabled: !!protectedReason,
       detail: protectedReason ?? undefined,
       onClick: run(() => usePagesUI.getState().openMove({ ...page, path: subject.path ?? page.path })),
     },
-    { id: "copy-link", label: "Copy link", icon: <Link2 size={15} />, startsGroup: true, onClick: run(() => void actions.copyLink(page)) },
+    { id: "copy-link", label: "Copy link", icon: <Link2 size={16} />, startsGroup: true, onClick: run(() => void actions.copyLink(page)) },
     // NP-ED-22: find in page without a keyboard (the open page's editor answers).
-    ...(activeNoteId === page.id ? [{ id: "find-in-page", label: "Find in page", icon: <Search size={15} />, onClick: run(() => { setTimeout(requestFindInPage, 60); }) }] : []),
+    ...(activeNoteId === page.id ? [{ id: "find-in-page", label: "Find in page", icon: <Search size={16} />, onClick: run(() => { setTimeout(requestFindInPage, 60); }) }] : []),
     // Expand / collapse all toggles (⌘⌥T): view state of THIS device's open page, nothing is saved.
-    ...(activeNoteId === page.id && toggles.total ? [{ id: "toggle-all", label: toggles.closed ? "Expand all toggles" : "Collapse all toggles", icon: toggles.closed ? <ChevronsUpDown size={15} /> : <ChevronsDownUp size={15} />, onClick: run(() => { setAllToggles(toggles.closed > 0, pageEditor()); }) }] : []),
+    ...(activeNoteId === page.id && toggles.total ? [{ id: "toggle-all", label: toggles.closed ? "Expand all toggles" : "Collapse all toggles", icon: toggles.closed ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />, onClick: run(() => { setAllToggles(toggles.closed > 0, pageEditor()); }) }] : []),
     ...(canEdit && note
       ? [{
           id: "lock",
           label: locked ? "Unlock page" : "Lock page",
-          icon: locked ? <LockOpen size={15} /> : <Lock size={15} />,
+          icon: locked ? <LockOpen size={16} /> : <Lock size={16} />,
           onClick: run(() => void actions.toggleLock(note)),
         }]
       : []),
@@ -192,7 +192,7 @@ export function usePageMenuItems(
       ? [{
           id: "offline",
           label: offline.available ? "Remove offline copy" : "Make available offline",
-          icon: offline.available ? <CloudOff size={15} /> : <CloudDownload size={15} />,
+          icon: offline.available ? <CloudOff size={16} /> : <CloudDownload size={16} />,
           detail: offline.available ? "Available offline on this device" : undefined,
           onClick: run(offline.toggle),
         }]
@@ -201,7 +201,7 @@ export function usePageMenuItems(
       ? (["sans", "serif", "mono"] as const).map((font, i) => ({
           id: `font-${font}`,
           label: font === "sans" ? "Default font" : font === "serif" ? "Serif font" : "Mono font",
-          icon: docFont === font ? <Check size={15} /> : <Type size={15} />,
+          icon: docFont === font ? <Check size={16} /> : <Type size={16} />,
           startsGroup: i === 0,
           detail: docFont === font ? "Current" : undefined,
           group: "font" as const,
@@ -212,8 +212,8 @@ export function usePageMenuItems(
       : []),
     ...(canEdit && note && !locked && activeNoteId === page.id
       ? [
-          { id: "small-text", label: "Small text", icon: style.small ? <Check size={15} /> : <Type size={15} />, detail: style.small ? "On" : undefined, group: "layout" as const, on: !!style.small, startsGroup: !(docFontSetter && activeNoteId === page.id), onClick: run(() => void actions.setPageStyle(note, { small: !style.small })) },
-          { id: "full-width", label: "Full width", icon: style.full ? <Check size={15} /> : <MoveHorizontal size={15} />, detail: style.full ? "On" : undefined, group: "layout" as const, on: !!style.full, onClick: run(() => void actions.setPageStyle(note, { full: !style.full })) },
+          { id: "small-text", label: "Small text", icon: style.small ? <Check size={16} /> : <Type size={16} />, detail: style.small ? "On" : undefined, group: "layout" as const, on: !!style.small, startsGroup: !(docFontSetter && activeNoteId === page.id), onClick: run(() => void actions.setPageStyle(note, { small: !style.small })) },
+          { id: "full-width", label: "Full width", icon: style.full ? <Check size={16} /> : <MoveHorizontal size={16} />, detail: style.full ? "On" : undefined, group: "layout" as const, on: !!style.full, onClick: run(() => void actions.setPageStyle(note, { full: !style.full })) },
         ]
       : []),
     // The "Notifications" group: the current level is ticked; choosing another saves it.
@@ -221,22 +221,22 @@ export function usePageMenuItems(
       ? PAGE_NOTIFICATION_LEVELS.map((l, i) => ({
           id: `notify-${l.id}`,
           label: `Notify me: ${l.label.charAt(0).toLowerCase()}${l.label.slice(1)}`,
-          icon: notify.level === l.id ? <Check size={15} /> : pageLevelIcon(l.id),
+          icon: notify.level === l.id ? <Check size={16} /> : pageLevelIcon(l.id),
           startsGroup: i === 0,
           detail: l.hint,
           hint: [notify.level === l.id ? "Current" : "", l.id === "none" ? "Mentions of you and assignments still arrive" : ""].filter(Boolean).join(" · ") || undefined,
           onClick: run(() => { if (notify.level !== l.id) notify.set(l.id); }),
         }))
       : []),
-    { id: "export-md", label: "Export as Markdown", icon: <FileDown size={15} />, group: "export" as const, short: "Markdown", startsGroup: true, onClick: run(() => void actions.exportPage(page, "markdown")) },
-    { id: "export-html", label: "Export as HTML", icon: <FileDown size={15} />, group: "export" as const, short: "HTML", onClick: run(() => void actions.exportPage(page, "html")) },
+    { id: "export-md", label: "Export as Markdown", icon: <FileDown size={16} />, group: "export" as const, short: "Markdown", startsGroup: true, onClick: run(() => void actions.exportPage(page, "markdown")) },
+    { id: "export-html", label: "Export as HTML", icon: <FileDown size={16} />, group: "export" as const, short: "HTML", onClick: run(() => void actions.exportPage(page, "html")) },
     // Wave 3A: sub-pages + images as a ZIP, PDF via print (components/import-export).
-    { id: "export-more", label: "Export…", icon: <FileDown size={15} />, detail: "Sub-pages, images, PDF", group: "export" as const, short: "More…", onClick: run(() => useTransferUI.getState().openExport({ scope: "page", page: { id: page.id, title: page.title, path: subject.path ?? page.path } })) },
-    ...(activeNoteId === page.id ? [{ id: "print", label: "Print", icon: <Printer size={15} />, onClick: run(printCurrentPage) }] : []),
+    { id: "export-more", label: "Export…", icon: <FileDown size={16} />, detail: "Sub-pages, images, PDF", group: "export" as const, short: "More…", onClick: run(() => useTransferUI.getState().openExport({ scope: "page", page: { id: page.id, title: page.title, path: subject.path ?? page.path } })) },
+    ...(activeNoteId === page.id ? [{ id: "print", label: "Print", icon: <Printer size={16} />, onClick: run(printCurrentPage) }] : []),
     {
       id: "history",
       label: "Version history",
-      icon: <History size={15} />,
+      icon: <History size={16} />,
       onClick: run(() => {
         const ui = useUIStore.getState();
         ui.openTab(page.id, page.title, "document");
@@ -248,7 +248,7 @@ export function usePageMenuItems(
       ? ([["summarize", "Summarize page"], ["draft", "Draft with agent…"], ["transform", "Transform with agent…"]] as Array<[PageAgentKind, string]>).map(([kind, label], i) => ({
           id: `agent-${kind}`,
           label,
-          icon: <Sparkles size={15} />,
+          icon: <Sparkles size={16} />,
           startsGroup: i === 0,
           disabled: !online,
           detail: online ? undefined : "You’re offline",
@@ -259,7 +259,7 @@ export function usePageMenuItems(
     {
       id: "trash",
       label: "Move to Trash",
-      icon: <Trash2 size={15} />,
+      icon: <Trash2 size={16} />,
       danger: true,
       startsGroup: true,
       disabled: !!protectedReason,
@@ -271,7 +271,7 @@ export function usePageMenuItems(
       ? [{
           id: "agent",
           label: "Agent",
-          icon: <Bot size={15} />,
+          icon: <Bot size={16} />,
           startsGroup: true,
           onClick: run(() => onPage(() => {
             const ui = useUIStore.getState();

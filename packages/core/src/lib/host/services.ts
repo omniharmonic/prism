@@ -263,7 +263,44 @@ export interface SearchIndexHost {
   pause(id: string): Promise<SearchIndexJob>;
   resume(id: string): Promise<SearchIndexJob>;
 }
+export interface CleanupRun {
+  id: string; rule: string; kind: "manual" | "nightly" | "restore" | "purge"; state: "running" | "done" | "stopped" | "failed";
+  total: number; done: number; failed: number; startedAt: number; finishedAt: number | null; error: string | null;
+}
+/** What a clean-up rule takes. A tag that is neither in `tags` nor in `okTags` keeps a note. */
+export interface CleanupRuleDef {
+  name: string; tags: string[]; match: "any" | "all"; folder: string | null; days: number;
+  okTags: string[]; keepLinked: boolean; keepProject: boolean;
+}
+export interface CleanupRuleStatus extends CleanupRuleDef {
+  id: string; enabled: boolean;
+  /** Its first run was started by hand, so the nights take over. */
+  started: boolean; inTrash: number; lastRun: CleanupRun | null;
+}
+export interface CleanupStatus {
+  trashDays: number; maxPerNight: number; maxDays: number; running: CleanupRun | null; rules: CleanupRuleStatus[];
+  /** Ready-made rules that are not in use. */
+  suggestions: Array<CleanupRuleDef & { id: string }>;
+}
+export interface CleanupList { count: number; offset: number; more: boolean; items: Array<{ id: string; path: string; title: string; at: string }> }
+export interface CleanupPreview extends CleanupList { kept: Record<string, number>; otherTags: Record<string, number> }
+export interface CleanupHost {
+  status(): Promise<CleanupStatus>;
+  /** Every tag a rule can be about, the most used first. */
+  tags(): Promise<{ tags: Array<{ tag: string; count: number }> }>;
+  /** What a rule, saved or not, would move. Looking is what allows turning it on. */
+  preview(rule: CleanupRuleDef, offset?: number): Promise<CleanupPreview>;
+  create(rule: CleanupRuleDef & { id?: string; enabled: boolean }): Promise<{ id: string; status: CleanupStatus }>;
+  setRule(id: string, rule: CleanupRuleDef & { enabled: boolean }): Promise<CleanupStatus>;
+  remove(id: string): Promise<CleanupStatus>;
+  run(id: string): Promise<CleanupStatus>;
+  stop(): Promise<CleanupStatus>;
+  trash(id: string, offset?: number): Promise<CleanupList>;
+  restore(p: { noteId: string } | { rule: string }): Promise<CleanupStatus>;
+}
 export interface HostServices {
+  /** Vault clean-up rules (server owner only; everything is off until turned on). */
+  cleanup?: CleanupHost;
   /** Admin search health and durable per-vault rebuild controls. */
   searchIndex?: SearchIndexHost;
   /** GitHub folder sync on the server (`/api/sync/github/*`). */
@@ -366,6 +403,18 @@ export function createHttpHostServices(opts: HttpHostServicesOptions): HostServi
   };
 
   return {
+    cleanup: {
+      status: () => call("GET", "/api/cleanup/status"),
+      tags: () => call("GET", "/api/cleanup/tags"),
+      preview: (rule, offset = 0) => call("POST", "/api/cleanup/preview", { ...rule, offset }),
+      create: (rule) => call("POST", "/api/cleanup/rules", rule),
+      setRule: (id, rule) => call("PUT", `/api/cleanup/rules/${enc(id)}`, rule),
+      remove: (id) => call("DELETE", `/api/cleanup/rules/${enc(id)}`, {}),
+      run: (rule) => call("POST", `/api/cleanup/rules/${enc(rule)}/run`, {}),
+      stop: () => call("POST", "/api/cleanup/stop", {}),
+      trash: (rule, offset = 0) => call("GET", `/api/cleanup/rules/${enc(rule)}/trash?offset=${offset}`),
+      restore: (p) => call("POST", "/api/cleanup/restore", p),
+    },
     searchIndex: {
       status: () => call("GET", "/api/index/status"),
       start: () => call("POST", "/api/index/jobs"),

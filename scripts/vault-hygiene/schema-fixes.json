@@ -259,6 +259,14 @@
       "from": { "type": "string", "enum": ["raw", "cleaned", "processed"], "default": "raw" },
       "to": { "type": "string", "description": "Processing lifecycle", "enum": ["raw", "cleaned", "processed", "enriched", "confirmed"], "default": "raw" },
       "reason": "438 meeting notes hold confirmed (written by the retired desktop calendar sync before it moved to event_status) and 5 hold enriched; declaring both stops the warning without rewriting a note."
+    },
+    {
+      "id": "person-relationship-type",
+      "tag": "person",
+      "field": "relationship_type",
+      "from": { "type": "string", "enum": ["contact", "collaborator", "stakeholder", "advisor", "funder"] },
+      "to": { "type": "string", "description": "Relationship to the vault's owner: contact (neutral, the default), collaborator (shared work), stakeholder, advisor, funder, partner, family, close (close friend), friend, community (known through a community, not direct work). Enum order matters: Parachute default-fills omitted schema'd enum fields with the FIRST value, so the neutral 'contact' leads — an auto-created person stub must never default to 'collaborator' (it inflates triage importance boosts). Message triage boosts collaborator and stakeholder only.", "enum": ["contact", "collaborator", "stakeholder", "advisor", "funder", "family", "close", "friend", "community", "partner"] },
+      "reason": "Owner-approved closeness scheme (2026-12-01): family / close / friend / community, plus partner, which notes already use. Values are appended so 'contact' stays the default. No note is rewritten."
     }
   ]
 }

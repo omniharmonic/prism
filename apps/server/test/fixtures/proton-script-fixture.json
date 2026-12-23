@@ -1,7 +1,7 @@
 {
- "generatedWith": "proton_mail.py parse_message/note_content/note_path, Python 3.9.6, TZ=America/Edmonton",
+ "generatedWith": "proton_mail.py parse_message/note_content/note_path, Python 3.9.6, TZ=America/Boise",
  "account": "inbox@example.test",
- "timezone": "America/Edmonton",
+ "timezone": "America/Boise",
  "messages": [
   {
    "name": "plain-direct",

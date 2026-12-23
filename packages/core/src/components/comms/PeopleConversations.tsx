@@ -246,7 +246,7 @@ export function PersonTimeline({
                     </div>
                   )}
                     <button type="button" className="prism-timeline-item focus-ring" data-kind={item.kind} data-platform={item.platform} data-unread={item.unread || undefined} onClick={() => onOpen(item)}>
-                      <span className="prism-timeline-icon" aria-hidden="true"><Icon size={15} /></span>
+                      <span className="prism-timeline-icon" aria-hidden="true"><Icon size={16} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="prism-row-name block truncate">{item.title}</span>
                         <span className="prism-person-sources">

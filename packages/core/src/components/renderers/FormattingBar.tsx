@@ -51,7 +51,7 @@ export function FormattingBar({ children, reviewControls, navigation, status, tr
       <div className="document-formatting-navigation">{navigation}{commands && <button type="button" className="document-formatting-toggle focus-ring" aria-expanded={open} aria-controls={id}
         onMouseDown={event => event.preventDefault()}
         onClick={() => setExpanded(!open)}>
-        <CaseSensitive size={17} aria-hidden="true" /> <span>Formatting</span> <ChevronDown size={13} aria-hidden="true" />
+        <CaseSensitive size={18} aria-hidden="true" /> <span>Formatting</span> <ChevronDown size={14} aria-hidden="true" />
       </button>}</div>
       {reviewControls && <div className="document-review-controls">{reviewControls}</div>}
       {trailing && <div className="document-chrome-trailing">{trailing}</div>}

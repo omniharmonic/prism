@@ -164,3 +164,28 @@ test("a Telegram forum topic room names its forum (bridgev2 m.bridge channel.id 
   // No parent section (an older bridge): still a topic, the name is unknown.
   assert.deepEqual(roomMetaFromState(bridge("channel:42:3"), [], []).forum, { key: "telegram:channel:42", name: null, avatar: null, topicId: "3" });
 });
+
+// 2026-12-01: mautrix-telegram (bridgev2) types its DMs ("dm", channel `user:<id>`) and leaves a
+// group untyped (channel `chat:<id>`). A small group of the owner + two people used to fall to the
+// member-count guess (≤ 2 others = DM) and was shown as a DM titled after one of them, a duplicate
+// next to that person's real DM.
+test("telegram bridgev2: an untyped chat:/channel: portal is a group, a user: portal a DM", () => {
+  const tg = (channelId: string, extra: Record<string, unknown> = {}) => [{
+    type: "m.bridge", state_key: "x", content: {
+      protocol: { id: "telegram", displayname: "Telegram" },
+      channel: { id: channelId, displayname: "Garden Club" }, ...extra,
+    },
+  }] as never[];
+  const me = "@telegram_100:x";
+  const small = [me, "@telegram_201:x", "@telegram_202:x", "@telegrambot:x"];
+  assert.equal(roomMetaFromState(tg("chat:5000001"), small, [me]).kind, "group");
+  assert.equal(roomMetaFromState(tg("channel:5000002"), small, [me]).kind, "group");
+  // A group with one other member left is still a group.
+  assert.equal(roomMetaFromState(tg("chat:5000003"), [me, "@telegram_201:x"], [me]).kind, "group");
+  // The bridge's explicit type still wins, and an untyped user: portal is a DM.
+  assert.equal(roomMetaFromState(tg("user:201", { "com.beeper.room_type": "dm" }), [me, "@telegram_201:x"], [me]).kind, "dm");
+  assert.equal(roomMetaFromState(tg("user:201"), [me, "@telegram_201:x"], [me]).kind, "dm");
+  // A legacy portal (numeric channel id, no type) keeps the member-count rule.
+  assert.equal(roomMetaFromState(tg("-1009"), [me, "@telegram_201:x"], [me]).kind, "dm");
+  assert.equal(roomMetaFromState(tg("-1009"), small, [me]).kind, "dm");
+});

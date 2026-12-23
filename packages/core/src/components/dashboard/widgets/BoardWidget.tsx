@@ -84,7 +84,7 @@ export function BoardWidget({ config }: BoardWidgetProps) {
               <button
                 key={note.id}
                 onClick={() => handleOpen(note)}
-                className="w-full text-left p-2 rounded-md transition-colors hover:bg-[var(--glass-hover)]"
+                className="w-full text-left p-2 rounded-control transition-colors hover:bg-[var(--glass-hover)]"
                 style={{
                   background: "var(--bg-surface)",
                   border: "1px solid var(--glass-border)",

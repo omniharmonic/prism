@@ -79,7 +79,7 @@ export function CollabToolbar({
         justifyContent: "center",
         width: 32,
         height: 32,
-        borderRadius: 7,
+        borderRadius: "var(--radius-md)",
         border: "none",
         cursor: "pointer",
         transition: "background 120ms, color 120ms",
@@ -116,7 +116,7 @@ export function CollabToolbar({
               <span className="document-mode-chip"><PencilLine size={14} aria-hidden="true" />{suggesting ? "Suggesting" : "Editing"}</span>
             </button>
           ) : suggesting ? (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600, color: "#22c55e", padding: "0 6px" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "var(--text-sm)", fontWeight: 600, color: "#22c55e", padding: "0 6px" }}>
               <PencilLine size={14} /> Suggesting
             </span>
           ) : null}
@@ -125,10 +125,10 @@ export function CollabToolbar({
             <>
               {/* Labelled: a bare green tick and red cross did not say they act on EVERY suggestion. */}
               <button type="button" className="document-review-all" title="Accept all suggestions" aria-label="Accept all suggestions" onMouseDown={(e) => e.preventDefault()} onClick={() => c().acceptAllSuggestions().run()}>
-                <Check size={15} color="var(--color-success)" aria-hidden="true" /> <span>Accept all</span>
+                <Check size={16} color="var(--color-success)" aria-hidden="true" /> <span>Accept all</span>
               </button>
               <button type="button" className="document-review-all" title="Reject all suggestions" aria-label="Reject all suggestions" onMouseDown={(e) => e.preventDefault()} onClick={() => c().rejectAllSuggestions().run()}>
-                <X size={15} color="var(--color-danger)" aria-hidden="true" /> <span>Reject all</span>
+                <X size={16} color="var(--color-danger)" aria-hidden="true" /> <span>Reject all</span>
               </button>
             </>
           )}

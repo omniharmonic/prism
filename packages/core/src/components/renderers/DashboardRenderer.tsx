@@ -171,11 +171,11 @@ export default function DashboardRenderer({ note, onMetadataChange, readOnly }: 
                   editable && editMode ? (
                     <button
                       onClick={() => setEditorWidget(widget)}
-                      className="p-1 rounded hover:bg-[var(--glass-hover)] transition-colors"
+                      className="p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
                       style={{ color: "var(--text-muted)" }}
                       title="Edit widget"
                     >
-                      <Pencil size={13} />
+                      <Pencil size={14} />
                     </button>
                   ) : undefined
                 }

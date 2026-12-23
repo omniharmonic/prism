@@ -95,6 +95,11 @@ describe("comms naming: resolveTitle", () => {
 });
 
 describe("comms naming: previewText", () => {
+  it("a system line in a group is not prefixed with the sender's name (it names them already)", () => {
+    const m = msg({ system: { kind: "leave", text: "Alice Example left the conversation" } } as Partial<Message>);
+    assert.equal(previewText(m, "Alice", true), "Alice Example left the conversation");
+    assert.equal(previewText(msg({ text: "hi" }), "Alice", true), "Alice: hi");
+  });
   it("tapback quotes truncate at 24 code points", () => {
     const m = msg({ text: "Dinner at 7 works for everyone here" });
     assert.equal(previewText(m, "Sam", false, "❤️"), "Sam loved “Dinner at 7 works for ev…”");

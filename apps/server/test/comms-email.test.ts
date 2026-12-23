@@ -21,9 +21,11 @@ import { setEmailNoteReaderForTests } from "../src/routes/comms";
 import { setParticipantsReaderForTests, addressesIn } from "../src/omni/recipients";
 import { setProtonSpawnerForTests, protonSendArgs } from "../src/omni/proton-send";
 import { consumeSendGrant, emailSendDigest } from "../src/omni/send-grant";
-import { getApproval, type ApprovalKind } from "../src/omni/approvals";
+import { createApproval, getApproval, type ApprovalKind } from "../src/omni/approvals";
+import { setOmniExecutorForTests } from "../src/routes/omni";
+import { setPersonSourceForTests } from "../src/comms/people";
 import { auditRows, resetOmniStoreForTests } from "../src/omni/store";
-import { resetDb, makeSession, sessionCookie } from "./helpers";
+import { resetDb, makeSession, sessionCookie, deviceAuth } from "./helpers";
 
 const OWNER = config.ownerEmail; // owner@test.local — also the account the notes arrived at
 const ENV = ["COMMS_ENABLED", "COMMS_SEND_ENABLED", "COMMS_EMAIL_ENABLED", "COMMS_EMAIL_SEND_ENABLED", "OMNI_ENABLED", "OMNI_PROTON_SEND", "OMNI_EXECUTORS"] as const;
@@ -65,6 +67,11 @@ beforeEach(() => {
   people = {};
   setEmailNoteReaderForTests(async (id) => notes.find((n) => n.id === id) ?? null);
   setEmailSendForTests({ readNote: async (id) => notes.find((n) => n.id === id) ?? null, exec: null });
+  // Person notes come from the same `people` map the projection links by.
+  setPersonSourceForTests(async (_v, id) => {
+    const p = Object.values(people).find((x) => x.id === id);
+    return p ? ({ id: p.id, path: `vault/people/${p.name}`, tags: ["person"], metadata: { name: p.name }, createdAt: "", updatedAt: "" } as unknown as Note) : null;
+  });
   setParticipantsReaderForTests(async (id) => {
     const n = notes.find((x) => x.id === id);
     return n ? { addresses: addressesIn(n.metadata ?? {}), hasCc: true } : null;
@@ -77,6 +84,8 @@ afterEach(() => {
   setEmailSendForTests({ exec: null });
   setParticipantsReaderForTests(null);
   setProtonSpawnerForTests(null);
+  setOmniExecutorForTests(null);
+  setPersonSourceForTests(null);
 });
 
 const device = () => ({ authorization: `Bearer ${issueDeviceToken(OWNER, "Comms (test)", "comms-native").token}` });
@@ -231,6 +240,28 @@ test("projection: a quiet re-run appends no thread.updated; a new message in a k
   const kinds = (db.prepare(`SELECT kind FROM comms_events WHERE id > ?`).all(n0) as { kind: string }[]).map((r) => r.kind);
   assert.ok(kinds.includes("message.created"));
   assert.ok(kinds.includes("thread.updated"));
+});
+
+test("projection: the first email of a NEW thread is message.created once the projection has run before", async () => {
+  // The notifier acts only on message.created: without it a brand-new email thread never notifies.
+  notes = [email({ from: "Ann <ann@x.test>", threadId: "t", at: Date.now() - 60_000 })];
+  await projectEmail(deps());
+  const n0 = (db.prepare(`SELECT COUNT(*) AS n FROM comms_events`).get() as { n: number }).n;
+  notes.push(email({ from: "Bob <bob@x.test>", threadId: "fresh", at: Date.now(), body: "New thread" }));
+  await projectEmail(deps());
+  const created = db.prepare(`SELECT payload_json FROM comms_events WHERE id > ? AND kind = 'message.created'`).all(n0) as { payload_json: string }[];
+  assert.equal(created.length, 1);
+  assert.match(created[0]!.payload_json, /New thread/);
+});
+
+test("projection: a first-ever projection (empty store) emits no message.created, and old mail in a new thread stays quiet", async () => {
+  notes = [email({ from: "Ann <ann@x.test>", threadId: "t", at: Date.now() }), email({ from: "Cy <cy@x.test>", threadId: "u", at: Date.now() })];
+  await projectEmail(deps());
+  assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM comms_events WHERE kind = 'message.created'`).get() as { n: number }).n, 0);
+  // A thread that (re)appears with only days-old mail is not news.
+  notes.push(email({ from: "Dee <dee@x.test>", threadId: "old", at: Date.now() - 3 * 86_400_000 }));
+  await projectEmail(deps());
+  assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM comms_events WHERE kind = 'message.created'`).get() as { n: number }).n, 0);
 });
 
 // ── read routes ─────────────────────────────────────────────────────────────
@@ -560,4 +591,73 @@ test("projection: an empty or sharply shrunk listing removes nothing (a vault mi
   notes = all.slice(0, 9);
   assert.equal((await projectEmail(deps())).removed, 1, "an ordinary pass removes what is really gone");
   assert.equal(emailThreads().length, 9);
+});
+
+// ── an email Omni sent (Approve & Send in the Omni app) shows in Comms too ──────────────────────
+
+const omniDecide = (id: string, digest: string, decision: "send" | "cancel", key: string) =>
+  createApp().request(`/api/omni/approvals/${id}/decision`, { method: "POST", headers: { ...J, ...deviceAuth(OWNER), "idempotency-key": key }, body: JSON.stringify({ decision, digest }) });
+const omniReply = (body: string) => createApproval({
+  owner: OWNER, threadId: null, kind: "email-reply", ttlMs: 60_000,
+  payload: { noteId: "m1", expectTo: ["ann@x.test"], cc: ["bob@x.test"], body, subject: "Re: Plan", inReplyTo: "<m1@mail.example.test>", references: "<t> <m1@mail.example.test>" },
+});
+
+test("omni send: an email-reply approved in the Omni app shows in its Comms conversation (the vault syncs INBOX only)", async () => {
+  const th = await setupThread();
+  let runs = 0;
+  setOmniExecutorForTests(async () => (runs++, { status: "sent", detail: { executor: "proton-send", exitCode: 0, messageId: "<omni1@mail.test>" } }));
+  const a = omniReply("Thursday works — see you then.");
+  const r = await omniDecide(a.id, a.digest, "send", "omni-send-0001");
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.equal(runs, 1);
+  const m = await getJ(`/api/comms/threads/${th}/messages`);
+  const mine = m.body.messages.at(-1);
+  assert.equal(mine.sender.isSelf, true);
+  assert.equal(mine.body.plain, "Thursday works — see you then.");
+  assert.equal(mine.email.subject, "Re: Plan");
+  assert.deepEqual([mine.email.to, mine.email.cc], [["ann@x.test"], ["bob@x.test"]]);
+  assert.equal(getThread(th)!.lastMessage!.isSelf, true);
+  // A replay of the decision records nothing twice.
+  assert.equal((await omniDecide(a.id, a.digest, "send", "omni-send-0001")).status, 200);
+  assert.equal((db.prepare(`SELECT COUNT(*) FROM comms_email_sent`).pluck().get() as number), 1);
+});
+
+test("omni send: a new email approved in the Omni app starts its Comms conversation; a refused one shows nothing", async () => {
+  setOmniExecutorForTests(async () => ({ status: "failed", detail: { executor: "proton-send", error: "ERROR: refused" } }));
+  const bad = createApproval({ owner: OWNER, threadId: null, kind: "email", ttlMs: 60_000, payload: { to: ["cara@x.test"], subject: "Hello", body: "Not sent." } });
+  assert.equal((await omniDecide(bad.id, bad.digest, "send", "omni-send-0002")).status, 422);
+  assert.equal(emailThreads().length, 0);
+  setOmniExecutorForTests(async () => ({ status: "sent", detail: { executor: "proton-send", exitCode: 0, messageId: "<omni2@mail.test>" } }));
+  const a = createApproval({ owner: OWNER, threadId: null, kind: "email", ttlMs: 60_000, payload: { to: ["cara@x.test"], subject: "Hello", body: "Hi Cara." } });
+  assert.equal((await omniDecide(a.id, a.digest, "send", "omni-send-0003")).status, 200);
+  const threads = emailThreads();
+  assert.equal(threads.length, 1);
+  const m = await getJ(`/api/comms/threads/${threads[0]!.id}/messages`);
+  assert.equal(m.body.messages.length, 1);
+  assert.equal(m.body.messages[0].sender.isSelf, true);
+  assert.equal(m.body.messages[0].email.subject, "Hello");
+});
+
+test("a new email is titled by ITS person, not by another conversation that address is on (Cc on someone else's thread)", async () => {
+  people = { "kim@x.test": { id: "p-kim", name: "Kim Example" }, "ari@x.test": { id: "p-ari", name: "Ari Example" } };
+  // Ari is only ever a Cc on Kim's thread (titled "Kim Example"): he has no conversation of his own.
+  notes = [email({ from: "Kim <kim@x.test>", to: OWNER, cc: "ari@x.test", threadId: "k", at: 1 })];
+  await projectEmail(deps());
+  assert.equal(emailThreads()[0]!.title, "Kim Example");
+  // From the Omni app…
+  setOmniExecutorForTests(async () => ({ status: "sent", detail: { executor: "proton-send", exitCode: 0, messageId: "<omni3@mail.test>" } }));
+  const a = createApproval({ owner: OWNER, threadId: null, kind: "email", ttlMs: 60_000, payload: { to: ["ari@x.test"], subject: "Benchmarks", body: "Hi Ari." } });
+  assert.equal((await omniDecide(a.id, a.digest, "send", "omni-send-0004")).status, 200);
+  const mine = emailThreads().find((t) => t.lastMessage?.subject === "Benchmarks")!;
+  assert.equal(mine.title, "Ari Example");
+  assert.equal(mine.personId, "p-ari");
+  // …and from the Comms composer (the same lookup).
+  setEmailSendForTests({ exec: async () => ({ status: "sent", detail: { messageId: "<n4@mail.test>" } }) });
+  const r = await post(`/api/comms/conversations`, { clientId: crypto.randomUUID(), network: "email", handle: "ari@x.test", subject: "Again", text: "Hello" });
+  const b = (await r.json()) as any;
+  assert.equal(b.thread.title, "Ari Example");
+  // The person note can't be read: the address, never someone else's name.
+  setPersonSourceForTests(async () => { throw new Error("vault down"); });
+  const r2 = await post(`/api/comms/conversations`, { clientId: crypto.randomUUID(), network: "email", handle: "ari@x.test", subject: "Third", text: "Hello" });
+  assert.equal(((await r2.json()) as any).thread.title, "ari@x.test");
 });

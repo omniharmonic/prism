@@ -17,12 +17,22 @@ export interface KokoroWorkerOptions {
   renderMs?: number;
   idleMs?: number;
   restartMs?: number;
+  /** Renders allowed to wait behind the active one. */
+  maxQueued?: number;
+}
+const DEFAULT_IDLE_MS = 3_600_000;
+function defaultIdleMs(): number {
+  const configured = Number(process.env.OMNI_TTS_KOKORO_IDLE_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_IDLE_MS;
 }
 interface Render {
   id: string;
+  text: string;
   resolve: (wav: Buffer) => void;
   reject: (error: Error) => void;
   cleanup: () => void;
+  /** Render-timeout timer; armed when the text is written to the process. */
+  timer?: ReturnType<typeof setTimeout>;
 }
 
 /** Validate the worker's canonical mono 24 kHz PCM16 WAV before returning it. */
@@ -40,12 +50,15 @@ export function validateKokoroWav(value: unknown, frames: unknown, sampleRate: u
   return wav;
 }
 
-/** One isolated process, one render at a time. Never logs speech or worker output. */
+/** One isolated process, one render at a time, with a short FIFO behind it. Never logs speech or worker output. */
 export class KokoroWorker {
   private child?: ChildProcessWithoutNullStreams;
   private ready = false;
   private stopping?: Promise<void>;
   private active?: Render;
+  private readonly queue: Render[] = [];
+  /** Aborted render whose late result line is still owed by the process; its timeout timer stays armed. */
+  private discarding?: { id: string; timer: ReturnType<typeof setTimeout> };
   private buffer = Buffer.alloc(0);
   private startup?: ReturnType<typeof setTimeout>;
   private idle?: ReturnType<typeof setTimeout>;
@@ -59,7 +72,8 @@ export class KokoroWorker {
     this.options = { executable: options.executable ?? process.env.OMNI_TTS_KOKORO_EXECUTABLE,
       cache: options.cache ?? process.env.OMNI_TTS_KOKORO_CACHE,
       startupMs: options.startupMs ?? 45_000, renderMs: options.renderMs ?? 45_000,
-      idleMs: options.idleMs ?? 300_000, restartMs: options.restartMs ?? 1_000 };
+      idleMs: options.idleMs ?? defaultIdleMs(), restartMs: options.restartMs ?? 1_000,
+      maxQueued: Math.max(0, options.maxQueued ?? 1) };
   }
 
   /** Starts warmup opportunistically; metadata requests never wait for model loading. */
@@ -87,7 +101,7 @@ export class KokoroWorker {
       if (this.child !== child) return;
       this.child = undefined; this.ready = false;
       this.clearTimers();
-      if (!this.stopping) this.rejectActive('failed');
+      if (!this.stopping) this.rejectAll('failed');
       this.buffer = Buffer.alloc(0);
       if (!this.stopping) this.backoff();
     });
@@ -112,9 +126,17 @@ export class KokoroWorker {
           this.armIdle();
         } else {
           const active = this.active;
-          if (!active || message.id !== active.id || message.status !== 'ok') throw new Error();
-          const wav = validateKokoroWav(message.wavBase64, message.frames, message.sampleRate);
-          this.active = undefined; this.failures = 0; active.cleanup(); active.resolve(wav); this.armIdle();
+          const discarded = this.discarding;
+          if (discarded && message.id === discarded.id && message.status === 'ok') {
+            // Late result for an aborted render: drop it, free the worker, start the next one.
+            clearTimeout(discarded.timer); this.discarding = undefined; this.failures = 0;
+            this.pump();
+          } else {
+            if (!active || message.id !== active.id || message.status !== 'ok') throw new Error();
+            const wav = validateKokoroWav(message.wavBase64, message.frames, message.sampleRate);
+            this.active = undefined; this.failures = 0; active.cleanup(); active.resolve(wav);
+            this.pump();
+          }
         }
       } catch { void this.stop('failed', true); return; }
     }
@@ -123,24 +145,55 @@ export class KokoroWorker {
   async synthesize(text: string, signal?: AbortSignal): Promise<Buffer> {
     if (typeof text !== 'string' || !text.trim() || text.length > 160) throw new KokoroWorkerError('invalid_text');
     if (signal?.aborted) throw new KokoroWorkerError('aborted');
-    if (this.active || this.stopping) throw new KokoroWorkerError('busy');
+    if (this.stopping) throw new KokoroWorkerError('busy');
     if (!this.warmup() || !this.child) throw new KokoroWorkerError('unavailable');
+    const occupied = Boolean(this.active || this.discarding);
+    if (occupied && this.queue.length >= this.options.maxQueued) throw new KokoroWorkerError('busy');
     clearTimeout(this.idle);
     return new Promise<Buffer>((resolve, reject) => {
-      const id = randomUUID();
-      const onAbort = () => { void this.stop('aborted', false); };
-      const timer = setTimeout(() => { void this.stop('failed', true); }, this.options.renderMs);
-      timer.unref();
-      this.active = { id, resolve, reject, cleanup: () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); } };
+      const render: Render = { id: randomUUID(), text, resolve, reject, cleanup: () => {} };
+      const onAbort = () => this.abort(render);
+      render.cleanup = () => { clearTimeout(render.timer); signal?.removeEventListener('abort', onAbort); };
       signal?.addEventListener('abort', onAbort, { once: true });
-      this.child!.stdin.write(JSON.stringify({ id, text }) + '\n');
+      this.queue.push(render);
+      this.pump();
     });
   }
 
-  private rejectActive(code: 'aborted' | 'failed'): void {
-    const active = this.active;
+  /** Writes the next queued render once the process owes us nothing; arms idle when there is no work. */
+  private pump(): void {
+    if (this.active || this.discarding || this.stopping || !this.ready || !this.child) return;
+    const next = this.queue.shift();
+    if (!next) { this.armIdle(); return; }
+    next.timer = setTimeout(() => { void this.stop('failed', true); }, this.options.renderMs);
+    next.timer.unref();
+    this.active = next;
+    this.child.stdin.write(JSON.stringify({ id: next.id, text: next.text }) + '\n');
+  }
+
+  /** Abort drops only this render's result; the process stays warm. A timeout still restarts it. */
+  private abort(render: Render): void {
+    if (this.active === render) {
+      this.active = undefined;
+      clearTimeout(this.idle);
+      // Keep the render timer armed: if the late result never comes, it restarts the process.
+      if (render.timer) this.discarding = { id: render.id, timer: render.timer };
+      render.reject(new KokoroWorkerError('aborted'));
+      render.cleanup = () => {};
+      return;
+    }
+    const index = this.queue.indexOf(render);
+    if (index < 0) return;
+    this.queue.splice(index, 1);
+    render.cleanup(); render.reject(new KokoroWorkerError('aborted'));
+    if (!this.active && !this.discarding && this.queue.length === 0) this.armIdle();
+  }
+
+  private rejectAll(code: 'aborted' | 'failed'): void {
+    const pending = [this.active, ...this.queue.splice(0)];
     this.active = undefined;
-    active?.cleanup(); active?.reject(new KokoroWorkerError(code));
+    if (this.discarding) { clearTimeout(this.discarding.timer); this.discarding = undefined; }
+    for (const render of pending) { render?.cleanup(); render?.reject(new KokoroWorkerError(code)); }
   }
   private clearTimers(): void { clearTimeout(this.startup); clearTimeout(this.idle); }
   private backoff(): void {
@@ -156,14 +209,14 @@ export class KokoroWorker {
     if (this.stopping) return this.stopping;
     this.ready = false; this.clearTimers();
     const child = this.child;
-    if (!child) { this.rejectActive(code); if (failed) this.backoff(); return Promise.resolve(); }
+    if (!child) { this.rejectAll(code); if (failed) this.backoff(); return Promise.resolve(); }
     // Set stopping before sending a signal. Hold the render promise until close.
     this.stopping = new Promise<void>((resolve) => {
       const kill = setTimeout(() => child.kill('SIGKILL'), 1_000);
       kill.unref();
       child.once('close', () => {
         clearTimeout(kill);
-        this.rejectActive(code);
+        this.rejectAll(code);
         resolve();
       });
     }).finally(() => { this.stopping = undefined; if (failed) this.backoff(); });

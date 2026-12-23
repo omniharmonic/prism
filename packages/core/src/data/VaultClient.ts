@@ -51,7 +51,8 @@ export interface VaultLink {
   targetId: string;
   relationship: string;
   metadata?: unknown;
-  createdAt: string;
+  /** Absent on Parachute 0.9, which does not return it. */
+  createdAt?: string;
 }
 
 export interface VaultNeighborhood {

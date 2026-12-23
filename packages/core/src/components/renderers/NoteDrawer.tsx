@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { leafTitle } from "../../lib/pages/containerTitle";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -75,11 +76,11 @@ function Drawer({ onAddNote, canvasNoteIds, onClose, scope }: Props & { scope: s
       {error && <p role="alert" className="text-sm">{error}</p>}
     </div>
     <div className="min-h-0 flex-1 overflow-auto px-3 pb-4">
-      {notes.isFetching && <p role="status" className="p-3 text-sm">Loading notes…</p>}
+      {notes.isFetching && <LoadingRows label="Loading notes…" className="p-3" />}
       {notes.isError && <div role="alert" className="p-3 text-sm">Notes could not be loaded.<button className={control+" mt-3"} onClick={()=>void notes.refetch()}>Try again</button></div>}
       {filtered.slice(0,limit).map(n=>{ const added=canvasNoteIds.has(n.id); return <div key={n.id} className="prism-canvas-picker-row flex min-h-16 items-center gap-3 rounded-lg px-2 hover:bg-[var(--glass-hover)]">
         <label className="flex min-h-control min-w-control items-center justify-center"><span className="sr-only">Select {title(n)}</span><input type="checkbox" disabled={busy || added} checked={selected.has(n.id)} onChange={()=>setSelected(prev=>{const next=new Set(prev);if(next.has(n.id))next.delete(n.id);else next.add(n.id);return next;})}/></label>
-        <FileText aria-hidden="true" size={17} className="prism-canvas-note-icon"/>
+        <FileText aria-hidden="true" size={18} className="prism-canvas-note-icon"/>
         <button disabled={busy || added} onClick={()=>void add([n.id])} className="focus-ring min-h-control min-w-0 flex-1 py-1.5 text-left disabled:opacity-50"><span className="block truncate text-sm font-medium">{title(n)}</span><span className="block truncate text-xs text-[var(--text-secondary)]">{added ? "On canvas" : n.path || "Add to canvas"}</span></button>
       </div>;})}
       {!notes.isFetching && !notes.isError && !filtered.length && <p className="p-6 text-center text-sm text-[var(--text-secondary)]">No matching notes</p>}

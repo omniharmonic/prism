@@ -196,7 +196,7 @@ export default function WikiTemplate({
         ...(navigation.remaining.length ? [{title: navigation.sections.length ? "More pages" : "", notes: navigation.remaining}] : []),
       ].map((section, i) => <section key={i} style={{marginTop:24}}>
         {section.title && <h2 style={{fontSize:18,fontWeight:600,marginBottom:12}}>{section.title}</h2>}
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:12}}>{section.notes.map(n=><button key={n.id} onClick={()=>onNavigate(n.id)} style={{minWidth:0,minHeight:88,textAlign:"left",border:"1px solid var(--glass-border)",background:"var(--glass)",borderRadius:12,padding:18,color:"var(--text-primary)",cursor:"pointer"}}><span style={{fontWeight:600}}>{n.title}</span><span aria-hidden="true" style={{float:"right",color:"var(--accent)"}}>↗</span></button>)}</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:12}}>{section.notes.map(n=><button key={n.id} onClick={()=>onNavigate(n.id)} style={{minWidth:0,minHeight:88,textAlign:"left",border:"1px solid var(--glass-border)",background:"var(--glass)",borderRadius:12,padding:18,color:"var(--text-primary)",cursor:"pointer"}}><span style={{fontWeight:600}}>{n.title}</span><span aria-hidden="true" style={{float:"right",color:"var(--color-accent)"}}>↗</span></button>)}</div>
       </section>)}</nav>}
     </section>
   ) : null;

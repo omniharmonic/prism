@@ -25,16 +25,16 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   render() {
     if (this.state.error) {
       return (
-        <div role="alert" style={{ padding: 40, background: "var(--bg-base, #0a0a0b)", color: "var(--text-primary, #fff)", minHeight: "100dvh", fontFamily: "Inter, system-ui, sans-serif", boxSizing: "border-box" }}>
+        <div role="alert" style={{ padding: 40, background: "var(--bg-base, #191a1e)", color: "var(--text-primary, #fff)", minHeight: "100dvh", fontFamily: "Inter, system-ui, sans-serif", boxSizing: "border-box" }}>
           <h2 style={{ fontSize: 22, margin: "0 0 8px" }}>Something went wrong</h2>
           <p style={{ margin: "0 0 16px", color: "var(--text-secondary, #aaa)" }}>Reload to continue. Your saved work is safe, and edits to live pages are kept on this device until they sync.</p>
-          <button type="button" onClick={() => window.location.reload()} style={{ minHeight: 44, padding: "10px 18px", borderRadius: 8, border: "1px solid currentColor", background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+          <button type="button" onClick={() => window.location.reload()} style={{ minHeight: 44, padding: "10px 18px", borderRadius: "var(--radius-md)", border: "1px solid currentColor", background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
             Reload Prism
           </button>
           <details style={{ marginTop: 20, color: "var(--text-secondary, #aaa)" }}>
             <summary style={{ cursor: "pointer" }}>Details</summary>
-            <pre style={{ fontSize: 13, marginTop: 12, whiteSpace: "pre-wrap" }}>{this.state.error.message}</pre>
-            <pre style={{ fontSize: 11, marginTop: 8, whiteSpace: "pre-wrap", opacity: 0.8 }}>{this.state.error.stack}</pre>
+            <pre style={{ fontSize: "var(--text-sm)", marginTop: 12, whiteSpace: "pre-wrap" }}>{this.state.error.message}</pre>
+            <pre style={{ fontSize: "var(--text-xs)", marginTop: 8, whiteSpace: "pre-wrap", opacity: 0.8 }}>{this.state.error.stack}</pre>
           </details>
         </div>
       );

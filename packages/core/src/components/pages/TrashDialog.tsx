@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Search, Trash2, X } from "lucide-react";
@@ -83,13 +84,13 @@ export function TrashDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <label className="page-dialog-search">
-          <Search size={15} aria-hidden="true" />
+          <Search size={16} aria-hidden="true" />
           <input ref={input} aria-label="Search the Trash" placeholder="Search pages in Trash…" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         {/* The scroller holds the pull indicator and messages; the LIST holds list items only. */}
         <div className="page-dialog-list" ref={pull.ref} style={{ overflowX: "hidden" }}>
           {pull.indicator}
-          {trash.isLoading && <p className="page-dialog-empty">Loading the Trash…</p>}
+          {trash.isLoading && <LoadingRows label="Loading the Trash…" rows={4} icons className="px-2" />}
           {trash.isError && (
             <div role="alert" className="page-dialog-empty">
               <strong>Couldn’t open the Trash</strong>
@@ -114,7 +115,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }) {
                 <div className="crumb">
                   {(item.path ?? "").replace(/^vault\//, "").split("/").slice(0, -1).join(" / ") || "Workspace"}
                   {item.descendants ? ` · ${item.descendants} page${item.descendants === 1 ? "" : "s"} inside` : ""}
-                  {item.trashedAt ? ` · deleted ${when(item.trashedAt)}` : ""}
+                  {item.trashedAt ? <> · <span style={{ whiteSpace: "nowrap" }}>deleted {when(item.trashedAt)}</span></> : ""}
                 </div>
               </div>
               {confirming === item.id ? (

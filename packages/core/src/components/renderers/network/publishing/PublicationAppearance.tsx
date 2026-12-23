@@ -90,7 +90,7 @@ function LegacyPublicationAppearance({
     >
       <div
         style={{
-          fontSize: 12.5,
+          fontSize: "var(--text-sm)",
           fontWeight: 600,
           color: "var(--text-secondary)",
         }}
@@ -98,7 +98,7 @@ function LegacyPublicationAppearance({
         Appearance
       </div>
       <div
-        style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.45 }}
+        style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", lineHeight: 1.45 }}
       >
         Brand the public site. Any field left blank falls back to the default
         theme.
@@ -152,9 +152,9 @@ function LegacyPublicationAppearance({
             })
           }
           style={{
-            fontSize: 12.5,
+            fontSize: "var(--text-sm)",
             padding: "7px 10px",
-            borderRadius: 8,
+            borderRadius: "var(--radius-md)",
             background: "var(--bg-surface, var(--glass))",
             border: "1px solid var(--glass-border)",
             color: "var(--text-secondary)",
@@ -206,7 +206,7 @@ function ColorField({
 }) {
   return (
     <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+      <span style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)" }}>
         {label}
       </span>
       <input
@@ -220,7 +220,7 @@ function ColorField({
           height: 30,
           padding: 0,
           border: "1px solid var(--glass-border)",
-          borderRadius: 8,
+          borderRadius: "var(--radius-md)",
           background: "transparent",
           cursor: "pointer",
         }}

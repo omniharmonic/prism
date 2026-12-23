@@ -3,6 +3,7 @@ import { isAccessUnavailable, VaultRequestError } from "../../data/VaultClient";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUpdateNote } from "./useParachute";
 import { markDirty, reportSaveFailure } from "../../lib/sync/syncState";
+import { sendWithRebase } from "../../lib/sync/rebase";
 import type { Note } from "../../lib/types";
 
 let autosaveInstances = 0;
@@ -160,24 +161,17 @@ export function useAutoSave(
     const operation = (async () => {
       try {
         if (sourceScope !== undefined && client.scope?.() !== sourceScope) throw new VaultRequestError(403, "Workspace changed before saving.");
-        const send = () => {
-          const base = baseRef.current.base;
-          return mutateAsync({ id: noteId, content, expectedScope: sourceScope, ...(base ? { ifUpdatedAt: base } : {}) });
-        };
-        let saved: Awaited<ReturnType<typeof send>>;
-        try {
-          saved = await send();
-        } catch (error) {
-          // A 409 is a real conflict only if the CONTENT changed underneath. A metadata,
-          // path or tag write (this tab's own icon change, a property set elsewhere) also
-          // moves the revision: ask the server what it holds now, and if it is still
-          // exactly the content this editor is built on, move the base and send once more.
-          if (!(error instanceof VaultRequestError && error.status === 409) || !baseRef.current.base) throw error;
-          const current = await client.getNote(noteId, { fresh: true }).catch(() => null);
-          if (!current || typeof current.updatedAt !== "string" || current.content !== baseRef.current.content || current.updatedAt === baseRef.current.base) throw error;
-          baseRef.current = { ...baseRef.current, base: current.updatedAt };
-          saved = await send();
-        }
+        // A 409 is a real conflict only if the CONTENT changed underneath. A metadata,
+        // path or tag write (this tab's own icon change, a property set elsewhere) also
+        // moves the revision: sendWithRebase asks the server what it holds now and, if it
+        // is still exactly the content the refused save was built on, sends once more.
+        const saved = await sendWithRebase({
+          base: () => baseRef.current,
+          setBase: (base) => { baseRef.current = { ...baseRef.current, base }; },
+          send: (base) => mutateAsync({ id: noteId, content, expectedScope: sourceScope, ...(base ? { ifUpdatedAt: base } : {}) }),
+          reread: () => client.getNote(noteId, { fresh: true }),
+          isConflict: (error) => error instanceof VaultRequestError && error.status === 409,
+        });
         // A confirmed write moves the base to the revision it produced. A write that
         // was only QUEUED (offline / behind other queued rows) has no revision yet:
         // the base stays, and the host maps it once its own delivery is confirmed.

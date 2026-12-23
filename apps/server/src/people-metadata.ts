@@ -119,12 +119,18 @@ export function addKeyPatch(note: Note, key: IdentityKey | NameKey, display?: st
   }
   if (mine.strong.some((k) => k.kind === key.kind && k.value === key.value)) return none;
   switch (key.kind) {
-    case "email":
-      return channel("email", appendValues(ch.email, [normalizeEmailKey(key.value)], ci, true));
+    case "email": {
+      // The canonical shape (2026-12-01): every address in `emails`, the primary in `email`.
+      const e = normalizeEmailKey(key.value);
+      const next = appendValues(md.emails, [e], ci, true);
+      if (next === undefined) return none;
+      if (next === "skip") return { patch: null, skipped: "emails" };
+      return { patch: { emails: next, ...(shapeOf(md.email) === "absent" ? { email: e } : {}) }, skipped: null };
+    }
     case "matrix":
-      return channel("matrix", appendValues(ch.matrix, [key.value], ci));
+      return channel("matrix", appendValues(ch.matrix, [key.value], ci, true));
     case "telegram":
-      return channel("telegram", appendValues(ch.telegram, [key.value.startsWith("@") ? key.value : `telegram_${key.value}`], ci));
+      return channel("telegram", appendValues(ch.telegram, [key.value.startsWith("@") ? key.value : `telegram_${key.value}`], ci, true));
     case "phone": {
       if (shapeOf(md.phone) === "absent") return { patch: { phone: `+${key.value}` }, skipped: null };
       return channel("phone", appendValues(ch.phone, [`+${key.value}`], (a, b) => normalizePhone(a) === normalizePhone(b)));
@@ -178,8 +184,17 @@ export function unionIdentities(canonical: Note, secondary: Note): MergeUnion {
     channels[k] = next;
   };
 
-  // Addresses, from every field shape on the secondary → channels.email.
-  setChannel("email", personKeys(secondary).strong.filter((k) => k.kind === "email" && !hasKey(k)).map((k) => k.value), ci, "email", true);
+  // Addresses, from every field shape on the secondary → `emails` (+ `email` when the canonical has none).
+  const freshEmails = personKeys(secondary).strong.filter((k) => k.kind === "email" && !hasKey(k)).map((k) => k.value);
+  if (freshEmails.length) {
+    const next = appendValues(cm.emails, freshEmails, ci, true);
+    if (next === "skip") skipped.push("emails");
+    else if (next !== undefined) {
+      patch.emails = next;
+      count("email", lenOf(next) - lenOf(cm.emails));
+      if (shapeOf(cm.email) === "absent") patch.email = freshEmails[0];
+    }
+  }
 
   // Matrix + bridge ids, channel by channel. A Matrix-shaped id is new when the
   // canonical claims none of its keys (wherever it stores them).
@@ -196,7 +211,7 @@ export function unionIdentities(canonical: Note, secondary: Note): MergeUnion {
       const keys = matrixKeys(v);
       return keys.length ? !keys.some(hasKey) : true;
     });
-    setChannel(k, fresh, ci, k === "matrix" ? "matrix" : `channel:${k}`);
+    setChannel(k, fresh, ci, k === "matrix" ? "matrix" : `channel:${k}`, true);
   }
 
   // Telegram: fill an empty top-level field, else keep it beside the existing one.

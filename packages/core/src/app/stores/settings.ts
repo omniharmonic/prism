@@ -200,8 +200,8 @@ export const useSettingsStore = create<SettingsStore>()(
 // class follows `prefers-color-scheme`, live. `apps/web/public/theme-boot.js` sets the same
 // class before first paint (keep the two in step: storage key, colours, the rule).
 
-/** `<meta name="theme-color">` per theme = the page background (index.html's first-paint rule). */
-export const THEME_COLORS: Record<EffectiveTheme, string> = { dark: "#0a0a0b", light: "#f4f4f6" };
+/** `<meta name="theme-color">` per theme = --bg-base (workspace.css) = index.html's first paint: the boot screen, the browser bar and the app are one colour, so nothing flashes at start. */
+export const THEME_COLORS: Record<EffectiveTheme, string> = { dark: "#191a1e", light: "#ffffff" };
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /** The OS colour scheme. No answer (old webview, tests without matchMedia) → dark, the old default. */

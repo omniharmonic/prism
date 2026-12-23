@@ -61,7 +61,7 @@ function ChildPageRow({ node, selected }: NodeViewProps) {
         onClick={open}
       >
         <span className="prism-child-page-icon" aria-hidden="true">
-          {icon ? icon : state === "missing" ? <Lock size={15} /> : state === "deleted" ? <Trash2 size={15} /> : <FileText size={16} />}
+          {icon ? icon : state === "missing" ? <Lock size={16} /> : state === "deleted" ? <Trash2 size={16} /> : <FileText size={16} />}
         </span>
         <span className="prism-child-page-title">{title}</span>
       </button>

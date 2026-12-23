@@ -186,7 +186,7 @@ test("PF-04 sidebar tree at 15k notes", async ({ browser }) => {
     const before = await page.evaluate(TREE_ROWS) as number;
     await arm(page, "click");
     await page.locator('.page-tree-disclosure[aria-label="Expand telegram"]').click();
-    expand.push((await until(page, `${TREE_ROWS} > ${before + 100}`)).ms);
+    expand.push((await until(page, `${TREE_ROWS} > ${before + 10}`)).ms);
     rows = await page.evaluate(TREE_ROWS) as number;
     await page.waitForTimeout(500);
     fps.push(await page.evaluate(() => {

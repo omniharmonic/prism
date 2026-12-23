@@ -271,13 +271,13 @@ export function KeyboardToolbar({ editor, force = false, selection, formatting =
       ) : (
         <div className="keyboard-toolbar-row no-scrollbar">
           {reviewRow}
-          {btn("Insert block", <Plus size={19} />, () => {
+          {btn("Insert block", <Plus size={20} />, () => {
             // A new block, then the same "/" menu a keyboard user would type.
             const { $from } = editor.state.selection;
             if ($from.parent.textContent.trim()) chain().enter().insertContent("/").run();
             else chain().insertContent("/").run();
           })}
-          <button type="button" className="keyboard-toolbar-chip focus-ring" aria-label="Turn into" onMouseDown={hold} onClick={() => setPanel("turn")}><Repeat2 size={16} aria-hidden /> Turn into <ChevronDown size={13} aria-hidden /></button>
+          <button type="button" className="keyboard-toolbar-chip focus-ring" aria-label="Turn into" onMouseDown={hold} onClick={() => setPanel("turn")}><Repeat2 size={16} aria-hidden /> Turn into <ChevronDown size={14} aria-hidden /></button>
           {btn("Bold", <Bold size={18} />, () => chain().toggleBold().run(), { active: editor.isActive("bold") })}
           {btn("Italic", <Italic size={18} />, () => chain().toggleItalic().run(), { active: editor.isActive("italic") })}
           {btn("Underline", <Underline size={18} />, () => chain().toggleUnderline().run(), { active: editor.isActive("underline") })}

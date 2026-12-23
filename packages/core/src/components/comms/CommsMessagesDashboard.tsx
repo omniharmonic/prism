@@ -144,8 +144,8 @@ export function CommsMessagesDashboard({
                 : view === "people" && peoplePage.data ? `${peoplePage.data.total} people` : " "}
             </p>
           </div>
-          <button type="button" className="focus-ring flex size-control flex-none items-center justify-center rounded-lg" aria-label="Refresh" title="Refresh" aria-busy={pull.refreshing || undefined} disabled={pull.refreshing} onClick={pull.refresh} style={{ color: "var(--text-secondary)" }}>
-            <RefreshCw size={15} />
+          <button type="button" className="focus-ring flex size-control flex-none items-center justify-center rounded-control" aria-label="Refresh" title="Refresh" aria-busy={pull.refreshing || undefined} disabled={pull.refreshing} onClick={pull.refresh} style={{ color: "var(--text-secondary)" }}>
+            <RefreshCw size={16} />
           </button>
           <div className="prism-message-views" role="group" aria-label="Inbox view">
             {([["chats", "Chats", MessageSquare], ["people", "People", Users], ["email", "Email", Mail]] as const).map(([id, label, Icon]) => (
@@ -155,7 +155,7 @@ export function CommsMessagesDashboard({
             ))}
           </div>
           <div className="prism-message-search flex min-w-0 items-center gap-2 px-3 py-2">
-            <Search size={13} style={{ color: "var(--text-muted)" }} />
+            <Search size={14} style={{ color: "var(--text-muted)" }} />
             <input
               aria-label="Search inbox"
               value={search}

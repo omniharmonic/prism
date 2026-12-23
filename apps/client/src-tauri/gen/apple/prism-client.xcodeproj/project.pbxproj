@@ -35,7 +35,6 @@
 		36BB42171405944C0316C57C /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		38A1078187D388F68EF3A3EB /* commands.rs */ = {isa = PBXFileReference; path = commands.rs; sourceTree = "<group>"; };
 		4DB9564944AB0F6C0C8B966F /* secure_store.rs */ = {isa = PBXFileReference; path = secure_store.rs; sourceTree = "<group>"; };
-		5433D2B0EF39ABCAB59749F9 /* dropfiles.rs */ = {isa = PBXFileReference; path = dropfiles.rs; sourceTree = "<group>"; };
 		5512DA5D1C8E401243AFA253 /* prism-client_iOS.debug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "prism-client_iOS.debug.entitlements"; sourceTree = "<group>"; };
 		61206EA259412CA5CB18C6B3 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
 		6315118036B5BB61CFD31972 /* mobile_cmds.rs */ = {isa = PBXFileReference; path = mobile_cmds.rs; sourceTree = "<group>"; };
@@ -124,7 +123,6 @@
 				BAF6C30AFAF63EEBECD7B2E2 /* capture.rs */,
 				38A1078187D388F68EF3A3EB /* commands.rs */,
 				757A37DDADD9F055F629D27C /* confirm.rs */,
-				5433D2B0EF39ABCAB59749F9 /* dropfiles.rs */,
 				A383C219A590E15C48026CF2 /* export.rs */,
 				CF80ECE72DABF97CC341F1F9 /* host.js */,
 				D60690EC7AC92DD7FA5035DE /* host.rs */,

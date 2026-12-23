@@ -7,7 +7,7 @@ export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 11,
+        fontSize: "var(--text-xs)",
         textTransform: "uppercase",
         letterSpacing: "0.06em",
         fontWeight: 600,
@@ -32,7 +32,7 @@ export function Field({
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <div
         style={{
-          fontSize: 12.5,
+          fontSize: "var(--text-sm)",
           fontWeight: 600,
           color: "var(--text-secondary)",
         }}
@@ -43,7 +43,7 @@ export function Field({
       {hint && (
         <div
           style={{
-            fontSize: 11.5,
+            fontSize: "var(--text-caption)",
             color: "var(--text-muted)",
             lineHeight: 1.45,
           }}
@@ -59,7 +59,7 @@ export function ErrText({ children }: { children: React.ReactNode }) {
   return (
     <div
       role="alert"
-      style={{ fontSize: 11.5, color: "var(--color-danger, #EB5757)" }}
+      style={{ fontSize: "var(--text-caption)", color: "var(--color-danger, #EB5757)" }}
     >
       {children}
     </div>

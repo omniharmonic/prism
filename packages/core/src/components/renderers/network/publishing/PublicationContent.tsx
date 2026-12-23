@@ -163,19 +163,19 @@ export function PublicationContent({
       >
         <div
           style={{
-            fontSize: 12.5,
+            fontSize: "var(--text-sm)",
             fontWeight: 600,
             color: "var(--text-secondary)",
           }}
         >
           Content
         </div>
-        <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+        <span style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
           {notes ? `${includedCount} of ${notes.length} selected` : "loading…"}
         </span>
       </div>
       <div
-        style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.45 }}
+        style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", lineHeight: 1.45 }}
       >
         Uncheck a page to exclude it. Choose the page readers land on first.
         Changes apply when you save.
@@ -194,10 +194,10 @@ export function PublicationContent({
         </p>
       )}
       {loadError && (
-        <div role="alert" className="text-sm text-[var(--color-error)]">
+        <div role="alert" className="text-sm text-[var(--color-danger)]">
           {loadError}
           <button
-            className="ml-2 min-h-control rounded-lg border border-[var(--glass-border)] px-3"
+            className="ml-2 min-h-control rounded-control border border-[var(--glass-border)] px-3"
             onClick={() => setReload((n) => n + 1)}
           >
             Retry preview
@@ -210,7 +210,7 @@ export function PublicationContent({
           maxHeight: 220,
           overflowY: "auto",
           border: "1px solid var(--glass-border)",
-          borderRadius: 10,
+          borderRadius: "var(--radius-md)",
           background: "var(--bg-surface, var(--glass))",
         }}
       >
@@ -218,7 +218,7 @@ export function PublicationContent({
           <div
             style={{
               padding: "12px",
-              fontSize: 12,
+              fontSize: "var(--text-caption)",
               color: "var(--text-muted)",
             }}
           >
@@ -228,7 +228,7 @@ export function PublicationContent({
           <div
             style={{
               padding: "12px",
-              fontSize: 12,
+              fontSize: "var(--text-caption)",
               color: "var(--text-muted)",
             }}
           >
@@ -268,7 +268,7 @@ export function PublicationContent({
                   style={{
                     flex: 1,
                     minWidth: 0,
-                    fontSize: 12.5,
+                    fontSize: "var(--text-sm)",
                     color: "var(--text-secondary)",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -288,7 +288,7 @@ export function PublicationContent({
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 4,
-                    fontSize: 11,
+                    fontSize: "var(--text-xs)",
                     padding: "2px 7px",
                     borderRadius: 999,
                     cursor: isExcluded ? "default" : "pointer",

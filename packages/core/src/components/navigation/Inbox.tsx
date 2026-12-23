@@ -181,7 +181,7 @@ function RoomRow({ room, onClick }: { room: MatrixRoom; onClick: () => void }) {
       style={{ paddingLeft: 28 }}
     >
       <MessageSquare
-        size={13}
+        size={14}
         className="mt-0.5 flex-shrink-0"
         style={{ color: "var(--text-muted)" }}
       />

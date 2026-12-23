@@ -1,19 +1,97 @@
 name: CI
 
+# Lean CI (2026-11-27): this private repository's Actions minutes are billed, so CI runs once per
+# pull request update and once per merge to main — not on every branch push (which also doubled
+# every PR push). Docs-only changes skip CI; the site has its own Pages workflow.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "qa/**"
+      - "**/*.md"
+      - "site/**"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "qa/**"
+      - "**/*.md"
+      - "site/**"
+  workflow_dispatch:
 
 # Cancel superseded runs on the same ref.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Decides what this run needs, so billed minutes go only to code a change can affect.
+  # - A push to main whose tree is identical to a pull request head that already finished a
+  #   pull_request run skips everything: that exact code was just tested.
+  # - Browser fixtures run only when their inputs change: they start only the web app (vite
+  #   --mode fixture) and import apps/web, packages/core and apps/server/test/fixtures/parity-blocks.
+  #   Editing this workflow does not count, so CI-only changes don't pay ~220 browser minutes.
+  # Anything it can't determine (manual runs, a new branch, an API error, a >300-file compare)
+  # falls back to running everything.
+  changes:
+    name: what to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      browser: ${{ steps.decide.outputs.browser }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -uo pipefail
+          all() { echo "run=true" >> "$GITHUB_OUTPUT"; echo "browser=true" >> "$GITHUB_OUTPUT"; echo "$1"; exit 0; }
+          files=""
+          if [ "$EVENT" = push ]; then
+            head=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].head.sha // empty' 2>/dev/null) || head=""
+            if [ -n "$head" ]; then
+              t1=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.tree.sha 2>/dev/null) || t1=""
+              t2=$(gh api "repos/$REPO/commits/$head" --jq .commit.tree.sha 2>/dev/null) || t2=""
+              tested=$(gh api "repos/$REPO/actions/runs?head_sha=$head&event=pull_request&status=completed" \
+                --jq '[.workflow_runs[] | select(.name == "CI" and .conclusion != "cancelled")] | length' 2>/dev/null) || tested=0
+              if [ -n "$t1" ] && [ "$t1" = "$t2" ] && [ "${tested:-0}" -gt 0 ]; then
+                echo "run=false" >> "$GITHUB_OUTPUT"; echo "browser=false" >> "$GITHUB_OUTPUT"
+                echo "Skipping: tree $t1 is identical to PR head $head, already tested by a pull_request run."
+                exit 0
+              fi
+            fi
+            case "$BEFORE" in ""|0000000000000000000000000000000000000000) all "No previous commit: running everything." ;; esac
+            cmp=$(gh api "repos/$REPO/compare/$BEFORE...$SHA" --jq '(.files | length), .files[].filename' 2>/dev/null) || all "Compare failed: running everything."
+            [ "$(head -1 <<<"$cmp")" -ge 300 ] && all "Compare truncated: running everything."
+            files=$(tail -n +2 <<<"$cmp")
+          elif [ "$EVENT" = pull_request ]; then
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' 2>/dev/null) || all "PR file list failed: running everything."
+          else
+            all "Event $EVENT: running everything."
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          if grep -qE '^(apps/web/|packages/core/|apps/server/test/fixtures/parity-blocks|package\.json$|package-lock\.json$)' <<<"$files"; then
+            echo "browser=true" >> "$GITHUB_OUTPUT"; echo "Browser inputs changed: running browser fixtures."
+          else
+            echo "browser=false" >> "$GITHUB_OUTPUT"; echo "No browser inputs changed: skipping browser fixtures."
+          fi
+
   node:
     name: typecheck · test · build
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -48,13 +126,17 @@ jobs:
   e2e-shards:
     # Every fixture test runs without production credentials or vault data.
     # One browser worker per runner preserves the latency checks without CPU contention.
-    # Shards keep the full suite within a useful review cycle; no retries hide failures.
-    name: browser fixtures (${{ matrix.shard }}/16)
+    # Four shards: each shard repeats install/setup and is billed in whole minutes, so 16 shards
+    # cost far more than the tests themselves. No retries hide failures.
+    name: browser fixtures (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -68,7 +150,7 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: apps/web
       - name: Run non-live e2e specs
-        run: npm run test:e2e -w @prism/web -- --grep-invert @live --shard=${{ matrix.shard }}/16 --workers=1
+        run: npm run test:e2e -w @prism/web -- --grep-invert @live --shard=${{ matrix.shard }}/4 --workers=1
       - name: Preserve failure traces
         if: failure()
         uses: actions/upload-artifact@v7
@@ -79,18 +161,28 @@ jobs:
 
   e2e:
     name: e2e toolchain (no vault)
-    needs: e2e-shards
+    needs: [changes, e2e-shards]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Require every browser shard to pass
+      - name: Require every browser shard to pass (or a deliberate skip)
         env:
           RESULT: ${{ needs.e2e-shards.result }}
-        run: test "$RESULT" = success
+          GATE: ${{ needs.changes.result }}
+          BROWSER: ${{ needs.changes.outputs.browser }}
+        run: |
+          if [ "$GATE" = success ] && [ "$BROWSER" = false ] && [ "$RESULT" = skipped ]; then
+            echo "Browser fixtures skipped: no browser inputs changed."; exit 0
+          fi
+          test "$RESULT" = success
 
   rust:
     name: cargo check · test
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Install Tauri Linux system deps

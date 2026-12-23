@@ -24,9 +24,16 @@
 import { forumTopics, isForumThread, resolveThreadRedirect } from "../comms/forums";
 import { apnsApplicationForDevice, apnsEnabled, isApnsToken, isApnsEnvironment, isNotificationPreview, saveApnsToken, removeApnsTokenForDevice } from "../apns";
 import { proposeApproval } from "../omni/propose";
+import { bodyLimit } from "hono/body-limit";
+import { importOmniMedia, importOmniEdit, sendAttachmentToStudio, MediaImportError, MEDIA_MAX_BYTES } from "../omni/media-import";
+import { sendChatPhotoToStudio } from "../comms/photo-to-studio";
 import { proactiveIntake, acknowledgeProactiveIntake } from "../omni/proactive-intake";
 import { Hono, type Context } from "hono";
 import { omniVoiceApi } from "./omni-voice";
+import { omniVoiceHooks } from "./omni-voice-hooks";
+import { omniSearchHooks } from "./omni-search-hooks";
+import { voiceEngineHealth } from "../omni/voice-synthesis";
+import { omniVoiceSetting } from "../omni/voice-settings";
 import { streamSSE } from "hono/streaming";
 import { timingSafeEqual } from "node:crypto";
 import { resolveActor, requestVia } from "../auth/actor";
@@ -56,10 +63,12 @@ import {
   omniAudit,
   threadCards,
   updateThread,
+  setThreadModel,
   lastTurn,
   type ThreadRow,
   type ThreadState,
 } from "../omni/store";
+import { spokenOf, stripSpokenGuidance, stripSpokenPreview, withSpokenGuidance } from "../omni/voice-turn";
 import { cancelTurn, emit, liveTurnCount, notifyTurnEnded, startTurn, stopOrphanedRuns, withNotes } from "../omni/turns";
 import { config } from "../config";
 import { bareToolName } from "../omni/stream";
@@ -88,17 +97,31 @@ import {
 } from "../omni/approvals";
 import { buildToday, buildTasksPage, localDate, validDate, type Dispatch } from "../omni/today";
 import { runProtonSend } from "../omni/proton-send";
+import { echoOmniSentEmail } from "../comms/email-send";
 import { replyRecipientsCheck, warmOriginalRecipients } from "../omni/recipients";
+import { labelRoomIdsIn, warmRoomLabels } from "../omni/room-labels";
+import { isAllowed, modelForAttachments, modelMenu, parseChoice, readsImages, reportUnavailable } from "../omni/models";
+import { autoConfigured, autoDecisionView, autoMenuEntry, autoModelForAttachments, isAuto } from "../omni/auto-model";
+import { UploadError, isImage, attachmentDataUrls, attachmentIdsOf, attachmentViews, deleteUnsentUpload, getUpload, isUploadId, markAttached, receiveUpload, resolveAttachments, splitAttachments, startUploadSweeper, stripAttachmentsPreview, uploadPath, uploadView, withAttachments, type UploadRow } from "../omni/uploads";
+import { createReadStream, existsSync } from "node:fs";
+import { Readable } from "node:stream";
+import { defaultModelEditable, setHermesDefaultModel } from "../omni/default-model";
 import { runTweetSend } from "../omni/tweet-send";
 import { consumeSendGrant } from "../omni/send-grant";
 import { withReplyContext } from "../omni/reply-context";
+import { applySupersede, planSupersede, type SupersedePlan } from "../omni/supersede";
+import { existingChatFor, isNewConversationDraft, newConversationChannel, newConversationOf } from "../comms/omni-new-conversation";
+import { parseHandle } from "../comms/conversations";
+import { DRAFT_MAX_BYTES, DraftAttachmentError, contentDisposition, draftAttachmentIds, draftAttachmentsOf, isDraftAttachmentId, readDraftAttachment, releaseDraftAttachments, stageDraftAttachment, startDraftAttachmentSweeper } from "../omni/draft-attachments";
 import { requestClientId } from "../middleware/client-scope";
-import { COMMS_CLIENT_ID } from "../auth/device";
-import { commsThreadRoom, draftBodyProblem, draftClientId, isCommsDraft, isCommsOmniThread, omniThreadFor } from "../comms/omni";
+import { COMMS_CLIENT_ID, OMNI_CLIENT_ID } from "../auth/device";
+import { clientShowsMedia, DraftMediaGone, draftMediaOf, readDraftMediaBytes } from "../comms/omni-media";
+import { commsDraftChannel, commsThreadRoom, draftBodyProblem, draftClientId, isCommsDraft, isCommsOmniThread, omniThreadFor } from "../comms/omni";
 
 import { DIALS, type InterruptContext } from "../omni/nudge-policy";
 import { priorNudgeSources, resolveNudgeSource, nudgeWeeklyAudit, latestNudgeAudit, FRESHNESS_SUBSYSTEMS, NUDGE_KINDS, upsertNudge, listNudges, getNudge, nudgeAction, nudgeSettings, setNudgeSettings, bindNudgeThread, retireActiveNudges, NUDGE_RETIRE_MIGRATION, type Candidate } from "../omni/nudges";
 import { startNudgeDelivery } from "../omni/nudge-delivery";
+import { startOvernightMedia } from "../omni/overnight-media";
 import { resolveNote, readNoteContent } from "../omni/records";
 import { CardError, cardView, cardsByThread, getCard, startOfLocalDay } from "../omni/cards";
 import { pushSummary } from "../omni/card-push";
@@ -138,6 +161,9 @@ export function mountOmni(app: Hono): void {
   if (omniConfig.enabled()) {
     startNudgeDelivery();
     startThreadIndexer();
+    startUploadSweeper();
+    startDraftAttachmentSweeper();
+    startOvernightMedia();
     try {
       const retired = retireActiveNudges(omniConfig.ownerEmail());
       if (retired) console.log(`[omni] retired ${retired} nudge(s) (${NUDGE_RETIRE_MIGRATION})`);
@@ -188,37 +214,8 @@ const liveActionExecutor: Executor = async ({ kind, payload, approvalId, headers
   }
   return { status: "unknown", detail: out };
 };
-/**
- * An approved Comms reply draft (comms/omni.ts): the SAME route an owner-typed message takes
- * (POST /api/comms/threads/:id/messages), in process, with the decider's own device credential — so
- * every comms send gate applies unchanged (flags, device-only human origin, rate limit, text rules,
- * the live room checks, the send ledger, the `comms.send` audit). The body is the approved payload's,
- * byte for byte; the clientId is derived from the approval (a second attempt is deduped by the ledger).
- * Refused when the conversation's channel is no longer the one the draft was bound to.
- */
-const commsDraftExecutor: Executor = async ({ payload, approvalId, headers }) => {
-  const threadId = resolveThreadRedirect(String(payload.commsThreadId));
-  // A forum draft names its topic; one bound before grouping names only the topic's room.
-  const topic = typeof payload.commsTopicId === "string" ? payload.commsTopicId
-    : isForumThread(threadId) && typeof payload.roomId === "string" ? forumTopics(threadId).find((t) => t.roomId === payload.roomId)?.id ?? null : null;
-  const room = commsThreadRoom(threadId, topic);
-  if (!room || typeof payload.roomId !== "string" || room.roomId !== payload.roomId) return { status: "failed", detail: { error: "target_changed", executor: "comms-send" } };
-  if (typeof payload.body !== "string" || !appRef) return { status: "disabled", detail: { error: "executor_unavailable", executor: "comms-send" } };
-  if (draftBodyProblem(payload.body)) return { status: "failed", detail: { error: "draft_refused", executor: "comms-send" } };
-  let res: Response;
-  try {
-    res = await appRef.request(`/api/comms/threads/${encodeURIComponent(threadId)}/messages`, {
-      method: "POST",
-      headers: { ...headers, "content-type": "application/json" },
-      // A forum draft posts in the topic it was bound to (comms/forums.ts).
-      body: JSON.stringify({ clientId: draftClientId(approvalId), text: payload.body, ...(room.topic ? { topic: room.topic } : {}) }),
-    });
-  } catch {
-    return { status: "unknown", detail: { error: "executor_error", executor: "comms-send" } };
-  }
-  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  const out: Record<string, unknown> = { executor: "comms-send", httpStatus: res.status };
-  for (const k of ["error", "eventId", "maybeSent"]) if (j[k] !== undefined) out[k] = j[k];
+/** Map one comms send route's answer to an outcome (shared by the text and the attachment call). */
+function commsSendOutcome(res: Response, j: Record<string, unknown>, out: Record<string, unknown>): ExecOutcome {
   if (res.ok && typeof j.eventId === "string") return { status: "sent", detail: out };
   // Refused before anything was attempted (switched off, rate limited): the draft stays pending.
   if ((res.status === 403 && j.error === "send_disabled") || (res.status === 404 && j.error === "comms_disabled") || res.status === 429) {
@@ -228,11 +225,167 @@ const commsDraftExecutor: Executor = async ({ payload, approvalId, headers }) =>
   if (res.status >= 400 && res.status < 500) return { status: "failed", detail: out };
   if (res.status === 502 && j.maybeSent === false) return { status: "failed", detail: out };
   return { status: "unknown", detail: out };
+}
+async function commsSendDetail(res: Response): Promise<{ j: Record<string, unknown>; out: Record<string, unknown> }> {
+  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const out: Record<string, unknown> = { executor: "comms-send", httpStatus: res.status };
+  for (const k of ["error", "eventId", "maybeSent"]) if (j[k] !== undefined) out[k] = j[k];
+  return { j, out };
+}
+
+/**
+ * An approved Comms reply draft (comms/omni.ts): the SAME route an owner-typed message takes
+ * (POST /api/comms/threads/:id/messages), in process, with the decider's own device credential — so
+ * every comms send gate applies unchanged (flags, device-only human origin, rate limit, text rules,
+ * the live room checks, the send ledger, the `comms.send` audit). The body is the approved payload's,
+ * byte for byte; the clientId is derived from the approval (a second attempt is deduped by the ledger).
+ * Refused when the conversation's channel is no longer the one the draft was bound to.
+ *
+ * A draft carrying media (comms/omni-media.ts) posts the approved file first through the attachment
+ * route (POST …/attachments, clientId derived from `approvalId:media`), then the caption as a text
+ * message. The file is re-read and re-hashed first; a changed or vanished file sends nothing.
+ */
+export const commsDraftExecutor: Executor = async ({ payload, approvalId, headers }) => {
+  const threadId = resolveThreadRedirect(String(payload.commsThreadId));
+  // A forum draft names its topic; one bound before grouping names only the topic's room.
+  const topic = typeof payload.commsTopicId === "string" ? payload.commsTopicId
+    : isForumThread(threadId) && typeof payload.roomId === "string" ? forumTopics(threadId).find((t) => t.roomId === payload.roomId)?.id ?? null : null;
+  const room = commsThreadRoom(threadId, topic);
+  if (!room || typeof payload.roomId !== "string" || room.roomId !== payload.roomId) return { status: "failed", detail: { error: "target_changed", executor: "comms-send" } };
+  const media = draftMediaOf(payload);
+  // A media-only draft has no body key; a text draft without one is not sendable.
+  const body = typeof payload.body === "string" ? payload.body : media ? "" : null;
+  if (body === null || !appRef) return { status: "disabled", detail: { error: "executor_unavailable", executor: "comms-send" } };
+  if ((body !== "" || !media) && draftBodyProblem(body)) return { status: "failed", detail: { error: "draft_refused", executor: "comms-send" } };
+  const base = `/api/comms/threads/${encodeURIComponent(threadId)}`;
+
+  // An email conversation: the SAME route a reply he types in Comms takes, with the To / Cc / Subject
+  // bound into this draft (comms/omni.ts emailDraftEcho). That route re-reads the email and refuses
+  // (target_changed) if the recipients are no longer these, then sends through proton_send.py with
+  // its own one-time grant.
+  if (room.network === "email") {
+    const echo = payload.email as { to?: unknown; cc?: unknown; subject?: unknown } | undefined;
+    if (media || !echo || !Array.isArray(echo.to) || typeof echo.subject !== "string") return { status: "failed", detail: { error: "target_changed", executor: "comms-send" } };
+    let res: Response;
+    try {
+      res = await appRef.request(`${base}/messages`, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ clientId: draftClientId(approvalId), text: body, email: { to: echo.to, cc: Array.isArray(echo.cc) ? echo.cc : [], subject: echo.subject } }),
+      });
+    } catch {
+      return { status: "unknown", detail: { error: "executor_error", executor: "comms-send" } };
+    }
+    const { j, out } = await commsSendDetail(res);
+    return commsSendOutcome(res, j, out);
+  }
+
+  let mediaEventId: string | undefined;
+  if (media) {
+    let bytes: Buffer;
+    try {
+      bytes = await readDraftMediaBytes(media);
+    } catch (e) {
+      return { status: "failed", detail: { error: e instanceof DraftMediaGone ? "target_changed" : "executor_error", executor: "comms-send" } };
+    }
+    const form = new FormData();
+    form.set("clientId", draftClientId(`${approvalId}:media`));
+    form.set("kind", media.kind);
+    if (media.w && media.h) { form.set("w", String(media.w)); form.set("h", String(media.h)); }
+    if (media.kind === "video" && media.durationMs) form.set("durationMs", String(media.durationMs));
+    form.set("file", new File([new Uint8Array(bytes)], media.name, { type: media.mime }));
+    // The multipart boundary is the request's own: drop any content-type the caller carried.
+    const { "content-type": _ct, "Content-Type": _CT, ...formHeaders } = headers;
+    let res: Response;
+    try {
+      res = await appRef.request(`${base}/attachments${room.topic ? `?topic=${encodeURIComponent(room.topic)}` : ""}`, { method: "POST", headers: formHeaders, body: form });
+    } catch {
+      return { status: "unknown", detail: { error: "executor_error", executor: "comms-send" } };
+    }
+    const { j, out } = await commsSendDetail(res);
+    const r = commsSendOutcome(res, j, out);
+    // Nothing else is sent unless the file went out.
+    if (r.status !== "sent") return r;
+    mediaEventId = String(j.eventId);
+    if (body === "") return { status: "sent", detail: { ...out, mediaEventId, captionSent: false } };
+  }
+
+  let res: Response;
+  try {
+    res = await appRef.request(`${base}/messages`, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      // A forum draft posts in the topic it was bound to (comms/forums.ts).
+      body: JSON.stringify({ clientId: draftClientId(approvalId), text: body, ...(room.topic ? { topic: room.topic } : {}) }),
+    });
+  } catch {
+    // The caption request may have reached the room before it failed.
+    if (mediaEventId) return { status: "sent", detail: { executor: "comms-send", eventId: mediaEventId, mediaEventId, captionSent: false, captionMaybeSent: true, captionError: "executor_error" } };
+    return { status: "unknown", detail: { error: "executor_error", executor: "comms-send" } };
+  }
+  const { j, out } = await commsSendDetail(res);
+  const r = commsSendOutcome(res, j, out);
+  if (!mediaEventId) return r;
+  // The picture is out: whatever happened to the caption, the draft is sent.
+  if (r.status === "sent") return { status: "sent", detail: { ...out, mediaEventId, captionSent: true } };
+  // An unknown caption outcome (5xx, maybeSent) may still have reached the room: say so, so Comms
+  // doesn't ask the owner to type a caption that may already be there.
+  return {
+    status: "sent",
+    detail: {
+      executor: "comms-send", eventId: mediaEventId, mediaEventId, captionSent: false,
+      ...(r.status === "unknown" ? { captionMaybeSent: true } : {}),
+      httpStatus: res.status, captionError: String(j.error ?? `http_${res.status}`),
+    },
+  };
+};
+
+/** Does this Omni build show a Comms reply draft's conversation on its card? `X-Omni-Features` lists tokens. */
+export function omniShowsCommsDrafts(c: Context): boolean {
+  return (c.req.header("x-omni-features") ?? "").split(",").some((t) => t.trim().toLowerCase() === "comms-drafts");
+}
+
+/** Does this Omni build show a new-conversation draft as it must be read (name, the address in full, what the service will do)? */
+export function omniShowsNewConversations(c: Context): boolean {
+  return (c.req.header("x-omni-features") ?? "").split(",").some((t) => t.trim().toLowerCase() === "new-conversation");
+}
+
+/**
+ * An approved NEW iMessage/SMS conversation (comms/omni-new-conversation.ts): the SAME route an
+ * owner-typed first message takes (POST /api/comms/conversations), in process, with the decider's own
+ * device credential, so its gates apply unchanged (flags, device-only human origin, rate limit, text
+ * rules, the send ledger, the `comms.send` audit). The address, the service and the text are the
+ * approved payload's; the clientId is derived from the approval (a second attempt is deduped by the
+ * ledger). If a conversation with that address exists by now the route sends NOTHING and answers
+ * `existing`: the draft fails as `target_changed` instead of opening a second chat.
+ */
+export const newConversationExecutor: Executor = async ({ payload, approvalId, headers }) => {
+  const n = newConversationOf(payload);
+  const out = { executor: "comms-new-conversation" };
+  if (!n || typeof payload.body !== "string" || !appRef) return { status: "disabled", detail: { ...out, error: "executor_unavailable" } };
+  if (draftBodyProblem(payload.body)) return { status: "failed", detail: { ...out, error: "draft_refused" } };
+  let res: Response;
+  try {
+    res = await appRef.request("/api/comms/conversations", {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ clientId: draftClientId(`${approvalId}:new`), handle: n.handle, network: n.network, text: payload.body }),
+    });
+  } catch {
+    return { status: "unknown", detail: { ...out, error: "executor_error" } };
+  }
+  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const detail: Record<string, unknown> = { ...out, httpStatus: res.status };
+  for (const k of ["error", "eventId", "maybeSent", "threadId", "pending"]) if (j[k] !== undefined) detail[k] = j[k];
+  // A conversation with this address appeared since the draft was written: nothing was sent.
+  if (res.ok && j.existing === true) return { status: "failed", detail: { ...detail, error: "target_changed" } };
+  return commsSendOutcome(res, j, detail);
 };
 
 /** Approved emails go to proton_send.py unless OMNI_EMAIL_EXECUTOR=live-actions (option B). */
 const defaultExecutor: Executor = (o) =>
-  isCommsDraft(o) ? commsDraftExecutor(o)
+  isNewConversationDraft(o) ? newConversationExecutor(o)
+    : isCommsDraft(o) ? commsDraftExecutor(o)
     : (o.kind === "email" || o.kind === "email-reply") && omniConfig.emailExecutor() === "proton-send"
     ? runProtonSend(o.kind, o.payload, o.approvalId)
     : o.kind === "tweet" ? runTweetSend(o.payload, o.approvalId) : liveActionExecutor(o);
@@ -273,6 +426,8 @@ const hookAuthorized = (c: Context): boolean => {
 
 /** The one route a SEND SCRIPT calls (send-grant.ts): loopback only; the one-time grant
  *  in the body is its whole credential. It can only consume a grant an executor minted. */
+/** `POST /uploads` (omni/uploads.ts): multipart, device token only. */
+const UPLOAD_PATH = /^(\/api\/omni)?\/uploads$/;
 const GRANT_VERIFY_PATH = /^(\/api\/omni)?\/approvals\/[^/]+\/send-grant\/verify$/;
 
 omniApi.use("*", async (c, next) => {
@@ -289,7 +444,11 @@ omniApi.use("*", async (c, next) => {
   if (via !== "session" && via !== "device") return c.json({ error: "forbidden", detail: "sign in on the device (session or device token)" }, 403);
   const actor = resolveActor(c);
   if (actor.kind !== "user" || actor.email.toLowerCase() !== omniConfig.ownerEmail()) return c.json({ error: "forbidden" }, 403);
-  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+  if (c.req.method === "POST" && UPLOAD_PATH.test(c.req.path)) {
+    // The one route whose body is multipart, which a cross-site form could send with a browser's cookie:
+    // it takes the app's device token only (a bearer no page can attach), so the JSON rule is not needed.
+    if (via !== "device") return c.json({ error: "forbidden", detail: "attachments are uploaded with the app's device token" }, 403);
+  } else if (c.req.method !== "GET" && c.req.method !== "HEAD") {
     const csrf = csrfRefusal(c, via);
     if (csrf) return csrf;
   }
@@ -366,7 +525,8 @@ function threadView(t: ThreadRow | null, s: HermesSession | null, gone = false):
   return {
     id,
     // A name someone chose → the name Hermes' titler gave it → the gateway's cached copy of that.
-    title: t?.title ?? s?.title ?? t?.autoTitle ?? null,
+    // A title that names a Matrix room by its id ("!abc:localhost") shows the room's name instead.
+    title: labelRoomIdsIn(t?.title ?? s?.title ?? t?.autoTitle ?? null),
     state,
     objective: t?.objective ?? null,
     taskNoteId: t?.taskNoteId ?? null,
@@ -377,7 +537,11 @@ function threadView(t: ThreadRow | null, s: HermesSession | null, gone = false):
     nextCheckAt: null,
     waitingOn: null,
     model: s?.model ?? null,
-    preview: s?.preview ?? null,
+    // The model chosen for this conversation in the app (null = Hermes' default); sent on each turn.
+    modelChoice: t?.modelChoice ?? null,
+    // Auto threads: the last routing decision (option, model, reason, whether it is personal-local). Never the text.
+    ...(t?.autoState?.last ? { autoDecision: autoDecisionView(t.autoState) } : {}),
+    preview: typeof s?.preview === "string" ? stripSpokenPreview(stripAttachmentsPreview(s.preview)) : (s?.preview ?? null),
     messageCount: s?.message_count ?? null,
     running,
     lastSeq: t?.eventSeq ?? 0,
@@ -410,6 +574,72 @@ export function resetOmniPresenceForTests(): void {
   presence.clear();
 }
 
+// ── models ──────────────────────────────────────────────────────────────────
+
+/**
+ * The models a conversation may be switched to: `OMNI_MODEL_ALLOWLIST`, each marked available
+ * against Hermes' own inventory (`/api/model/options`). Off (`enabled: false`) without an
+ * allowlist — then Hermes is not asked.
+ */
+omniApi.get("/models", async (c) => {
+  if (!omniConfig.modelAllowlist().length) return c.json({ enabled: false, models: [], hermesDefault: null, defaultEditable: false });
+  try {
+    const options = await hermes.modelOptions();
+    const models = modelMenu(options);
+    reportUnavailable(models);
+    // "Auto" (`omni/auto-model.ts`) leads the list when it is configured; an app renders it like any entry.
+    const auto = autoMenuEntry(options);
+    // `hermesDefaultVision`: can the model a conversation without a choice runs on read an attached picture?
+    // `defaultEditable`: this Hermes has the default-model route (§ Default model); otherwise the reason it is read-only.
+    const editable = await defaultModelEditable();
+    return c.json({
+      enabled: true, models: auto ? [auto, ...models] : models, hermesDefault: options.current, hermesDefaultVision: options.current ? readsImages(options.current) : null,
+      defaultEditable: editable.editable, ...(editable.editable ? {} : { defaultReadOnlyReason: editable.reason }),
+    });
+  } catch (e) {
+    return hermesFailure(c, e);
+  }
+});
+
+/**
+ * Change Hermes' DEFAULT model: what Telegram, scheduled jobs, meetings and every conversation
+ * without its own choice run on (`omni/default-model.ts`). Owner, from a signed-in device, never
+ * an agent. Only an allowlisted model Hermes reports as reachable. The answer's `hermesDefault`
+ * is what Hermes names after the attempt, on success and on failure.
+ */
+omniApi.put("/models/default", async (c) => {
+  const o = humanOrigin(c);
+  if (!o.human) return c.json({ error: "human_origin_required" }, 403);
+  const b = await jsonBody(c);
+  if (!b) return bad(c, "a JSON object body is required");
+  const choice = parseChoice(b);
+  if (!choice) return bad(c, "{provider, model}");
+  // Auto is a per-conversation choice; Hermes' default must be a real model.
+  if (isAuto(choice)) return c.json({ error: "model_not_allowed" }, 400);
+  // The same rule as choosing a model for a conversation (allowlisted, and Hermes can reach it now).
+  const refusal = await modelChoiceRefusal(c, choice);
+  if (refusal) return refusal;
+  const owner = omniConfig.ownerEmail();
+  const by = o.device ? `device ${o.device}` : o.via;
+  const audit = (status: string, error?: string) =>
+    omniAudit({ actor: owner, via: o.via, action: "model.default", digest: null, status, error: error ?? null });
+  try {
+    const editable = await defaultModelEditable();
+    if (!editable.editable) return c.json({ error: "default_model_off", reason: editable.reason }, 409);
+    const r = await setHermesDefaultModel(choice, by);
+    if (!r.ok) {
+      audit("failed", `${r.error}: ${choice.provider}:${choice.model}`);
+      // 409 = the old default is in place (a definite outcome); 500 = it is not, and could not be put back.
+      return c.json({ error: r.error, detail: r.detail, hermesDefault: r.now }, r.error === "default_model_inconsistent" ? 500 : 409);
+    }
+    if (r.changed) audit("ok", `${r.before ? `${r.before.provider}:${r.before.model}` : "none"} -> ${choice.provider}:${choice.model}`);
+    // The menu as Hermes lists it now (the new default marked); the app shows this, not its own guess.
+    return c.json({ changed: r.changed, hermesDefault: r.now, models: modelMenu(await hermes.modelOptions()) });
+  } catch (e) {
+    return hermesFailure(c, e);
+  }
+});
+
 omniApi.get("/version", (c) => c.json({ api: OMNI_API_VERSION, minClient: OMNI_MIN_CLIENT }));
 
 /**
@@ -435,6 +665,8 @@ omniApi.get("/health", async (c) => {
     hooks: { ...hooks, ready: hooks.serviceToken && hooks.trustLocal },
     executors: Object.fromEntries(APPROVAL_KINDS.map((k) => [k, executorFor(k)])),
     runningTurns: liveTurnCount(),
+    // What is already known about the voice engines; asking here never causes a synthesis.
+    voice: await voiceEngineHealth(false),
     checkedAt: new Date().toISOString(),
   });
 });
@@ -454,6 +686,7 @@ omniApi.get("/threads", async (c) => {
     }
   }
   const local = new Map(listThreads(500).map((t) => [t.id, t]));
+  await warmRoomLabels();
   let sessions: HermesSession[] = [];
   let hermesState: "ok" | "unavailable" = "ok";
   // Only a COMPLETE list proves a session is missing; a truncated one (or none) proves nothing.
@@ -521,16 +754,123 @@ function idemKeyOf(c: Context): string | null | false {
   return IDEMPOTENCY_KEY_RE.test(k) ? k : false;
 }
 
+// ── attachments (omni/uploads.ts) ───────────────────────────────────────────
+
+const uploadFailure = (c: Context, e: unknown): Response => {
+  if (e instanceof UploadError) return c.json({ error: e.code, detail: e.message }, e.status);
+  console.error(`[omni] upload: ${(e as Error)?.message}`);
+  return c.json({ error: "internal_error" }, 500);
+};
+
+/**
+ * A turn's attachments, checked and read — or the refusal to answer with. Refused before anything is sent:
+ * an upload that is gone (422 `attachment_not_found`), too many or too much (422 / 413), and a model that
+ * cannot read pictures (422 `model_no_vision`): Hermes would drop the picture and answer as if none was sent.
+ */
+async function turnAttachments(c: Context, ids: string[], thread: Pick<ThreadRow, "modelChoice"> & Partial<Pick<ThreadRow, "autoState">> | null): Promise<{ rows: UploadRow[]; images: string[] } | Response> {
+  if (!ids.length) return { rows: [], images: [] };
+  try {
+    const rows = resolveAttachments(ids);
+    // Only pictures need a model that sees: a document is read by the agent's file tool on any model.
+    const model = !rows.some(isImage)
+      ? null
+      : isAuto(thread?.modelChoice)
+        ? await autoModelForAttachments({ autoState: thread?.autoState ?? null }, () => hermes.modelOptions())
+        : await modelForAttachments(thread, () => hermes.modelOptions());
+    if (model && !readsImages(model)) {
+      return c.json({ error: "model_no_vision", detail: `${model.model} cannot read pictures. Choose another model for this conversation, or remove the picture.`, model }, 422);
+    }
+    return { rows, images: await attachmentDataUrls(rows) };
+  } catch (e) {
+    return uploadFailure(c, e);
+  }
+}
+
+/** One picture or document for a message, as multipart/form-data (the file part's name is free). 201 `{id, name, mime,
+ *  size, kind}` (`kind`: `image` or `file`); 400 not multipart / no file; 413 a picture over 5 MB, a document over 25 MB;
+ *  415 neither a picture by its bytes nor an allowed document by extension and content; 429 a third upload at once. */
+omniApi.post("/uploads", async (c) => {
+  const retry = consumeRateLimit("omni-upload", 60, 60_000);
+  if (retry !== null) {
+    c.header("Retry-After", String(retry));
+    return c.json({ error: "rate_limited", retryAfter: retry }, 429);
+  }
+  try {
+    return c.json(uploadView(await receiveUpload(c.req.raw)), 201);
+  } catch (e) {
+    if (e instanceof UploadError && e.status === 429) c.header("Retry-After", "1");
+    return uploadFailure(c, e);
+  }
+});
+
+/** The picture itself (the app's thumbnails). 404 unknown, removed or expired. */
+omniApi.get("/uploads/:id", (c) => {
+  const id = c.req.param("id") ?? "";
+  const row = isUploadId(id) ? getUpload(id) : null;
+  if (!row || row.expiredAt || !existsSync(uploadPath(row))) return c.json({ error: "not_found", ...(row?.expiredAt ? { expired: true } : {}) }, 404);
+  const body = Readable.toWeb(createReadStream(uploadPath(row))) as unknown as ReadableStream;
+  return new Response(body, {
+    headers: {
+      "Content-Type": row.mime,
+      "Content-Length": String(row.size),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": isImage(row) ? "inline" : "attachment",
+    },
+  });
+});
+
+/** Remove an upload that was not sent. 409 `attached` once it belongs to a message (it expires on its own). */
+omniApi.delete("/uploads/:id", (c) => {
+  const id = c.req.param("id") ?? "";
+  const r = isUploadId(id) ? deleteUnsentUpload(id) : "not_found";
+  if (r === "not_found") return c.json({ error: "not_found" }, 404);
+  if (r === "attached") return c.json({ error: "attached", detail: "this attachment was sent with a message" }, 409);
+  return c.json({ ok: true });
+});
+
+/**
+ * May a conversation be set to this model now? Null = yes. Otherwise the refusal: no allowlist (409
+ * `model_choice_off`), not on it (400 `model_not_allowed`), or on it but Hermes cannot reach it (409
+ * `model_unavailable` + `reason`). One rule for choosing a model in a conversation and for starting one on it.
+ */
+async function modelChoiceRefusal(c: Context, choice: { provider: string; model: string }): Promise<Response | null> {
+  if (!omniConfig.modelAllowlist().length) return c.json({ error: "model_choice_off" }, 409);
+  // Auto: only when routes are configured and the local one (privacy) is reachable now.
+  if (isAuto(choice)) {
+    if (!autoConfigured()) return c.json({ error: "model_not_allowed" }, 400);
+    try {
+      const entry = autoMenuEntry(await hermes.modelOptions());
+      if (!entry?.available) return c.json({ error: "model_unavailable", reason: "auto_local_unavailable" }, 409);
+    } catch (e) {
+      return hermesFailure(c, e);
+    }
+    return null;
+  }
+  if (!isAllowed(choice)) return c.json({ error: "model_not_allowed" }, 400);
+  try {
+    const entry = modelMenu(await hermes.modelOptions()).find((m) => m.provider === choice.provider && m.model === choice.model);
+    if (!entry?.available) return c.json({ error: "model_unavailable", ...(entry?.reason ? { reason: entry.reason } : {}) }, 409);
+  } catch (e) {
+    return hermesFailure(c, e);
+  }
+  return null;
+}
+
 omniApi.post("/threads", async (c) => {
   const b = await jsonBody(c);
   if (!b) return bad(c, "a JSON object body is required");
   const prompt = typeof b.prompt === "string" ? b.prompt.trim() : "";
-  if (!prompt || prompt.length > 100_000) return bad(c, "prompt: 1–100000 characters");
+  const attachmentIds = attachmentIdsOf(b.attachmentIds);
+  if (!attachmentIds) return bad(c, "attachmentIds: up to 9 upload ids");
+  // A message may be attachments alone.
+  if ((!prompt && !attachmentIds.length) || prompt.length > 100_000) return bad(c, "prompt: 1–100000 characters");
   // A title the app sends (a task's name) is the thread's name. Otherwise the thread is named by
   // the agent: Hermes' titler names an untitled session from its first exchange — a title set
   // here would stop it. Until then the first words of the prompt stand in (`auto_title`).
   const chosen = typeof b.title === "string" && b.title.trim() ? b.title.trim().slice(0, 200) : null;
-  const fallback = prompt.replace(/\s+/g, " ").slice(0, 80);
+  const fallback = prompt.replace(/\s+/g, " ").slice(0, 80) || "Attachment";
   const objective = typeof b.objective === "string" ? b.objective.slice(0, 2000) : null;
   const taskNoteId = typeof b.taskNoteId === "string" && NOTE_ID_RE.test(b.taskNoteId) ? b.taskNoteId : b.taskNoteId == null ? null : undefined;
   if (taskNoteId === undefined) return bad(c, "taskNoteId: a note id");
@@ -538,6 +878,19 @@ omniApi.post("/threads", async (c) => {
   if (typeof source !== "string" || !(SOURCES as readonly string[]).includes(source)) return bad(c, `source: ${SOURCES.join("|")}`);
   const ids = noteIdsOf(b.noteIds);
   if (!ids) return bad(c, "noteIds: up to 20 note ids");
+  const spoken = spokenOf(b.spoken);
+  if (spoken === null) return bad(c, "spoken: boolean");
+  // `modelProvider` + `model`: the model this conversation starts on (the New Chat box's chip). Both or
+  // neither; checked like a model chosen in a conversation. Absent = Hermes' default.
+  const startOn = b.modelProvider === undefined && b.model === undefined ? null : parseChoice({ provider: b.modelProvider, model: b.model });
+  if (startOn === undefined) return bad(c, "modelProvider and model: both strings, or neither");
+  if (startOn) {
+    const refused = await modelChoiceRefusal(c, startOn);
+    if (refused) return refused;
+  }
+  // A picture is judged against the model the conversation will run on.
+  const attached = await turnAttachments(c, attachmentIds, startOn ? { modelChoice: startOn } : null);
+  if (attached instanceof Response) return attached;
   const id = newId("omni");
   try {
     await hermes.createSession({ id, ...(chosen ? { title: chosen } : {}) });
@@ -545,7 +898,10 @@ omniApi.post("/threads", async (c) => {
     return hermesFailure(c, e);
   }
   const thread = ensureThread({ id, title: chosen, autoTitle: chosen ? null : fallback, objective, taskNoteId, source });
-  const r = startTurn(id, withNotes(prompt, taskNoteId ? [taskNoteId, ...ids] : ids), null);
+  // Stored before the first turn starts: that turn reads the thread's choice and sends it with the model lock.
+  if (startOn) setThreadModel(id, startOn);
+  const r = startTurn(id, withAttachments(withSpokenGuidance(withNotes(prompt, taskNoteId ? [taskNoteId, ...ids] : ids), spoken), attached.rows), null, attached.images);
+  if ("turn" in r) markAttached(attached.rows, id, r.turn.id);
   if ("turn" in r && humanOrigin(c).human) recordProactiveOwnerTurn(omniConfig.ownerEmail(), id, r.turn.id);
   publishNotice({ type: "thread", id, op: "created" });
   return c.json({ thread: threadView(getThread(id) ?? thread, null), turnId: "turn" in r ? r.turn.id : null }, 201);
@@ -567,7 +923,11 @@ function messageView(m: HermesMessage): Record<string, unknown> | null {
   if (m.role === "assistant" && (!text.trim() || text.trim() === "(empty)")) return null;
   const wake = wakeNotice(m.role, text, m.display_kind);
   if (wake) return { id: m.id ?? null, role: "notice", text: wake.text, at: tsIso(m.timestamp ?? null), wakeKey: wake.key };
-  return { id: m.id ?? null, role: m.role, text, at: tsIso(m.timestamp ?? null) };
+  if (m.role === "assistant") return { id: m.id ?? null, role: m.role, text, at: tsIso(m.timestamp ?? null) };
+  // The owner's words only: the attachments line and the voice guide are for the agent. The attachments the
+  // line names come back as `attachments` (an expired one is marked, so the app can say so).
+  const own = splitAttachments(text);
+  return { id: m.id ?? null, role: m.role, text: stripSpokenGuidance(own.text), at: tsIso(m.timestamp ?? null), ...(own.ids.length ? { attachments: attachmentViews(own.ids) } : {}) };
 }
 /** The transcript for the app. A wake Hermes re-delivered (it retries one it thinks failed)
  *  is shown once: the first delivery is the news, a repeat is noise. */
@@ -595,7 +955,7 @@ omniApi.get("/threads/:id", async (c) => {
   let session: HermesSession;
   let messages: HermesMessage[];
   try {
-    [session, messages] = await Promise.all([hermes.getSession(id), hermes.getMessages(id, { limit: 200 })]);
+    [session, messages] = await Promise.all([hermes.getSession(id), hermes.getMessages(id, { limit: 200 }), warmRoomLabels()]);
   } catch (e) {
     // The gateway still has its row but Hermes has no such session: say so (the app shows
     // "no longer available" and can remove it), still as the documented 404 `not_found`.
@@ -634,11 +994,19 @@ omniApi.patch("/threads/:id", async (c) => {
   if (!id) return c.json({ error: "not_found" }, 404);
   const b = await jsonBody(c);
   if (!b) return bad(c, "a JSON object body is required");
-  const unknown = Object.keys(b).filter((k) => !["title", "pinned", "archived", "state", "unread"].includes(k));
+  const unknown = Object.keys(b).filter((k) => !["title", "pinned", "archived", "state", "unread", "model"].includes(k));
   if (unknown.length) return bad(c, `unsupported fields: ${unknown.join(", ")}`);
   if (b.title !== undefined && (typeof b.title !== "string" || b.title.length > 200)) return bad(c, "title: ≤200 characters");
   for (const f of ["pinned", "archived", "unread"]) if (b[f] !== undefined && typeof b[f] !== "boolean") return bad(c, `${f}: boolean`);
   if (b.state !== undefined && (typeof b.state !== "string" || !(THREAD_STATES as readonly string[]).includes(b.state))) return bad(c, `state: ${THREAD_STATES.join("|")}`);
+  // `model`: this conversation's model, `{provider, model}` from the allowlist, or null for
+  // Hermes' default. Stored here only; Hermes' configuration is never touched.
+  const choice = b.model === undefined ? undefined : parseChoice(b.model);
+  if (b.model !== undefined && choice === undefined) return bad(c, "model: {provider, model} or null");
+  if (choice) {
+    const refused = await modelChoiceRefusal(c, choice);
+    if (refused) return refused;
+  }
   let session: HermesSession | null = null;
   try {
     session = await hermes.getSession(id);
@@ -667,7 +1035,8 @@ omniApi.patch("/threads/:id", async (c) => {
     state: b.state as ThreadState | undefined,
     unread: b.unread === false ? 0 : b.unread === true ? 1 : undefined,
   });
-  return c.json({ thread: threadView(t, session, gone) });
+  const chosen = choice !== undefined && t ? setThreadModel(id, choice) : t;
+  return c.json({ thread: threadView(chosen, session, gone) });
 });
 
 omniApi.post("/threads/:id/turns", async (c) => {
@@ -678,9 +1047,14 @@ omniApi.post("/threads/:id/turns", async (c) => {
   const b = await jsonBody(c);
   if (!b) return bad(c, "a JSON object body is required");
   const text = typeof b.text === "string" ? b.text.trim() : "";
-  if (!text || text.length > 100_000) return bad(c, "text: 1–100000 characters");
+  const attachmentIds = attachmentIdsOf(b.attachmentIds);
+  if (!attachmentIds) return bad(c, "attachmentIds: up to 9 upload ids");
+  // A message may be attachments alone.
+  if ((!text && !attachmentIds.length) || text.length > 100_000) return bad(c, "text: 1–100000 characters");
   const ids = noteIdsOf(b.noteIds);
   if (!ids) return bad(c, "noteIds: up to 20 note ids");
+  const spoken = spokenOf(b.spoken);
+  if (spoken === null) return bad(c, "spoken: boolean");
   if (!getThread(id)) {
     // A Hermes session started elsewhere (Telegram, Buzz, the Hermes desktop): adopt it.
     try {
@@ -692,7 +1066,10 @@ omniApi.post("/threads/:id/turns", async (c) => {
   }
   const preparation = (await proactiveContext(omniConfig.ownerEmail(), id)) + routineContext(omniConfig.ownerEmail(), id);
   const boundSource = getThread(id)?.taskNoteId;
-  const r = startTurn(id, withNotes(text, boundSource ? [...new Set([boundSource, ...ids])] : ids) + preparation, key);
+  const attached = await turnAttachments(c, attachmentIds, getThread(id));
+  if (attached instanceof Response) return attached;
+  const r = startTurn(id, withAttachments(withSpokenGuidance(withNotes(text, boundSource ? [...new Set([boundSource, ...ids])] : ids) + preparation, spoken), attached.rows), key, attached.images);
+  if ("turn" in r) markAttached(attached.rows, id, r.turn.id);
   if ("turn" in r && humanOrigin(c).human) recordProactiveOwnerTurn(omniConfig.ownerEmail(), id, r.turn.id);
   if ("active" in r) return c.json({ error: "conflict", detail: "a turn is already running", turnId: r.active.id }, 409);
   if ("replay" in r) {
@@ -808,13 +1185,14 @@ omniApi.get("/approvals", async (c) => {
   const list = listApprovals(omniConfig.ownerEmail(), (st as ApprovalStatus) ?? null);
   // Who is on each item a pending draft answers, so the app can mark anyone new ("New recipient").
   await warmOriginalRecipients(omniConfig.ownerEmail(), list.filter((a) => a.status === "pending"));
+  await warmRoomLabels();
   return c.json({ approvals: list.map(approvalView) });
 });
 
 omniApi.get("/approvals/:id", async (c) => {
   expireApprovals();
   const a = getApproval(omniConfig.ownerEmail(), c.req.param("id") ?? "");
-  if (a) await warmOriginalRecipients(omniConfig.ownerEmail(), [a]);
+  if (a) await Promise.all([warmOriginalRecipients(omniConfig.ownerEmail(), [a]), warmRoomLabels()]);
   return a ? c.json({ approval: approvalView(a) }) : c.json({ error: "not_found" }, 404);
 });
 
@@ -846,9 +1224,27 @@ omniApi.put("/approvals/:id", async (c) => {
   // A paused tool call is approved as written or not at all: Hermes is holding that exact call.
   if (a.kind === "command") return bad(c, "a command cannot be edited: deny it and ask for another");
   if (SERVER_ONLY_KINDS.includes(a.kind)) return bad(c, "a sign-in request cannot be edited: approve or deny it");
+  // A Comms draft's picture is kept by naming it again ({attachmentId}, re-bound below), never
+  // dropped by an edit: the owner discards the draft instead.
+  const edited = b.payload && typeof b.payload === "object" ? (b.payload as Record<string, unknown>) : null;
+  if (draftMediaOf(a.payload) && edited?.media === undefined) {
+    return c.json({ error: "invalid", detail: "media: this draft's picture can't be removed by editing; discard it instead" }, 400);
+  }
   let v;
+  let addedUploads: string[] = [];
   try {
     v = validatePayload(a.kind, b.payload);
+    // An edit may remove or reorder an email draft's attachments, and ADD files the owner uploaded from this
+    // device (`u_…`, the device-only POST /uploads). A staged copy (`da_…`) must be one this draft already
+    // carries: a copy made for another draft, or staged by a proposer, cannot be pulled in here. Reaching
+    // this line took the owner's device token and human origin (above), so only he adds a file this way.
+    // The facts are bound again from Prism's copies below; an upload is copied into the store there.
+    const had = new Set(draftAttachmentIds(a.payload));
+    const named = ((v.payload.attachments as Array<{ id: string }> | undefined) ?? []).map((x) => x.id);
+    addedUploads = named.filter((x) => isUploadId(x));
+    if (named.some((x) => !isUploadId(x) && !had.has(x))) {
+      return bad(c, "attachments: an edit can keep or remove this draft's attachments and add files uploaded from this device; it cannot name another draft's copy");
+    }
     v = { kind: v.kind, payload: await withReplyContext(v.kind, v.payload) };
   } catch (e) {
     if (e instanceof ApprovalInputError) return bad(c, e.message);
@@ -856,6 +1252,11 @@ omniApi.put("/approvals/:id", async (c) => {
   }
   const next = createApproval({ owner, threadId: a.threadId, kind: v.kind, payload: v.payload, summary: a.summary, ttlMs: omniConfig.approvalTtlMs(), revises: a.id });
   if (!closeApproval(a.id, "revised", o.via, o.device, null, next.id)) return c.json({ error: "already_decided" }, 409);
+  // The copies he removed are deleted now (the ones the new draft still names are kept by it).
+  releaseDraftAttachments(draftAttachmentIds(a.payload));
+  // The uploads he added are in the store now: the upload itself is no longer needed (one that also
+  // belongs to a message stays, with that message).
+  for (const u of addedUploads) deleteUnsentUpload(u);
   relinkApproval(owner, a.id, next.id);
   omniAudit({ actor: owner, via: o.via, action: "approval.edit", approvalId: a.id, threadId: a.threadId, digest: next.digest, status: "ok" });
   publishNotice({ type: "approval", id: next.id, op: "pending", threadId: a.threadId ?? undefined });
@@ -917,6 +1318,8 @@ async function decide(c: Context): Promise<Response> {
   }
   if (decision === "cancel" || decision === "revise") {
     if (!closeApproval(id, decision === "cancel" ? "cancelled" : "revised", o.via, o.device, key)) return c.json({ error: "already_decided" }, 409);
+    // A discarded draft's files are deleted now; one sent back for revision keeps them for the new draft.
+    if (decision === "cancel") releaseDraftAttachments(draftAttachmentIds(a.payload));
     omniAudit({ actor: owner, via: o.via, action: `approval.${decision}`, approvalId: id, threadId: a.threadId, digest, status: "ok" });
     publishNotice({ type: "approval", id, op: decision === "cancel" ? "cancelled" : "revised", threadId: a.threadId ?? undefined });
     let turnId: string | null = null;
@@ -937,19 +1340,73 @@ async function decide(c: Context): Promise<Response> {
     if (a.kind !== "command") cardBookkeeping(owner, id, revising ? "revised" : "cancelled");
     return c.json({ approval: approvalView(getApproval(owner, id)!), turnId });
   }
-  // A Comms draft is approved ONLY in Comms (round 3, ruling 5): that is where the read gate is (every
-  // line on screen before Approve & Send). The Omni app — or any other client — shows "Review in Comms".
-  if (isCommsDraft(a) && requestClientId(c) !== COMMS_CLIENT_ID) {
+  // A Comms draft is approved where the owner provably had the whole of it in front of him (round 3,
+  // ruling 5). In Comms that is the review sheet. In the Omni app (owner request 2026-12-07) it is the
+  // draft card of a build that says it shows the card's conversation block (who, which service, the
+  // last messages) above the full text, and asks for device-owner presence like every Omni send; an
+  // older Omni build, or any other client, still shows "Review in Comms". A picture draft stays
+  // Comms-only: only Comms shows the picture before Approve.
+  if (isCommsDraft(a) && requestClientId(c) !== COMMS_CLIENT_ID
+    && !(requestClientId(c) === OMNI_CLIENT_ID && omniShowsCommsDrafts(c) && !draftMediaOf(a.payload))) {
     omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: "refused", error: "approve_in_comms" });
     return c.json({ error: "approve_in_comms", detail: "Review and approve this reply in Comms." }, 409);
+  }
+  // A NEW conversation is approved only where the exact address is read first: an Omni build that
+  // shows the name Prism knows, the address in full and what the service will do. And never once a
+  // conversation with that address exists (the draft then belongs in it). Both refuse before any claim.
+  if (isNewConversationDraft(a)) {
+    const refuseNew = (error: string, detail: string) => {
+      omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: "refused", error });
+      return c.json({ error, detail }, 409);
+    };
+    if (requestClientId(c) !== OMNI_CLIENT_ID || !omniShowsNewConversations(c)) return refuseNew("update_app", "Update the Omni app to review this new conversation.");
+    const n = newConversationOf(a.payload);
+    const h = n ? parseHandle(n.handle) : null;
+    if (!n || !h || h.value !== n.handle) return refuseNew("draft_refused", "This draft can't be sent: its address is not valid. Discard it.");
+    if (existingChatFor(h, n.network)) return refuseNew("target_changed", "A conversation with this address exists now. Discard this draft; Omni can draft into that conversation.");
+    const problem = draftBodyProblem(a.payload.body);
+    if (problem) return refuseNew("draft_refused", `This draft can't be sent: ${problem}. Discard it.`);
+  }
+  // A picture draft needs a Comms build that can show the picture before Approve (the read gate), and
+  // the file must still be the one the owner approved. Both refuse before anything is claimed.
+  const media = isCommsDraft(a) ? draftMediaOf(a.payload) : null;
+  if (media) {
+    if (!clientShowsMedia(c)) {
+      omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: "refused", error: "update_app" });
+      return c.json({ error: "update_app", detail: "Update Comms to review this picture." }, 409);
+    }
+    try {
+      await readDraftMediaBytes(media);
+    } catch {
+      omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: "refused", error: "target_changed" });
+      return c.json({ error: "target_changed", detail: "The picture or video changed or is gone. Discard this draft." }, 409);
+    }
   }
   // A Comms draft is checked again NOW (length + character policy, review N3): a draft that slipped
   // past the propose-time check (older code, a new path) is refused before anything is claimed.
   if (isCommsDraft(a)) {
-    const problem = draftBodyProblem(a.payload.body);
+    // With a picture the caption is optional (absent or empty = no caption); any caption is checked.
+    const noCaption = !!media && (a.payload.body === undefined || a.payload.body === "");
+    const problem = noCaption ? null : draftBodyProblem(a.payload.body);
     if (problem) {
       omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: "refused", error: "draft_refused" });
       return c.json({ error: "draft_refused", detail: `This draft can't be sent: ${problem}. Discard it.` }, 409);
+    }
+  }
+  // An email draft with files: the app must be a build that shows each file before Approve, and every copy
+  // must still be the bytes this draft's digest names. Both refuse before anything is claimed.
+  if ((a.kind === "email" || a.kind === "email-reply") && a.payload.attachments !== undefined) {
+    const files = draftAttachmentsOf(a.payload);
+    const refuse = (error: string, detail: string): Response => {
+      omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: "refused", error });
+      return c.json({ error, detail }, 409);
+    };
+    if (!clientShowsEmailAttachments(c)) return refuse("update_app", "Update the Omni app to review this draft's attachments.");
+    if (files === null) return refuse("target_changed", "This draft's attachments can't be verified. Discard it and ask for a new draft.");
+    try {
+      for (const f of files) await readDraftAttachment(f);
+    } catch {
+      return refuse("target_changed", "An attachment changed or is gone since this draft was made. Discard it and ask for a new draft.");
     }
   }
   // send: pre-check the executor so a disabled one costs nothing and keeps the approval pending.
@@ -1005,18 +1462,58 @@ async function decide(c: Context): Promise<Response> {
     return c.json({ error: out.detail.error ?? "executor_disabled", executor: exec.name }, 503);
   }
   finishApproval(id, out.status, out.detail);
+  // Sent: its files are deleted. Failed or unknown: they stay (draft-attachments.ts) so a retry sends the same bytes.
+  if (out.status === "sent") releaseDraftAttachments(draftAttachmentIds(a.payload));
   omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: out.status, error: out.status === "sent" ? null : String(out.detail.error ?? "") || null });
   const done = getApproval(owner, id)!;
   publishNotice({ type: "approval", id, op: out.status, threadId: a.threadId ?? undefined });
   if (a.threadId && getThread(a.threadId)) {
     emit(a.threadId, null, { t: "approval", approval: approvalView(done) });
   }
+  // An email Omni sent shows in its Comms conversation too (the vault syncs INBOX only).
+  if (out.status === "sent") await echoOmniSentEmail(done, out.detail);
   // After the audit row and the notice: a real send always gets both, whatever the card does.
   cardBookkeeping(owner, id, out.status);
   return c.json({ approval: approvalView(done) }, out.status === "sent" ? 200 : out.status === "failed" ? 422 : 502);
 }
 omniApi.post("/approvals/:id/decision", decide);
 omniApi.post("/approvals/:id/decide", decide);
+
+/** Does this app build say it shows an email draft's files before Approve? `X-Omni-Features` lists tokens, comma-separated. */
+function clientShowsEmailAttachments(c: Context): boolean {
+  return (c.req.header("x-omni-features") ?? "").split(",").some((t) => t.trim().toLowerCase() === "email-attachments");
+}
+
+/**
+ * One file of an email draft, for the owner to open before he approves: Prism's own copy, the bytes that
+ * would be sent. Only an attachment the approval's payload names is served, and only while it still hashes
+ * to the sha256 in that payload (the digest he approves covers it). 404 unknown / not this draft's / deleted
+ * (the draft was sent or discarded); 409 `target_changed` when the copy is not the approved bytes any more.
+ */
+omniApi.get("/approvals/:id/attachments/:attachmentId", async (c) => {
+  const a = getApproval(omniConfig.ownerEmail(), c.req.param("id") ?? "");
+  const attId = c.req.param("attachmentId") ?? "";
+  const fact = a && isDraftAttachmentId(attId) ? (draftAttachmentsOf(a.payload) ?? []).find((f) => f.id === attId) : undefined;
+  if (!fact) return c.json({ error: "not_found" }, 404);
+  let bytes: Buffer;
+  try {
+    bytes = await readDraftAttachment(fact);
+  } catch {
+    const live = a!.status === "pending" || a!.status === "approved";
+    return live ? c.json({ error: "target_changed", detail: "This attachment changed or is gone. Discard the draft." }, 409) : c.json({ error: "not_found", detail: "This draft's files were deleted when it was decided." }, 404);
+  }
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      "Content-Type": fact.mime,
+      "Content-Length": String(bytes.length),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": contentDisposition(fact.name),
+      "X-Attachment-Sha256": fact.sha256,
+    },
+  });
+});
 
 /**
  * A send script, launched by an executor above, proves it was: it presents the one-time
@@ -1218,6 +1715,34 @@ omniApi.get("/tasks", async (c) => {
 
 // ── hooks (Hermes omni-bridge plugin, sweeps): loopback + service token ────
 
+/**
+ * A file for an email draft, handed over by the proposer BEFORE it proposes (the omni-bridge plugin, or
+ * scripts/omni_propose.py, read it under the agent repo's path rules). The raw bytes are the body; `?name=` is
+ * the file name. Prism keeps its own copy (draft-attachments.ts), reads the type from the content and answers
+ * `201 {id, name, mime, size, sha256}`; the draft then names the copy by `id`. Nothing is proposed or sent.
+ * 400 empty; 413 over 18 MB; 415 not an attachable type; 429 the store is full. Loopback + service token.
+ */
+omniApi.post(
+  "/hooks/draft-attachments",
+  bodyLimit({ maxSize: DRAFT_MAX_BYTES, onError: (c) => c.json({ error: "too_large", detail: `the attachments of one email can be at most ${DRAFT_MAX_BYTES / 1_000_000} MB together` }, 413) }),
+  async (c) => {
+    const retry = consumeRateLimit("omni-draft-attachment", 60, 60_000);
+    if (retry !== null) {
+      c.header("Retry-After", String(retry));
+      return c.json({ error: "rate_limited", retryAfter: retry }, 429);
+    }
+    try {
+      const fact = await stageDraftAttachment(Buffer.from(await c.req.arrayBuffer()), c.req.query("name") ?? "");
+      omniAudit({ actor: "hermes", via: "service-token", action: "attachment.stage", digest: fact.sha256, status: "ok" });
+      return c.json(fact, 201);
+    } catch (e) {
+      if (e instanceof DraftAttachmentError) return c.json({ error: e.code, detail: e.message }, e.status);
+      console.error(`[omni] draft attachment: ${(e as Error)?.message}`);
+      return c.json({ error: "internal_error" }, 500);
+    }
+  },
+);
+
 /** `omni_propose`: a draft for Benjamin's review. Stores it; sends NOTHING. */
 omniApi.post("/hooks/propose", async (c) => {
   const owner = omniConfig.ownerEmail();
@@ -1238,9 +1763,22 @@ omniApi.post("/hooks/propose", async (c) => {
     throw e;
   }
   const ttl = typeof b.expiresInSec === "number" && b.expiresInSec >= 60 && b.expiresInSec <= 7 * 86_400 ? b.expiresInSec * 1000 : omniConfig.approvalTtlMs();
+  // The agent replaces its own earlier draft(s): checked before anything is stored, withdrawn right
+  // after the replacement exists (no await in between; omni/supersede.ts has the rules).
+  let supersede: SupersedePlan | null;
+  try {
+    expireApprovals();
+    supersede = planSupersede(owner, threadId, b.supersedes, b.supersedesReason);
+  } catch (e) {
+    if (e instanceof ApprovalInputError) return bad(c, e.message);
+    throw e;
+  }
   const a = proposeApproval({ owner, threadId, kind: v.kind, payload: v.payload, summary: typeof b.summary === "string" ? b.summary : null, ttlMs: ttl, actor: "hermes", via: "service-token", push: false });
+  const withdrew = supersede ? applySupersede(owner, supersede, a) : [];
   // A draft for a card is announced as that card ("Draft ready to send"), unless he asked for it (cardAfterProposal
   // then pushes it as an approval itself); any other draft as itself.
+  // A message draft's push names its room ("Message to Sam on WhatsApp is ready").
+  if (a.kind === "message") await warmRoomLabels();
   const carded = a.kind === "command" ? null : cardAfterProposal(owner, threadId, a.id);
   if (!carded) {
     // A draft with no chat gets its own, so the tap always lands on the draft and its buttons.
@@ -1256,7 +1794,14 @@ omniApi.post("/hooks/propose", async (c) => {
     else pushOmni("OMNI_APPROVAL", a.id);
   }
   if (a.kind !== "command") void warmOriginalRecipients(owner, [a]).catch(() => undefined);
-  return c.json({ id: a.id, digest: a.digest, status: a.status, expiresAt: new Date(a.expiresAt).toISOString() }, 201);
+  // An email draft's files as Prism bound them (the proposer can name the same copies again on a retry).
+  const files = a.kind === "email" || a.kind === "email-reply" ? draftAttachmentsOf(a.payload) : null;
+  // A Comms draft (an iMessage/SMS chat always is one) is approved in Comms: the proposer is told
+  // where, and which conversation and service the draft was bound to, so it can say so.
+  const channel = a.kind === "message" ? newConversationChannel(a.payload) ?? commsDraftChannel(a.payload) : null;
+  return c.json({ id: a.id, digest: a.digest, status: a.status, expiresAt: new Date(a.expiresAt).toISOString(), ...(files?.length ? { attachments: files } : {}), ...(channel ? { channel } : {}),
+    // What `supersedes` did: the drafts withdrawn, and those that were already closed or decided meanwhile.
+    ...(supersede ? { withdrew, notWithdrawn: [...supersede.skipped, ...supersede.withdraw.filter((x) => !withdrew.includes(x.id)).map((x) => ({ id: x.id, status: getApproval(owner, x.id)?.status ?? "unknown" }))] } : {}) }, 201);
 });
 
 /**
@@ -1392,11 +1937,19 @@ omniApi.post("/hooks/routine", async (c) => {
 });
 
 /** General Omni status for the service-token holder: did card pushes go out (last 24h), and how many cards were created since the start of today (Omni zone)? */
-omniApi.get("/hooks/health-summary", (c) => {
+omniApi.get("/hooks/health-summary", async (c) => {
   const owner = omniConfig.ownerEmail(), now = Date.now();
   const n = (db.prepare("SELECT COUNT(*) n FROM omni_item_cards WHERE owner_email = ? AND created_at >= ?").get(owner, startOfLocalDay(now)) as { n: number }).n;
-  return c.json({ pushes: pushSummary(owner, now), cards: { createdToday: n } });
+  // `voice`: each engine checked now (its own cached check), plus which one powers the Omni voice.
+  const setting = omniVoiceSetting(owner);
+  return c.json({ pushes: pushSummary(owner, now), cards: { createdToday: n }, voice: { ...(await voiceEngineHealth(true)), omniVoice: { engineID: setting.engineID, voiceID: setting.voiceID, chosen: setting.chosen } } });
 });
+
+/** The Omni voice for integrations on this machine (meeting speech, Hermes' own text-to-speech): routes/omni-voice-hooks.ts. */
+omniApi.route("/hooks/voice", omniVoiceHooks);
+
+/** Semantic search for Omni (omni-bridge `omni_semantic_search`): routes/omni-search-hooks.ts. Read only. */
+omniApi.route("/hooks/search", omniSearchHooks);
 
 /** The understanding step's card for one item. Proposes nothing outward; see docs/omni-module.md § Item cards.
  *  Optional `dueAt` (epoch ms) is when the item is due; `urgency` in every card response is computed from it at read time. */
@@ -1443,6 +1996,89 @@ omniApi.post("/hooks/cards/thread", async (c) => {
     return c.json({ card: cardView(r.card), droppedFacts: r.droppedFacts });
   } catch (e) {
     return cardFailure(c, e);
+  }
+});
+
+/** omni_media: save a finished Media Studio file into the vault (omni/media-import.ts). Snake_case or camelCase body.
+ *  201 with the result (a replay of the same job id answers 201 with the original); 400 validation; 413 too large;
+ *  415 not an image/video; 502 the source or the vault could not be reached; 503 OMNI_MEDIA_ORIGINS unset. */
+omniApi.post("/hooks/media", async (c) => {
+  const b = await jsonBody(c);
+  if (!b) return bad(c, "a JSON object body is required");
+  const pick = (snake: string, camel: string): unknown => (b[snake] !== undefined ? b[snake] : b[camel]);
+  try {
+    const r = await importOmniMedia({
+      sourceUrl: pick("source_url", "sourceUrl") as string,
+      title: b.title as string,
+      prompt: b.prompt as string | undefined,
+      model: b.model as string | undefined,
+      jobId: pick("job_id", "jobId") as string | undefined,
+      threadId: pick("thread_id", "threadId") as string | undefined,
+    });
+    return c.json(r, 201);
+  } catch (e) {
+    if (e instanceof MediaImportError) return c.json({ error: e.code, detail: e.message }, e.status);
+    console.error(`[omni] media import: ${(e as Error)?.message}`);
+    return c.json({ error: "internal_error" }, 500);
+  }
+});
+
+/** omni_save_edit: a video Omni edited itself, sent as the raw request body (omni/media-import.ts `importOmniEdit`).
+ *  Query: `title` (required), `job_id`, `thread_id`, `notes`. 201 with the same result as /hooks/media; 400 validation;
+ *  413 over 200 MiB or the vault quota; 415 not MP4/WebM/QuickTime; 502 the vault unreachable. Loopback + service token. */
+omniApi.post(
+  "/hooks/media/upload",
+  bodyLimit({ maxSize: MEDIA_MAX_BYTES, onError: (c) => c.json({ error: "too_large", detail: `file is larger than ${MEDIA_MAX_BYTES / 1048576} MiB` }, 413) }),
+  async (c) => {
+    const q = (k: string): string | undefined => c.req.query(k) || undefined;
+    try {
+      const bytes = Buffer.from(await c.req.arrayBuffer());
+      const r = await importOmniEdit({ bytes, title: q("title") as string, notes: q("notes"), jobId: q("job_id"), threadId: q("thread_id") });
+      return c.json(r, 201);
+    } catch (e) {
+      if (e instanceof MediaImportError) return c.json({ error: e.code, detail: e.message }, e.status);
+      console.error(`[omni] media upload: ${(e as Error)?.message}`);
+      return c.json({ error: "internal_error" }, 500);
+    }
+  },
+);
+
+/** omni_media: send a vault picture to Media Studio's library (omni/media-import.ts). Body `{attachment_id}` (or
+ *  `attachmentId`). 200 `{libraryPath, url}`; 400 validation; 404 unknown/deleted/trashed; 413 over 30 MB;
+ *  415 not a PNG/JPEG/WebP; 502 Media Studio or the vault unreachable; 503 OMNI_MEDIA_ORIGINS unset. */
+omniApi.post("/hooks/media/to-studio", async (c) => {
+  const b = await jsonBody(c);
+  if (!b) return bad(c, "a JSON object body is required");
+  try {
+    const r = await sendAttachmentToStudio((b.attachment_id !== undefined ? b.attachment_id : b.attachmentId) as string);
+    return c.json(r);
+  } catch (e) {
+    if (e instanceof MediaImportError) return c.json({ error: e.code, detail: e.message }, e.status);
+    console.error(`[omni] media to-studio: ${(e as Error)?.message}`);
+    return c.json({ error: "internal_error" }, 500);
+  }
+});
+
+/** omni_media: send a photo from the Comms conversation the turn is working on to Media Studio's library, folder
+ *  "comms" (comms/photo-to-studio.ts). Body `{thread_id, message_id, index?}` (Omni thread id; camelCase also taken).
+ *  200 `{libraryPath, url, sender, sentAt, preview?}` (preview: a data URL of the photo, downscaled to a JPEG if over 2 MiB,
+ *  omitted if that fails); 400 shape; 404 unknown thread / not a Comms Omni thread / message not in
+ *  its conversation / no picture at `index`; 413 over 30 MB; 415 not PNG/JPEG/WebP (HEIC: send it as JPEG);
+ *  502 the chat's media source or Media Studio unreachable; 503 not configured. Under `/hooks/`, so loopback + service token. */
+omniApi.post("/hooks/media/comms-to-studio", async (c) => {
+  const b = await jsonBody(c);
+  if (!b) return bad(c, "a JSON object body is required");
+  const threadId = b.thread_id !== undefined ? b.thread_id : b.threadId;
+  const messageId = b.message_id !== undefined ? b.message_id : b.messageId;
+  if (typeof threadId !== "string" || !threadId || threadId.length > 200) return bad(c, "thread_id: an Omni thread id");
+  if (typeof messageId !== "string" || !messageId || messageId.length > 255) return bad(c, "message_id: a message id");
+  if (b.index !== undefined && (!Number.isInteger(b.index) || (b.index as number) < 0 || (b.index as number) > 99)) return bad(c, "index: a whole number from 0");
+  try {
+    return c.json(await sendChatPhotoToStudio(threadId, messageId, (b.index as number | undefined) ?? 0));
+  } catch (e) {
+    if (e instanceof MediaImportError) return c.json({ error: e.code, detail: e.message }, e.status);
+    console.error(`[omni] media comms-to-studio: ${(e as Error)?.message}`);
+    return c.json({ error: "internal_error" }, 500);
   }
 });
 

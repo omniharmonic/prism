@@ -154,6 +154,8 @@ function parseOption(raw: unknown, i: number, seen: Set<string>, itemRefs: strin
     if (typeof d.kind !== "string" || !SENDABLE_KINDS.has(d.kind)) throw new CardError("invalid_draft", 400, `options[${i}].draft.kind: one of ${[...SENDABLE_KINDS].join(", ")}`);
     try {
       const v = validatePayload(d.kind, d.payload);
+      // A card option is stored long before it may become a draft: files are attached when the draft is proposed.
+      if (v.payload.attachments !== undefined) throw new ApprovalInputError("attachments: a card option cannot carry attachments; propose the draft with omni_propose");
       draft = { kind: v.kind, payload: v.payload };
     } catch (e) {
       if (e instanceof ApprovalInputError) throw new CardError("invalid_draft", 400, `options[${i}].draft: ${e.message}`);

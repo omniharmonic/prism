@@ -293,7 +293,7 @@ function LegacyTimeline({ note }: { note: Note }) {
         className="flex items-start gap-2 text-xs leading-relaxed pt-2"
         style={{ color: "var(--text-muted)", borderTop: "1px solid var(--glass-border)" }}
       >
-        <History size={13} style={{ flexShrink: 0, marginTop: 2 }} />
+        <History size={14} style={{ flexShrink: 0, marginTop: 2 }} />
         Full version history — compare and restore any earlier version — turns on once this vault runs Parachute 0.7.9.
       </div>
     </div>

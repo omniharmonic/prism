@@ -135,7 +135,7 @@ export function TimelineWidget({ config }: TimelineWidgetProps) {
                 <button
                   key={note.id}
                   onClick={() => handleOpen(note)}
-                  className="w-full text-left flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-[var(--glass-hover)] transition-colors relative"
+                  className="w-full text-left flex items-start gap-2 px-2 py-1.5 rounded-control hover:bg-[var(--glass-hover)] transition-colors relative"
                 >
                   {/* Dot */}
                   <div

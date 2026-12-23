@@ -44,8 +44,19 @@ snapshot_db() {
 }
 
 log "Parachute/Prism backup — $(date -u +%FT%TZ) — label=$LABEL"
-log "hub   $(jq -r .version "$HOME/.bun/install/global/node_modules/@openparachute/hub/package.json")"
-log "vault $(jq -r .version "$HOME/.bun/install/global/node_modules/@openparachute/vault/package.json")"
+# Installed versions. Parachute 0.9 is one package (@openparachute/core) that reports
+# itself with `parachute version --json`; 0.7.x is two global bun packages, hub + vault.
+# Whatever is not installed reads "-" (never an error in the manifest).
+pkg_version() {
+  local f="$HOME/.bun/install/global/node_modules/@openparachute/$1/package.json"
+  if [ -f "$f" ]; then jq -r .version "$f"; else echo "-"; fi
+}
+core_json="$(command -v parachute >/dev/null 2>&1 && parachute version --json 2>/dev/null || true)"
+if core_v="$(jq -er .version <<<"$core_json" 2>/dev/null)"; then
+  log "parachute $core_v (schema $(jq -r '.schema // "?"' <<<"$core_json"))"
+fi
+log "hub   $(pkg_version hub)"
+log "vault $(pkg_version vault)"
 log "prism $(git -C "$PRISM" rev-parse --short HEAD) ($(git -C "$PRISM" branch --show-current))"
 log ""
 

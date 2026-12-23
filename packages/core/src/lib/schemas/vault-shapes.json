@@ -2,7 +2,7 @@
   "version": 1,
   "note": "The field-shape CONTRACT: the one place the vault's metadata shape rules are written down. Everything else is loaded or generated from this file and pinned to it by tests — Prism's write guard and lint (apps/server/src/vault-shapes.ts, worker/vault-lint.ts), the agent repo's guard (scripts/vault_shapes.py, which carries a byte-identical vendored copy at config/vault-shapes.json), and the 'Field shapes' block in every routine / agent prompt (docs/vault-field-shapes.md, rendered by renderFieldShapesBlock). It must agree with tag-schemas.json and scripts/vault-hygiene/schema-fixes.json (apps/server/test/schema-drift.test.ts fails otherwise). To change a shape: docs/vault-schema-change.md.",
   "listFields": {
-    "person": ["organizations", "projects", "aliases"],
+    "person": ["organizations", "projects", "aliases", "emails"],
     "organization": ["people", "projects", "aliases"],
     "project": ["collaborators", "aliases", "keywords"],
     "concept": ["aliases", "related", "sectors", "scales"],

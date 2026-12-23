@@ -176,7 +176,7 @@ function VaultEmailView({
               <ConversationOpenPage />
             </div>
             <p className="prism-email-source">
-              <Mail size={13} aria-hidden="true" />
+              <Mail size={14} aria-hidden="true" />
               {meta?.source === "proton-bridge" ? "Proton Bridge" : "Email"}
               {(thread?.length ?? messageCount) > 1 && <span> · {thread?.length ?? messageCount} messages</span>}
             </p>
@@ -327,7 +327,7 @@ function VaultEmailView({
                       >
                         {attachments.map((label, index) => (
                           <div key={index}>
-                            <Paperclip size={19} aria-hidden="true" />
+                            <Paperclip size={20} aria-hidden="true" />
                             <span>
                               <strong>
                                 {label.slice("Attachments: ".length)}
@@ -508,7 +508,7 @@ function EmailReplyBar({
         <button
           aria-label="Close email reply"
           onClick={onClose}
-          className="interactive focus-ring flex h-10 w-10 items-center justify-center rounded-lg"
+          className="interactive focus-ring flex h-10 w-10 items-center justify-center rounded-control"
         >
           <X size={16} />
         </button>
@@ -518,8 +518,8 @@ function EmailReplyBar({
           <span>From: {live ? "Connected server mailbox" : account}</span>
           <span>Source: {source === "proton-bridge" ? "Proton Bridge" : source}</span>
         </div>
-        <label className="flex min-w-0 items-center gap-3"><span className="w-10 shrink-0 text-[var(--text-muted)]">To</span><input aria-label="Reply recipients" readOnly value={to} className="min-h-control min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-transparent px-3 text-sm" /></label>
-        <label className="flex min-w-0 items-center gap-3"><span className="w-10 shrink-0 text-[var(--text-muted)]">Cc</span><input aria-label="Reply Cc" value={ccDraft.text} onChange={event => ccDraft.setText(event.target.value)} disabled={submitting} placeholder="Optional addresses, separated by commas" className="min-h-control min-w-0 flex-1 rounded-lg border border-[var(--glass-border)] bg-transparent px-3 text-sm" autoComplete="off" spellCheck={false} /></label>
+        <label className="flex min-w-0 items-center gap-3"><span className="w-10 shrink-0 text-[var(--text-muted)]">To</span><input aria-label="Reply recipients" readOnly value={to} className="min-h-control min-w-0 flex-1 rounded-control border border-[var(--glass-border)] bg-transparent px-3 text-sm" /></label>
+        <label className="flex min-w-0 items-center gap-3"><span className="w-10 shrink-0 text-[var(--text-muted)]">Cc</span><input aria-label="Reply Cc" value={ccDraft.text} onChange={event => ccDraft.setText(event.target.value)} disabled={submitting} placeholder="Optional addresses, separated by commas" className="min-h-control min-w-0 flex-1 rounded-control border border-[var(--glass-border)] bg-transparent px-3 text-sm" autoComplete="off" spellCheck={false} /></label>
         {!ccValid && <p role="alert" className="text-[var(--color-danger)]">Enter complete email addresses separated by commas.</p>}
         {ccDraft.error && <p role="status">{ccDraft.error}</p>}
         <details className="text-[var(--text-muted)]"><summary className="cursor-pointer py-1">Reply details</summary><p className="mt-1 break-words">Subject: {subject}</p>{live && account && <p className="mt-1 break-words">Stored email account: {account}. The connected server mailbox determines the sending account.</p>}</details>
@@ -646,7 +646,7 @@ function EmailComposer({
               value={account}
               onChange={(e) => setAccount(e.target.value)}
               placeholder="Choose the sending account"
-              className="min-h-control min-w-0 flex-1 rounded-lg border px-3 text-sm"
+              className="min-h-control min-w-0 flex-1 rounded-control border px-3 text-sm"
               style={{
                 background: "var(--glass)",
                 borderColor: "var(--glass-border)",
@@ -668,7 +668,7 @@ function EmailComposer({
             value={to}
             onChange={(e) => setTo(e.target.value)}
             placeholder="recipient@example.com"
-            className="flex-1 h-7 rounded px-2 text-sm outline-none"
+            className="flex-1 h-7 rounded-control px-2 text-sm outline-none"
             style={{
               background: "var(--glass)",
               border: "1px solid var(--glass-border)",
@@ -689,7 +689,7 @@ function EmailComposer({
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject"
-            className="flex-1 h-7 rounded px-2 text-sm outline-none"
+            className="flex-1 h-7 rounded-control px-2 text-sm outline-none"
             style={{
               background: "var(--glass)",
               border: "1px solid var(--glass-border)",

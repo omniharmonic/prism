@@ -124,10 +124,10 @@ export function DeleteAccountDialog({ email, serverName, hasPassword, onDelete, 
         )}
         {error && <p id={errorId} role="alert" className="mt-3 mb-0 text-[13px]" style={{ color: "var(--color-danger, #c0392b)" }}>{error}</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={cancel} disabled={busy} className="focus-ring min-h-control rounded-[var(--control-radius)] px-3 text-[13px] hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
+          <button type="button" onClick={cancel} disabled={busy} className="focus-ring min-h-control rounded-control px-3 text-[13px] hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
             Cancel
           </button>
-          <button type="submit" disabled={!ready} aria-disabled={!ready} className="focus-ring min-h-control rounded-[var(--control-radius)] px-3 text-[13px] font-semibold disabled:opacity-60"
+          <button type="submit" disabled={!ready} aria-disabled={!ready} className="focus-ring min-h-control rounded-control px-3 text-[13px] font-semibold disabled:opacity-60"
             style={{ background: "var(--danger-bg, var(--color-danger))", color: "#fff" }}>
             {busy ? "Deleting…" : "Delete account"}
           </button>

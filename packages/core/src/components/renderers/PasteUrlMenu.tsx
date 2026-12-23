@@ -23,14 +23,14 @@ export function PasteUrlMenu({ editor, state, unfurl, onClose }: { editor: Edito
     const out: Array<{ id: Choice; label: string; hint: string; icon: React.ReactNode }> = [];
     // A link to a Prism page already landed as a page mention; the only other form is the plain URL.
     if (state.page) {
-      out.push({ id: "page", label: "Page mention", hint: "Shows the page’s current title", icon: <FileText size={15} /> });
-      out.push({ id: "url", label: "URL", hint: "Paste the link instead", icon: <Link2 size={15} /> });
+      out.push({ id: "page", label: "Page mention", hint: "Shows the page’s current title", icon: <FileText size={16} /> });
+      out.push({ id: "url", label: "URL", hint: "Paste the link instead", icon: <Link2 size={16} /> });
       return out;
     }
-    if (unfurl) out.push({ id: "mention", label: "Mention", hint: "Link with the page title", icon: <AtSign size={15} /> });
-    out.push({ id: "url", label: "URL", hint: "Keep the link as pasted", icon: <Link2 size={15} /> });
-    out.push({ id: "bookmark", label: "Bookmark", hint: "Card with title, description and image", icon: <BookmarkIcon size={15} /> });
-    if (embed) out.push({ id: "embed", label: `Embed ${embed.label}`, hint: "Show it in the page", icon: <PlayCircle size={15} /> });
+    if (unfurl) out.push({ id: "mention", label: "Mention", hint: "Link with the page title", icon: <AtSign size={16} /> });
+    out.push({ id: "url", label: "URL", hint: "Keep the link as pasted", icon: <Link2 size={16} /> });
+    out.push({ id: "bookmark", label: "Bookmark", hint: "Card with title, description and image", icon: <BookmarkIcon size={16} /> });
+    if (embed) out.push({ id: "embed", label: `Embed ${embed.label}`, hint: "Show it in the page", icon: <PlayCircle size={16} /> });
     return out;
   }, [embed, unfurl, state.page]);
   const [active, setActive] = useState(() => Math.max(0, options.findIndex((o) => o.id === (state.page ? "page" : "url"))));

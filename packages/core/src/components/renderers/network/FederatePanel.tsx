@@ -11,6 +11,7 @@
 // surface degrades on the desktop shell / for capability viewers. Fingerprints
 // are the only trust concept surfaced — no git, device-ids, or conflict files,
 // and CRDT merge is automatic (no conflict UI, ever).
+import { LoadingRows } from "../../ui/Skeleton";
 import { leafTitle } from "../../../lib/pages/containerTitle";
 import {
   useCallback,
@@ -68,7 +69,7 @@ const SPACE_LEVELS: ShareLevel[] = ["view", "comment", "suggest", "edit"];
 const card: CSSProperties = {
   background: "var(--glass)",
   border: "1px solid var(--glass-border)",
-  borderRadius: 14,
+  borderRadius: "var(--radius-lg)",
   padding: 18,
 };
 const subCard: CSSProperties = {
@@ -83,9 +84,9 @@ const mono: CSSProperties = {
 };
 const selectStyle: CSSProperties = {
   height: 28,
-  borderRadius: 8,
+  borderRadius: "var(--radius-md)",
   padding: "0 8px",
-  fontSize: 12,
+  fontSize: "var(--text-caption)",
   background: "var(--glass)",
   border: "1px solid var(--glass-border)",
   color: "var(--text-primary)",
@@ -93,13 +94,13 @@ const selectStyle: CSSProperties = {
   cursor: "pointer",
 };
 const labelText: CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--text-xs)",
   fontWeight: 600,
   letterSpacing: 0.4,
   textTransform: "uppercase",
   color: "var(--text-muted)",
 };
-const helpText: CSSProperties = { fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 };
+const helpText: CSSProperties = { fontSize: "var(--text-caption)", color: "var(--text-secondary)", lineHeight: 1.5 };
 
 // ── tiny helpers ──────────────────────────────────────────────────────────────
 function msg(e: unknown): string {
@@ -168,10 +169,10 @@ function SegTab({ active, onClick, icon, label }: { active: boolean; onClick: ()
         alignItems: "center",
         gap: 6,
         padding: "6px 12px",
-        borderRadius: 7,
+        borderRadius: "var(--radius-md)",
         border: "none",
         cursor: "pointer",
-        fontSize: 12.5,
+        fontSize: "var(--text-sm)",
         fontWeight: 550,
         background: active ? "var(--bg-surface, var(--glass-hover))" : "transparent",
         color: active ? "var(--text-primary)" : "var(--text-muted)",
@@ -200,7 +201,7 @@ function SectionHeader({
       <span style={{ color: "var(--text-secondary)", display: "flex" }}>{icon}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>{title}</div>
-        {hint && <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 1 }}>{hint}</div>}
+        {hint && <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", marginTop: 1 }}>{hint}</div>}
       </div>
       {right}
     </div>
@@ -214,14 +215,14 @@ function CopyButton({ value, label }: { value: string; label?: string }) {
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
       {/* Every value this button copies is shown next to it, so a refusal points there. */}
       {state === "failed" && (
-        <span role="alert" style={{ fontSize: 12, color: "var(--color-danger, #EB5757)" }}>
+        <span role="alert" style={{ fontSize: "var(--text-caption)", color: "var(--color-danger, #EB5757)" }}>
           Couldn’t copy — select it and copy it by hand.
         </span>
       )}
       <Button
         size="sm"
         variant="ghost"
-        icon={copied ? <Check size={13} /> : <Copy size={13} />}
+        icon={copied ? <Check size={14} /> : <Copy size={14} />}
         onClick={() => {
           void copyText(value).then((ok) => {
             setState(ok ? "copied" : "failed");
@@ -268,7 +269,7 @@ function FingerprintBlock({
 }
 
 function Banner({ tone, children }: { tone: "warn" | "info"; children: ReactNode }) {
-  const color = tone === "warn" ? "var(--color-warning)" : "var(--accent)";
+  const color = tone === "warn" ? "var(--color-warning)" : "var(--color-accent)";
   return (
     <div
       style={{
@@ -276,15 +277,15 @@ function Banner({ tone, children }: { tone: "warn" | "info"; children: ReactNode
         gap: 10,
         alignItems: "flex-start",
         padding: "10px 12px",
-        borderRadius: 10,
+        borderRadius: "var(--radius-md)",
         background: `color-mix(in srgb, ${color} 12%, transparent)`,
         border: `1px solid color-mix(in srgb, ${color} 35%, transparent)`,
-        fontSize: 12.5,
+        fontSize: "var(--text-sm)",
         lineHeight: 1.5,
         color: "var(--text-secondary)",
       }}
     >
-      <AlertTriangle size={15} style={{ color, flexShrink: 0, marginTop: 1 }} />
+      <AlertTriangle size={16} style={{ color, flexShrink: 0, marginTop: 1 }} />
       <div>{children}</div>
     </div>
   );
@@ -292,7 +293,7 @@ function Banner({ tone, children }: { tone: "warn" | "info"; children: ReactNode
 
 function FieldError({ error }: { error: string | null }) {
   if (!error) return null;
-  return <div style={{ fontSize: 12, color: "var(--color-danger)", marginTop: 6 }}>{error}</div>;
+  return <div style={{ fontSize: "var(--text-caption)", color: "var(--color-danger)", marginTop: 6 }}>{error}</div>;
 }
 
 function LevelSelect({ value, onChange }: { value: ShareLevel; onChange: (l: ShareLevel) => void }) {
@@ -331,7 +332,7 @@ function IdentityCard({
   return (
     <section style={card}>
       <SectionHeader
-        icon={<Radio size={17} />}
+        icon={<Radio size={18} />}
         title="This node"
         hint="Your vault's identity in the federation."
         right={
@@ -353,7 +354,7 @@ function IdentityCard({
 
       <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ ...labelText }}>Public key</span>
-        <code style={{ ...mono, fontSize: 11, color: "var(--text-muted)", flex: 1, minWidth: 0 }}>
+        <code style={{ ...mono, fontSize: "var(--text-xs)", color: "var(--text-muted)", flex: 1, minWidth: 0 }}>
           {identity.publicKey.length > 44 ? identity.publicKey.slice(0, 44) + "…" : identity.publicKey}
         </code>
         <CopyButton value={identity.publicKey} label="Copy key" />
@@ -403,7 +404,7 @@ function FederationToggle({ enabled, busy, onClick }: { enabled: boolean; busy: 
     >
       <span
         style={{
-          fontSize: 12,
+          fontSize: "var(--text-caption)",
           fontWeight: 600,
           color: enabled ? "var(--color-success)" : "var(--text-muted)",
         }}
@@ -468,7 +469,7 @@ function PeersCard({
   return (
     <section style={card}>
       <SectionHeader
-        icon={<Users size={17} />}
+        icon={<Users size={18} />}
         title="Peers"
         hint="Pair node-to-node — no shared credentials, no central server."
         right={peers.length > 0 ? <Badge variant="info">{peers.length} paired</Badge> : undefined}
@@ -488,11 +489,11 @@ function PeersCard({
             marginBottom: 14,
             background: "var(--glass)",
             border: "1px solid var(--glass-border)",
-            borderRadius: 10,
+            borderRadius: "var(--radius-md)",
           }}
         >
-          <SegTab active={mode === "invite"} onClick={() => setMode("invite")} icon={<Plus size={13} />} label="Invite a peer" />
-          <SegTab active={mode === "join"} onClick={() => setMode("join")} icon={<ArrowRightLeft size={13} />} label="Join a peer" />
+          <SegTab active={mode === "invite"} onClick={() => setMode("invite")} icon={<Plus size={14} />} label="Invite a peer" />
+          <SegTab active={mode === "join"} onClick={() => setMode("join")} icon={<ArrowRightLeft size={14} />} label="Join a peer" />
         </div>
 
         {mode === "invite" ? (
@@ -512,7 +513,7 @@ function PeersCard({
                   variant="primary"
                   size="sm"
                   loading={invite.busy}
-                  icon={<Plus size={13} />}
+                  icon={<Plus size={14} />}
                   onClick={() =>
                     invite.run(async () => {
                       if (!sharing.createPairingCode) throw new Error("Pairing not supported on this node.");
@@ -537,7 +538,7 @@ function PeersCard({
                         fontWeight: 600,
                         color: "var(--text-primary)",
                         padding: "6px 12px",
-                        borderRadius: 8,
+                        borderRadius: "var(--radius-md)",
                         background: "var(--glass)",
                         border: "1px solid var(--glass-border)",
                       }}
@@ -592,7 +593,7 @@ function PeersCard({
                     size="sm"
                     loading={join.busy}
                     disabled={!jCode.trim() || !jUrl.trim()}
-                    icon={<ArrowRightLeft size={13} />}
+                    icon={<ArrowRightLeft size={14} />}
                     onClick={() =>
                       join.run(async () => {
                         if (!sharing.redeemPairingCode) throw new Error("Pairing not supported on this node.");
@@ -656,22 +657,22 @@ function PeerRow({
             </span>
             <Badge variant="success">Paired</Badge>
           </div>
-          <div style={{ ...mono, fontSize: 12, color: "var(--text-secondary)", marginTop: 3 }}>
+          <div style={{ ...mono, fontSize: "var(--text-caption)", color: "var(--text-secondary)", marginTop: 3 }}>
             {peer.fingerprint}
           </div>
-          <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
+          <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginTop: 2 }}>
             Paired {fmtDate(peer.pairedAt ?? peer.createdAt)}
           </div>
         </div>
         <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-          <Button size="sm" variant="ghost" icon={<Link2 size={13} />} onClick={() => setEditUrl((v) => !v)}>
+          <Button size="sm" variant="ghost" icon={<Link2 size={14} />} onClick={() => setEditUrl((v) => !v)}>
             Collab URL
           </Button>
           <Button
             size="sm"
             variant="ghost"
             loading={remove.busy}
-            icon={<Trash2 size={13} />}
+            icon={<Trash2 size={14} />}
             onClick={() =>
               remove.run(async () => {
                 if (!sharing.removePeer) throw new Error("Not supported.");
@@ -685,7 +686,7 @@ function PeerRow({
 
       {editUrl && (
         <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-          <p style={{ fontSize: 11, color: "var(--text-muted)" }}>
+          <p style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
             The address the sync bridge uses to reach this peer (e.g. wss://maria.example/collab).
           </p>
           <div style={{ display: "flex", gap: 8 }}>
@@ -749,11 +750,11 @@ function SpacesCard({
   return (
     <section style={card}>
       <SectionHeader
-        icon={<Share2 size={17} />}
+        icon={<Share2 size={18} />}
         title="Spaces"
         hint="A space is a slice of your vault kept in two-way sync with the peers you grant."
         right={
-          <Button size="sm" variant={creating ? "ghost" : "secondary"} icon={<Plus size={13} />} onClick={() => setCreating((v) => !v)}>
+          <Button size="sm" variant={creating ? "ghost" : "secondary"} icon={<Plus size={14} />} onClick={() => setCreating((v) => !v)}>
             New space
           </Button>
         }
@@ -918,7 +919,7 @@ function SpaceCard({
           <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
             {space.title || sliceLabel(space)}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+          <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", marginTop: 2 }}>
             {sliceLabel(space)}
             {count != null && ` · ${count} ${count === 1 ? "note" : "notes"}`}
           </div>
@@ -962,7 +963,7 @@ function SpaceCard({
                   variant="primary"
                   loading={grantAction.busy}
                   disabled={!grantPeer}
-                  icon={<Shield size={13} />}
+                  icon={<Shield size={14} />}
                   onClick={() =>
                     grantAction.run(async () => {
                       if (!sharing.grantSpacePeer) throw new Error("Not supported.");
@@ -985,7 +986,7 @@ function SpaceCard({
                 {Object.entries(grants).map(([pk, lvl]) => (
                   <div key={pk} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <ShieldCheck size={14} style={{ color: "var(--color-success)" }} />
-                    <span style={{ fontSize: 13, color: "var(--text-primary)", flex: 1 }}>{peerLabel(pk)}</span>
+                    <span style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", flex: 1 }}>{peerLabel(pk)}</span>
                     <Badge variant="info">{lvl}</Badge>
                     <Button
                       size="sm"
@@ -1021,7 +1022,7 @@ function SpaceCard({
             {!tag ? (
               <p style={helpText}>This space has no include tag — add notes by tagging the slice.</p>
             ) : notes == null ? (
-              <p style={helpText}>Loading notes…</p>
+              <LoadingRows label="Loading notes…" />
             ) : notes.length === 0 ? (
               <p style={helpText}>No notes match this slice yet.</p>
             ) : (
@@ -1034,7 +1035,7 @@ function SpaceCard({
                         style={{
                           flex: 1,
                           minWidth: 0,
-                          fontSize: 13,
+                          fontSize: "var(--text-sm)",
                           color: "var(--text-secondary)",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
@@ -1081,7 +1082,7 @@ function SpaceCard({
               size="sm"
               variant="ghost"
               loading={del.busy}
-              icon={<Trash2 size={13} />}
+              icon={<Trash2 size={14} />}
               onClick={() =>
                 del.run(async () => {
                   if (!sharing.deleteSpace) throw new Error("Not supported.");
@@ -1118,7 +1119,7 @@ function InboxCard({
   return (
     <section style={card}>
       <SectionHeader
-        icon={<Inbox size={17} />}
+        icon={<Inbox size={18} />}
         title="Inbox"
         hint="A peer never writes to your vault without your approval."
         right={requests.length > 0 ? <Badge variant="info">{requests.length} pending</Badge> : undefined}
@@ -1153,19 +1154,19 @@ function MirrorRequestRow({
   return (
     <div style={subCard}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-        <Inbox size={18} style={{ color: "var(--accent)", flexShrink: 0, marginTop: 2 }} />
+        <Inbox size={18} style={{ color: "var(--color-accent)", flexShrink: 0, marginTop: 2 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
             {request.spaceTitle || "Untitled space"}
           </div>
-          <div style={{ ...mono, fontSize: 12, color: "var(--text-secondary)", marginTop: 3 }}>
+          <div style={{ ...mono, fontSize: "var(--text-caption)", color: "var(--text-secondary)", marginTop: 3 }}>
             {request.fingerprint}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}>
+          <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", marginTop: 3 }}>
             {n} {n === 1 ? "note" : "notes"} · requested {fmtDate(request.createdAt)}
           </div>
           {n > 0 && (
-            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 6 }}>
+            <div style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)", marginTop: 6 }}>
               {request.notes
                 .slice(0, 4)
                 .map((x) => x.title || x.kind)
@@ -1181,13 +1182,13 @@ function MirrorRequestRow({
       </p>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Accept at</span>
+        <span style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>Accept at</span>
         <LevelSelect value={level} onChange={setLevel} />
         <Button
           size="sm"
           variant="primary"
           loading={accept.busy}
-          icon={<Check size={13} />}
+          icon={<Check size={14} />}
           onClick={() =>
             accept.run(async () => {
               if (!sharing.acceptMirror) throw new Error("Not supported.");
@@ -1202,7 +1203,7 @@ function MirrorRequestRow({
           size="sm"
           variant="ghost"
           loading={reject.busy}
-          icon={<Trash2 size={13} />}
+          icon={<Trash2 size={14} />}
           onClick={() =>
             reject.run(async () => {
               if (!sharing.rejectMirror) throw new Error("Not supported.");
@@ -1230,7 +1231,7 @@ function PeerEditsCard({ sharing }: { sharing: CollabSharing }) {
   return (
     <section style={card}>
       <SectionHeader
-        icon={<History size={17} />}
+        icon={<History size={18} />}
         title="Peer-edit audit"
         hint="Inbound edits your federated peers made to shared notes."
         right={edits.length > 0 ? <Badge variant="info">{edits.length}</Badge> : undefined}
@@ -1240,7 +1241,7 @@ function PeerEditsCard({ sharing }: { sharing: CollabSharing }) {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {edits.map((e, i) => (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "4px 0", borderBottom: "1px solid var(--glass-border)" }}>
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-caption)", padding: "4px 0", borderBottom: "1px solid var(--glass-border)" }}>
               <code style={{ color: "var(--text-primary)" }}>{e.peerFingerprint}</code>
               <span style={{ flex: 1, color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>note {e.localId}</span>
               <span style={{ color: "var(--text-muted)" }}>{fmtDateTime(new Date(e.editedAt))}</span>
@@ -1316,28 +1317,28 @@ export function FederatePanel() {
   // Guard AFTER hooks (hooks-above-early-returns).
   if (!sharing?.getNodeIdentity) {
     return (
-      <div style={{ ...card, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
+      <div style={{ ...card, textAlign: "center", color: "var(--text-muted)", fontSize: "var(--text-sm)" }}>
         Federation isn't available on this node.
       </div>
     );
   }
 
   if (loading && !identity) {
-    return <div style={{ color: "var(--text-muted)", fontSize: 13, padding: 8 }}>Loading federation…</div>;
+    return <LoadingRows label="Loading federation…" rows={4} className="p-2" />;
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} loading={loading} onClick={() => load()}>
+        <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} loading={loading} onClick={() => load()}>
           Refresh
         </Button>
       </div>
 
       {error && (
         <div style={{ ...card, borderColor: "var(--color-danger)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--color-danger)", fontSize: 13 }}>
-            <AlertTriangle size={15} /> {error}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--color-danger)", fontSize: "var(--text-sm)" }}>
+            <AlertTriangle size={16} /> {error}
           </div>
         </div>
       )}

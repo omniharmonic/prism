@@ -17,7 +17,24 @@ test("actual workspace settings presents honest account rows and preserved proce
       exact: false,
     }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Manage / })).toHaveCount(8);
+  // One honest row per account kind ServerPanel knows (INTEGRATION_FIELDS). BlueBubbles
+  // (iMessage/SMS) joined in #212 (720ab72b); every row is named so the next new kind
+  // fails here by name rather than as an off-by-one count.
+  const accounts = page.getByRole("tabpanel", { name: "Accounts", exact: true });
+  const accountRows = [
+    "Proton Mail Bridge",
+    "ClickUp",
+    "Fireflies",
+    "Fathom",
+    "Notion",
+    "GitHub",
+    "Google",
+    "Matrix",
+    "BlueBubbles",
+  ];
+  await expect(accounts.getByRole("button", { name: /^Manage / })).toHaveText(
+    accountRows.map((name) => new RegExp(`^${name}`)),
+  );
   await page.screenshot({ path: info.outputPath("connections-desktop.png") });
   await page
     .getByRole("button", { name: "Manage Matrix", exact: true })

@@ -13,7 +13,7 @@ const PREFIX = "prism:workspace-session:v1:";
 const VIRTUAL: Record<string, string> = {
   "messages-dashboard": "Inbox", "calendar-dashboard": "Calendar",
   "vault-messages": "Messages", "agent-activity": "Agent",
-  network: "Network", map: "Map", "agent-chat": "Agent chat", people: "People",
+  network: "Network", map: "Map", "agent-chat": "Agent chat", people: "People", "people-review": "People review",
   home: "Home", notifications: "Inbox",
 };
 type Panel = ReturnType<typeof useUIStore.getState>["contextPanelTab"];

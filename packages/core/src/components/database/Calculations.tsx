@@ -171,13 +171,13 @@ function CalcMenu({ def, current, onPick }: { def: PropertyDef; current: Aggrega
   };
   return (
     <div className="db-menu db-calc-menu" role="menu" aria-label={`Calculate ${def.label}`} onKeyDown={onKey}>
-      <button type="button" role="menuitemradio" aria-checked={!current} onClick={() => onPick(null)}><span className="db-calc-check" aria-hidden="true">{!current && <Check size={13} />}</span> None</button>
+      <button type="button" role="menuitemradio" aria-checked={!current} onClick={() => onPick(null)}><span className="db-calc-check" aria-hidden="true">{!current && <Check size={14} />}</span> None</button>
       {calcFamilies(def).map((family) => (
         <div key={family.label} role="group" aria-label={family.label} className="db-calc-family">
           <p className="db-pop-heading" aria-hidden="true">{family.label}</p>
           {family.fns.map((fn) => (
             <button key={fn} type="button" role="menuitemradio" aria-checked={current === fn} onClick={() => onPick(fn)}>
-              <span className="db-calc-check" aria-hidden="true">{current === fn && <Check size={13} />}</span> {CALC_LABELS[fn]}
+              <span className="db-calc-check" aria-hidden="true">{current === fn && <Check size={14} />}</span> {CALC_LABELS[fn]}
             </button>
           ))}
         </div>

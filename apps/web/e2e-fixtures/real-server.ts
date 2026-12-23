@@ -11,7 +11,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import WebSocket from "ws";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Route } from "@playwright/test";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverDir = path.resolve(here, "../../server");
@@ -120,6 +120,12 @@ export async function startRealServer(appOrigin: string, opts: { env?: Record<st
   };
 }
 
+/** How often `route.fetch` may retry an ECONNRESET (the only error Playwright's `maxRetries` covers).
+ *  The bridge reuses keep-alive connections, and the fixture server closes an idle one after a few
+ *  seconds: a request sent at that moment is reset before the server reads it. Reads only: a write
+ *  may have been applied before the reset, and repeating it would hide a real failure. */
+export const resetRetries = (route: Route): number => (["GET", "HEAD"].includes(route.request().method()) ? 2 : 0);
+
 /** Sign the page in as `who` and route its server traffic + collab socket to the fixture. */
 export async function connect(page: Page, context: BrowserContext, server: RealServer, who: keyof RealServer["sessions"]): Promise<{ sockets: WebSocket[] }> {
   const sid = server.sessions[who];
@@ -145,7 +151,7 @@ export async function connect(page: Page, context: BrowserContext, server: RealS
     try {
       // The page's own headers, Cache-Control / Pragma included (see above).
       const sent = { ...route.request().headers(), ...(await route.request().allHeaders().catch(() => ({}))) };
-      const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}`, headers: sent });
+      const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}`, headers: sent, maxRetries: resetRetries(route) });
       await route.fulfill({ response });
     } catch (error) {
       // A spec that closes its page or context with a request still in flight (the tree
@@ -177,7 +183,7 @@ export async function connectLink(page: Page, server: RealServer): Promise<void>
   await page.route((url) => /^\/(api|auth|acl)(\/|$)/.test(url.pathname), async (route) => {
     const url = new URL(route.request().url());
     try {
-      const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}` });
+      const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}`, maxRetries: resetRetries(route) });
       await route.fulfill({ response });
     } catch (error) {
       if (!page.isClosed()) throw error;

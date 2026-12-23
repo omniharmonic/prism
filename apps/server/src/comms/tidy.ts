@@ -37,6 +37,8 @@ import { creationRefusal, rustSanitizePath, cleanDisplayName } from "../worker/p
 import { declaredViolations, shapeViolations } from "../vault-shapes";
 import { recommendMerge, dismissRecommendation } from "../people-agent-store";
 import { appendEvent } from "./store";
+import { resolveTitle } from "./naming";
+import { dropBlueBubblesContext } from "../bluebubbles/service";
 import { messageCountsFor } from "./search-index";
 import { recordTrashedNote } from "../pages";
 import { TRASH_META, TRASH_TAG } from "@prism/core/pages";
@@ -270,16 +272,38 @@ function membersToTidy(threadId: string): { members: string[]; title: string; ne
 }
 
 /** Point the Comms projection at the person now (the next rebuild agrees: the note claims the handles). */
-function applyLocalLink(threadId: string, members: string[], personId: string | null): void {
+/**
+ * Tie the counterpart's members to `personId` (null = untie) locally, and re-title their DM
+ * conversations now: a DM's person note names it (naming.ts resolveTitle, "person" first). Without
+ * this the chat kept reading as its number until the network's next projection pass, while the
+ * tidy prompt had already gone — the person looked not saved (2026-11-29). Untying puts the
+ * formatted handle back on a DM this named; the next projection pass restores any contact name.
+ */
+function applyLocalLink(threadId: string, members: string[], personId: string | null, personName: string | null = null): void {
   const touched = new Set<string>([threadId]);
+  const convs = new Map<string, { network: Network; member: string }>();
   db.transaction(() => {
     for (const mid of members) {
       db.prepare(`UPDATE comms_conversation_members SET person_id = ? WHERE member_id = ?`).run(personId, mid.toLowerCase());
-      for (const r of db.prepare(`SELECT m.thread_id AS id FROM comms_conversation_members cm JOIN comms_conversations c ON c.id = cm.conversation_id
-        JOIN comms_thread_members m ON m.conversation_id = c.id WHERE cm.member_id = ? AND c.kind = 'dm'`).all(mid.toLowerCase()) as { id: string }[]) touched.add(r.id);
+      for (const r of db.prepare(`SELECT m.thread_id AS id, c.id AS conv, c.network AS network FROM comms_conversation_members cm JOIN comms_conversations c ON c.id = cm.conversation_id
+        JOIN comms_thread_members m ON m.conversation_id = c.id WHERE cm.member_id = ? AND c.kind = 'dm'`).all(mid.toLowerCase()) as { id: string; conv: string; network: Network }[]) {
+        touched.add(r.id);
+        convs.set(r.conv, { network: r.network, member: mid });
+      }
     }
     for (const t of touched) db.prepare(`UPDATE comms_threads SET person_id = ? WHERE id = ?`).run(personId, t);
+    for (const [conv, { network, member }] of convs) {
+      if (personId) {
+        const named = resolveTitle({ person: personName ? { name: personName } : null, memberDisplayNames: [], kind: "dm", network });
+        if (named.titleSource === "person") db.prepare(`UPDATE comms_conversations SET title = ?, title_source = 'person' WHERE id = ?`).run(named.title, conv);
+      } else {
+        const handle = memberHandle(member)?.value ?? member;
+        const back = resolveTitle({ memberDisplayNames: [handle], handle, kind: "dm", network });
+        db.prepare(`UPDATE comms_conversations SET title = ?, title_source = ? WHERE id = ? AND title_source = 'person'`).run(back.title, back.titleSource, conv);
+      }
+    }
   })();
+  dropBlueBubblesContext(); // its next projection pass must see this person (or its absence)
   for (const t of touched) appendEvent("thread.updated", t, { threadId: t, reason: "tidy" });
 }
 
@@ -601,7 +625,7 @@ export async function linkThread(vaultId: string, threadId: string, personId: st
       const links = await addThreadLinks(vaultId, row.id, threadNotesOf(threadId, members), person.id, opts);
       afterWrite(() => {
         if (Object.keys(patch).length) afterVaultWrite(vaultId, updated);
-        applyLocalLink(threadId, members, person.id);
+        applyLocalLink(threadId, members, person.id, personName(person));
       });
       return { ...actionOut(row), threadLinks: links };
     } catch (e) {
@@ -617,12 +641,14 @@ export function newPersonMetadata(name: string, keys: IdentityKey[], network: Ne
   if (source) md.source = source; // the schema's own field: where this entity was first captured
   for (const k of keys) {
     if (k.kind === "matrix") {
-      if (!channels.matrix) channels.matrix = k.value;
+      // Chat ids are lists (the canonical person shape, 2026-12-01).
+      const add = (key: string) => { channels[key] = [...((channels[key] as string[] | undefined) ?? []), k.value]; };
+      add("matrix");
       const platform = /^@([a-z]+)_/.exec(k.value)?.[1];
-      if (platform && !channels[platform]) channels[platform] = k.value;
-      else if (!platform && network && network !== "matrix" && !channels[network]) channels[network] = k.value;
+      if (platform) add(platform);
+      else if (network && network !== "matrix") add(network);
     } else if (k.kind === "email") {
-      channels.email = [...((channels.email as string[] | undefined) ?? []), k.value];
+      md.emails = [...((md.emails as string[] | undefined) ?? []), k.value];
       if (!md.email) md.email = k.value;
     } else if (k.kind === "phone") {
       if (!md.phone) md.phone = `+${k.value}`;
@@ -683,7 +709,7 @@ export async function createPerson(vaultId: string, threadId: string, rawName: s
       const recs: string[] = [];
       afterWrite(() => {
         afterVaultWrite(vaultId, made);
-        applyLocalLink(threadId, members, made.id);
+        applyLocalLink(threadId, members, made.id, name);
         for (const p of uniq) {
           const r = recommendMerge({
             vaultId, a: made.id, b: p.id, canonicalId: p.id, confidence: 0.5, detected: false, capKey: `comms-tidy:${actor.email}`, credentialId: "comms-tidy",

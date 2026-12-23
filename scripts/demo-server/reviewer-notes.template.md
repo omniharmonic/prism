@@ -28,4 +28,35 @@ Notifications: the demo server does not send push notifications, so the notifica
 can be turned on but nothing arrives. The camera and microphone are used only when you choose
 to take a photo or video to attach to a page.
 
+---
+
+## Comms (separate app; paste this section into the Comms submission's notes)
+
+Comms is the iPhone and iPad messaging inbox for the same kind of self-hosted Prism Server; it has no
+content of its own and connects only to the server whose address you enter. For review we run a demo
+server (https://<DEMO_HOST>) with a sample inbox of made-up conversations (example.com addresses, fictional people). It has no
+messaging accounts connected (no iMessage, WhatsApp, Telegram or mail account), so the sample
+conversations are email threads, and nothing in the demo can send a message to anyone.
+
+How to sign in: launch Comms, enter https://<DEMO_HOST>, tap Sign in, and use the Comms user name and
+password from the "Sign-in required" fields (Comms is for the server's owner account, so it uses a
+different login from the Prism Workspace app). The sheet asks "Allow an app to sign in as you?": tap
+"Approve".
+
+What to try:
+1. The list shows eight conversations; four are unread. Conversations are named after the people in
+   them. Good starts: "Mira Chen" (subject "Launch screenshots"), the group conversation "Juniper Vale"
+   (subject "Trail crew weekend", several people) and Juniper Vale's "Invoice 1042 for October".
+2. Open "Mira Chen" (Launch screenshots): a three-message thread, one reply from the account owner. Tap "Show Quoted Text"
+   under a message to expand the earlier mail it replies to. Tap the name to see the person's contact card and
+   the other conversations with them.
+3. Use the Search field: try "lighthouse" (a book-club thread) or "invoice".
+4. Open the "Low Priority" folder: automated mail (a newsletter and a shop receipt) is filed there.
+5. Try to reply in any conversation. Sending is switched off on the demo server: the app says
+   "Sending is turned off on the server." and the message is not sent anywhere. Reactions are not offered on
+   email. There is no way to reach a real person or network from the demo.
+
+Notifications: the demo server sends no push notifications. The microphone and camera are used only
+when you choose to record a voice message or take a photo to attach to a message.
+
 Contact: <owner contact for App Review>

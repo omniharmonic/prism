@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArchiveRestore, Bell, Check, CheckCheck, RefreshCw, Settings2, UserCheck, WifiOff, Inbox as InboxIcon } from "lucide-react";
 import type { RendererProps } from "../renderers/RendererProps";
@@ -155,16 +156,16 @@ export default function NotificationsInbox(_props: RendererProps) {
             {box === "inbox" && (
               <button type="button" className="prism-inbox-btn" disabled={unread === 0 || markRead.isPending} onClick={() => markRead.mutate({ all: true })}
                 aria-keyshortcuts={MARK_ALL_KEYS} title={`Mark all read (${MARK_ALL_KEYS.replace("+", " + ")})`}>
-                <CheckCheck size={15} /> <span>Mark all read</span>
+                <CheckCheck size={16} /> <span>Mark all read</span>
                 {/* The shortcut is said by aria-keyshortcuts; the visible hint is decoration. */}
                 <kbd className="prism-inbox-kbd" aria-hidden="true">⇧A</kbd>
               </button>
             )}
             <button type="button" className="prism-inbox-btn" aria-label="Refresh" title="Refresh" aria-busy={pull.refreshing || undefined} disabled={pull.refreshing || unavailable} onClick={pull.refresh}>
-              <RefreshCw size={15} />
+              <RefreshCw size={16} />
             </button>
             <button ref={settingsButton} type="button" className="prism-inbox-btn" aria-label="Notification settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((v) => !v)}>
-              <Settings2 size={15} />
+              <Settings2 size={16} />
             </button>
           </div>
         </header>
@@ -189,7 +190,7 @@ export default function NotificationsInbox(_props: RendererProps) {
         )}
 
         {list.isLoading ? (
-          <p className="prism-inbox-empty">Loading notifications…</p>
+          <LoadingRows label="Loading notifications…" rows={5} icons className="py-3" />
         ) : unavailable ? (
           <div className="prism-inbox-empty"><Bell size={28} /><strong>Notifications aren’t available here</strong>Sign in to your Prism Server to see mentions, replies and reminders.</div>
         ) : list.isError && all.length === 0 ? (
@@ -262,10 +263,10 @@ function NotificationRow({ n, box, onOpen, onRead, onArchive }: {
       </div>
       <div className="prism-inbox-row-actions">
         {!n.readAt && (
-          <button type="button" className="prism-inbox-icon-btn focus-ring" aria-label="Mark as read" title="Mark as read" onClick={onRead}><Check size={15} /></button>
+          <button type="button" className="prism-inbox-icon-btn focus-ring" aria-label="Mark as read" title="Mark as read" onClick={onRead}><Check size={16} /></button>
         )}
         <button type="button" className="prism-inbox-icon-btn focus-ring" aria-label={box === "inbox" ? "Archive" : "Move to Inbox"} title={box === "inbox" ? "Archive" : "Move to Inbox"} onClick={(e) => onArchive(e.currentTarget.closest<HTMLElement>("[data-testid=notification-row]"))}>
-          {box === "inbox" ? <Archive size={15} /> : <ArchiveRestore size={15} />}
+          {box === "inbox" ? <Archive size={16} /> : <ArchiveRestore size={16} />}
         </button>
       </div>
     </li>

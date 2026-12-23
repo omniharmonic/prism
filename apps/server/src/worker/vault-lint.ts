@@ -124,7 +124,9 @@ function vaultWarned(row: LintRow): boolean {
     // `schema_conflict` = the note carries two tags whose definitions of one field differ (a
     // spec that is also a report). It describes the tag pair, not a value this note holds, and
     // no rewrite of the note can clear it — so it is not shape drift.
-    const counts = (x: unknown) => !(x && typeof x === "object" && (x as { reason?: unknown }).reason === "schema_conflict");
+    // `near_name` (vault 0.9.1) is a hint that a field's NAME resembles a declared one
+    // (`projects` beside `project`): both are ours, and the value is fine.
+    const counts = (x: unknown) => !(x && typeof x === "object" && ["schema_conflict", "near_name"].includes(String((x as { reason?: unknown }).reason)));
     for (const k of ["warnings", "errors", "issues"]) if (Array.isArray(o[k]) && (o[k] as unknown[]).some(counts)) return true;
     if (o.ok === false || o.valid === false) return true;
   }

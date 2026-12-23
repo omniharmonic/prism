@@ -113,7 +113,7 @@ export default function MessagesDashboard(_props: RendererProps) {
           className="prism-message-search flex min-w-0 items-center gap-2 px-3 py-2"
           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)" }}
         >
-          <Search size={13} style={{ color: "var(--text-muted)" }} />
+          <Search size={14} style={{ color: "var(--text-muted)" }} />
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -131,7 +131,7 @@ export default function MessagesDashboard(_props: RendererProps) {
             aria-label="Filter conversation platform"
             value={platformFilter}
             onChange={(e) => setPlatformFilter(e.target.value)}
-            className="min-h-control rounded-lg px-3 text-sm outline-none"
+            className="min-h-control rounded-control px-3 text-sm outline-none"
             style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
           >
             <option value="all" style={{ background: "var(--bg-elevated)" }}>All platforms</option>
@@ -195,7 +195,7 @@ function CollapsiblePlatformSection({
         className="w-full flex items-center gap-2 px-5 py-3 hover:bg-[var(--glass-hover)] transition-colors"
         style={{ background: "var(--bg-surface)", borderBottom: "1px solid var(--glass-border)" }}
       >
-        {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
         <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-secondary)" }}>
           {label}
@@ -225,7 +225,7 @@ function ConversationRow({ room, onClick }: { room: MatrixRoom; onClick: () => v
       style={{ borderBottom: "1px solid color-mix(in srgb, var(--glass-border) 50%, transparent)" }}
     >
       <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "var(--glass)", border: "1px solid var(--glass-border)" }}>
-        <MessageSquare size={13} style={{ color: "var(--text-muted)" }} />
+        <MessageSquare size={14} style={{ color: "var(--text-muted)" }} />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">

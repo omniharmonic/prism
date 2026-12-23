@@ -64,14 +64,14 @@ export function EmptyPageStarters({ editor, noteId, title }: { editor: Editor; n
     <div className="empty-page-starters" role="group" aria-label="Start this page">
       <p className="empty-page-starters-hint">Or start with</p>
       <div className="empty-page-starters-row">
-        <button type="button" className="empty-page-starter focus-ring" onClick={() => editor.commands.focus()}><FileText size={15} aria-hidden /> Empty page</button>
-        <button type="button" className="empty-page-starter focus-ring" aria-expanded={choosing} onClick={() => setChoosing((c) => !c)}><LayoutTemplate size={15} aria-hidden /> Template</button>
-        <button type="button" className="empty-page-starter focus-ring" onClick={() => file.current?.click()}><Upload size={15} aria-hidden /> Import</button>
+        <button type="button" className="empty-page-starter focus-ring" onClick={() => editor.commands.focus()}><FileText size={16} aria-hidden /> Empty page</button>
+        <button type="button" className="empty-page-starter focus-ring" aria-expanded={choosing} onClick={() => setChoosing((c) => !c)}><LayoutTemplate size={16} aria-hidden /> Template</button>
+        <button type="button" className="empty-page-starter focus-ring" onClick={() => file.current?.click()}><Upload size={16} aria-hidden /> Import</button>
         {agent && (
           <button type="button" className="empty-page-starter focus-ring" onClick={() => {
             useUIStore.getState().setContextPanelTab("agent");
             openAgentChat({ ask: { noteId, noteTitle: title } });
-          }}><Bot size={15} aria-hidden /> Ask agent</button>
+          }}><Bot size={16} aria-hidden /> Ask agent</button>
         )}
         <input ref={file} type="file" hidden accept=".md,.markdown,.txt,.html,.htm,text/markdown,text/plain,text/html" aria-label="Import a file into this page"
           onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ""; }} />

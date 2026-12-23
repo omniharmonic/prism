@@ -45,8 +45,8 @@ html.light {
   }
   .prism-workspace-layout .cursor-col-resize { background: transparent !important; }
   .workspace-navigation { padding: 2px 4px; }
-  .workspace-navigation .workspace-nav-row { border-radius: 9px; }
-  .workspace-navigation .workspace-nav-row[data-active="true"] { background: var(--bg-surface); }
+  .workspace-navigation .workspace-nav-row, .workspace-navigation .page-tree-row { border-radius: var(--control-radius); }
+  .workspace-navigation .workspace-nav-row[data-active="true"] { background: var(--nav-selected); }
 }
 /* Motion only answers an interaction. Never animate layout widths while resizing,
    streaming text, editor mounting, blur radius, or a positioned menu's transform. */

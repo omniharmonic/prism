@@ -16,6 +16,11 @@ import { setHostKeyForTests } from "../src/auth/local-signin";
 import { resetLocalSigninLimitsForTests } from "../src/routes/local-signin";
 import { verifyPassword } from "../src/auth/password";
 import { installFakeVault, resetDb, type FakeVault } from "./helpers";
+import { issueDeviceToken } from "../src/auth/device";
+import { buildEmailDeps } from "../src/comms/project-deps";
+import { projectEmail } from "../src/comms/email";
+import { listThreads } from "../src/comms/store";
+import { clearRateLimitsForTests } from "../src/middleware/ratelimit";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const KIT = join(ROOT, "scripts/demo-server");
@@ -26,6 +31,9 @@ const content: any = await import(join(KIT, "content.mjs"));
 const KEY = "demo-host-key-0123456789abcdefghijklmnopqrstuv";
 const BASE = `http://127.0.0.1:${config.port}`;
 const REVIEWER = { email: "app-review@example.com", name: "App Review" };
+
+const COMMS_ENV = ["COMMS_ENABLED", "COMMS_EMAIL_ENABLED", "COMMS_SEND_ENABLED", "COMMS_EMAIL_SEND_ENABLED", "BLUEBUBBLES_ENABLED", "OMNI_ENABLED"] as const;
+const savedEnv: Record<string, string | undefined> = {};
 
 let fv: FakeVault;
 let app: ReturnType<typeof createApp>;
@@ -45,8 +53,12 @@ beforeEach(() => {
   setHostKeyForTests(KEY);
   resetLocalSigninLimitsForTests();
   calls = [];
+  for (const k of COMMS_ENV) savedEnv[k] = process.env[k];
 });
-afterEach(() => fv.restore());
+afterEach(() => {
+  fv.restore();
+  for (const k of COMMS_ENV) if (savedEnv[k] === undefined) delete process.env[k]; else process.env[k] = savedEnv[k];
+});
 after(() => setHostKeyForTests(null));
 
 test("seed: sample pages + a reviewer MEMBER (not owner/admin) with edit on the vault, password set, signs in", async () => {
@@ -229,4 +241,103 @@ test("reset.sh --dry-run: wipe, stop, move the database aside, start, seed — i
   const order = ["--wipe-only", "stop --prefix", "mv \\S+prism-server\\.db ", "start --prefix", "seed\\.mjs --prefix \\S+\\n"].map((p) => r.out.search(new RegExp(p)));
   assert.ok(order.every((i) => i >= 0), r.out);
   assert.deepEqual([...order].sort((a, b) => a - b), order);
+});
+
+// ── Comms sample inbox (the Comms iPhone app's App Review) ───────────────────────────────────────
+
+const commsNotes = (now = Date.now(), ownerEmail = "demo-owner@example.com") => content.commsNotes({ now, ownerEmail }) as any[];
+
+test("comms content: 6+ conversations, group + unread + low-priority, example.com only, times relative to the seed", () => {
+  const emails = commsNotes().filter((n) => n.tags.includes("email"));
+  const threads = new Map<string, any[]>();
+  for (const n of emails) threads.set(n.metadata.threadId, [...(threads.get(n.metadata.threadId) ?? []), n]);
+  assert.ok(threads.size >= 6 && threads.size <= 10, `${threads.size} conversations`);
+  assert.ok([...threads.values()].some((t) => t.length >= 3), "a longer conversation");
+  assert.ok(emails.some((n) => n.metadata.isUnread === true) && emails.some((n) => n.metadata.isUnread === false), "some unread, some read");
+  assert.ok(emails.some((n) => n.metadata.labels.includes("BULK")) && emails.some((n) => n.metadata.labels.includes("TRANSACTIONAL")), "automated mail files under Low priority");
+  assert.ok(emails.some((n) => String(n.metadata.from).includes("demo-owner@example.com")), "the owner has replied somewhere");
+  assert.ok(emails.every((n) => n.metadata.account === "demo-owner@example.com" && n.tags.includes(content.SAMPLE_TAG)));
+  // Every address is on example.com (or a subdomain); no phone numbers other than 555 ones appear.
+  for (const a of JSON.stringify(emails).matchAll(/[\w.+-]+@([\w.-]+)/g)) assert.match(a[1]!, /(^|\.)example\.com$/);
+  for (const n of emails) assert.doesNotMatch(n.content.split("\n---\n")[1] ?? "", /\+?\d[\d ()-]{8,}\d/, "no phone-like numbers in the mail text");
+  // Relative to the seed time: seeded a day later, everything moves a day later.
+  const a = commsNotes(1_800_000_000_000), b = commsNotes(1_800_000_000_000 + 86_400_000);
+  assert.equal(b[b.length - 1].metadata.lastMessageAt - a[a.length - 1].metadata.lastMessageAt, 86_400_000);
+  assert.ok(emails.every((n) => n.metadata.lastMessageAt <= Date.now() && n.metadata.lastMessageAt > Date.now() - 10 * 86_400_000));
+  // The correspondents have people notes carrying their address (the strong key that links a thread to a person).
+  const people = commsNotes().filter((n) => n.tags.includes("person"));
+  const sample = content.sampleNotes().filter((n: any) => n.tags.includes("person")).concat(people);
+  for (const addr of ["alice.example@example.com", "theo.marsh@example.com", "juniper.vale@example.com", "mira.chen@example.com"]) {
+    assert.ok(sample.some((n: any) => n.metadata.email === addr), `person note for ${addr}`);
+  }
+});
+
+test("comms: the seeded notes project into a real Comms inbox (people linked, group, unread, low), nothing leaves the vault", async () => {
+  Object.assign(process.env, { COMMS_ENABLED: "true", COMMS_EMAIL_ENABLED: "true" });
+  delete process.env.COMMS_SEND_ENABLED; delete process.env.COMMS_EMAIL_SEND_ENABLED;
+  const hosts = new Set<string>();
+  const inner = globalThis.fetch;
+  globalThis.fetch = ((input: any, init?: any) => {
+    hosts.add(new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).host);
+    return inner(input, init);
+  }) as typeof fetch;
+  db.exec("DELETE FROM comms_conversations; DELETE FROM comms_threads; DELETE FROM comms_thread_members; DELETE FROM comms_conversation_members; DELETE FROM comms_events; DELETE FROM comms_email_messages; DELETE FROM comms_email_sent; DELETE FROM comms_sends;");
+  clearRateLimitsForTests("comms");
+  await lib.seedDemo({ fetch: fetchApp, base: BASE, hostKey: KEY, reviewer: REVIEWER, ownerEmail: config.ownerEmail });
+
+  const deps = await buildEmailDeps();
+  assert.ok(deps);
+  const r = await projectEmail(deps!);
+  assert.ok(r.conversations >= 6);
+  const threads = listThreads({ limit: 100 }).threads;
+  assert.equal(threads.length, r.conversations);
+  const by = (title: string) => threads.find((t) => t.title === title);
+  assert.ok(by("Mira Chen")?.personId, "a known correspondent links to a person note");
+  assert.equal(by("Mira Chen")?.unread.count, 1);
+  assert.equal(by("Juniper Vale")?.kind, "group", "the trail-crew thread names several people");
+  assert.ok(threads.some((t) => t.folder === "low"), "newsletters / receipts file under Low priority");
+  assert.ok(threads.filter((t) => t.folder === "inbox").length >= 5 && threads.some((t) => t.unread.count > 0));
+  assert.ok(threads.every((t) => t.channels.every((c) => c.network === "email")));
+
+  // As the owner (the only Comms user), on the app's device token: read a conversation, then try to send.
+  const device = { authorization: `Bearer ${issueDeviceToken(config.ownerEmail, "Comms (test)", "comms-native").token}` };
+  const th = by("Mira Chen")!;
+  const msgs = (await (await createApp().request(`/api/comms/threads/${th.id}/messages`, { headers: device })).json()) as any;
+  assert.ok(msgs.messages.length >= 3);
+  assert.equal(msgs.messages[1].sender.isSelf, true, "the owner's own reply shows as 'me'");
+  const detail = (await (await createApp().request(`/api/comms/threads/${th.id}`, { headers: device })).json()) as any;
+  assert.equal(detail.capabilities.send, false, "the composer is told sending is unavailable");
+  const J = { "content-type": "application/json", ...device };
+  const send = await createApp().request(`/api/comms/threads/${th.id}/messages`, { method: "POST", headers: J, body: JSON.stringify({ clientId: crypto.randomUUID(), text: "hello", email: { mode: "reply" } }) });
+  assert.equal(send.status, 403);
+  assert.equal(((await send.json()) as any).error, "send_disabled");
+  const react = await createApp().request(`/api/comms/threads/${th.id}/messages/${msgs.messages[0].id}/reactions`, { method: "POST", headers: J, body: JSON.stringify({ clientId: crypto.randomUUID(), key: "👍" }) });
+  assert.ok(react.status === 403 || react.status === 409, `a reaction is refused (${react.status})`);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM comms_email_sent").get() as { n: number }).n, 0, "nothing was stored as sent");
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM comms_sends").get() as { n: number }).n, 0);
+  // The only host anything talked to is the (fake) vault / this app: no mail server, no bridge.
+  assert.deepEqual([...hosts].filter((h) => !/^(127\.0\.0\.1|localhost|vault\.test)(:\d+)?$/.test(h)), [], "no request left the machine");
+});
+
+test("guards: a demo install that could send (Comms, email, iMessage, Omni, push) is refused", () => {
+  const ok = { PORT: "18787", PARACHUTE_URL: "http://127.0.0.1:18940", PARACHUTE_HUB_ORIGIN: "http://127.0.0.1:18939", PARACHUTE_HOME: "/x/parachute", COMMS_ENABLED: "true", COMMS_EMAIL_ENABLED: "true", COMMS_SEND_ENABLED: "false" };
+  assert.equal(lib.demoEnvProblem(ok), null);
+  for (const k of ["COMMS_SEND_ENABLED", "COMMS_EMAIL_SEND_ENABLED", "BLUEBUBBLES_ENABLED", "OMNI_ENABLED", "COMMS_NOTIFY_ENABLED"]) {
+    assert.match(lib.demoEnvProblem({ ...ok, [k]: "true" }), new RegExp(`${k} is switched on`), k);
+  }
+});
+
+test("comms owner login (opt-in): the owner gets a password once; a second seed leaves it; off by default", async () => {
+  const off = await lib.seedDemo({ fetch: fetchApp, base: BASE, hostKey: KEY, reviewer: REVIEWER });
+  assert.equal(off.ownerPassword, undefined);
+  assert.ok(!getUser(config.ownerEmail)?.password_hash);
+  const on = await lib.seedDemo({ fetch: fetchApp, base: BASE, hostKey: KEY, reviewer: REVIEWER, commsOwnerLogin: true, ownerEmail: config.ownerEmail });
+  assert.equal(on.ownerLoginCreated, true);
+  assert.ok(verifyPassword(on.ownerPassword, getUser(config.ownerEmail)?.password_hash));
+  const login = await fetchApp(`${BASE}/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: config.ownerEmail, password: on.ownerPassword }) });
+  assert.equal(login.status, 200);
+  const again = await lib.seedDemo({ fetch: fetchApp, base: BASE, hostKey: KEY, reviewer: REVIEWER, commsOwnerLogin: true, ownerEmail: config.ownerEmail });
+  assert.equal(again.ownerLoginCreated, false);
+  assert.equal(again.ownerPassword, undefined);
+  assert.ok(verifyPassword(on.ownerPassword, getUser(config.ownerEmail)?.password_hash));
 });

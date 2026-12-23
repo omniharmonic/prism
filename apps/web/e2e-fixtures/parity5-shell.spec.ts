@@ -206,8 +206,8 @@ for (const b of BOOT) {
     const boot = await page.evaluate(() => (window as any).__boot);
     expect(boot.theme, "class on <html> at DOMContentLoaded").toBe(b.want);
     expect(boot.both).toBe(false);
-    expect(boot.meta, "theme-color matches").toBe(b.want === "light" ? "#f4f4f6" : "#0a0a0b");
-    expect(boot.background, "first-paint background").toBe(b.want === "light" ? "rgb(244, 244, 246)" : "rgb(10, 10, 11)");
+    expect(boot.meta, "theme-color matches").toBe(b.want === "light" ? "#ffffff" : "#191a1e");
+    expect(boot.background, "first-paint background").toBe(b.want === "light" ? "rgb(255, 255, 255)" : "rgb(25, 26, 30)");
     // …and the app, once started, agrees with the boot script (no flip after load).
     await page.waitForFunction(() => document.querySelectorAll("script[type=module]").length > 0 && !document.getElementById("root")?.textContent?.includes("Opening Prism"), null, { timeout: 15_000 }).catch(() => {});
     await page.waitForTimeout(300);
@@ -217,7 +217,7 @@ for (const b of BOOT) {
       const flipped = b.os === "light" ? "dark" : "light";
       await page.emulateMedia({ colorScheme: flipped });
       await expect.poll(() => themeClass(page)).toBe(flipped);
-      expect(await page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"))).toBe(flipped === "light" ? "#f4f4f6" : "#0a0a0b");
+      expect(await page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"))).toBe(flipped === "light" ? "#ffffff" : "#191a1e");
       // …and a reload keeps following.
       await page.reload();
       expect((await page.evaluate(() => (window as any).__boot)).theme).toBe(flipped);

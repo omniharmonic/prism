@@ -144,15 +144,15 @@ export function SuggestionReview({ editor, canReview, onStale }: { editor: Edito
         </div>
         <div className="prism-review-actions">
           <button data-review-show className="focus-ring" onClick={() => act(change.key, "show")}>Show in document</button>
-          {stale && <button className="focus-ring" onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Refresh</button>}
-          {canReview && <><button className="focus-ring" onClick={() => act(change.key, "reject")}><X size={15} aria-hidden="true" />Reject</button>{!stale && <button className="focus-ring prism-review-accept" onClick={() => act(change.key, "accept")}><Check size={15} aria-hidden="true" />Accept</button>}</>}
+          {stale && <button className="focus-ring" onClick={refresh}><RefreshCw size={16} aria-hidden="true" />Refresh</button>}
+          {canReview && <><button className="focus-ring" onClick={() => act(change.key, "reject")}><X size={16} aria-hidden="true" />Reject</button>{!stale && <button className="focus-ring prism-review-accept" onClick={() => act(change.key, "accept")}><Check size={16} aria-hidden="true" />Accept</button>}</>}
         </div>
       </section>
       {/* Phone: "accept / reject all" live here, not in the page's chrome row — so they exist only
           while there is something to review (CSS shows this group ≤ 767 px; the row keeps them on desktop). */}
       {canReview && <div className="prism-review-bulk" role="group" aria-label="All suggested changes">
-        <button className="focus-ring" aria-label="Reject all suggestions" onClick={() => bulk("reject")}><X size={15} aria-hidden="true" />Reject all</button>
-        <button className="focus-ring" aria-label="Accept all suggestions" onClick={() => bulk("accept")}><Check size={15} aria-hidden="true" />Accept all</button>
+        <button className="focus-ring" aria-label="Reject all suggestions" onClick={() => bulk("reject")}><X size={16} aria-hidden="true" />Reject all</button>
+        <button className="focus-ring" aria-label="Accept all suggestions" onClick={() => bulk("accept")}><Check size={16} aria-hidden="true" />Accept all</button>
       </div>}
       {notice && <p role="status" className="prism-review-hint">{notice}</p>}
     </div>

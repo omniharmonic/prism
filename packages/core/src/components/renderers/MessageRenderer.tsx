@@ -349,7 +349,7 @@ function ScopedMessageRenderer({
             available.
           </span>
           <button
-            className="focus-ring rounded px-2 py-2 underline"
+            className="focus-ring rounded-control px-2 py-2 underline"
             onClick={() => void liveQuery.refetch()}
           >
             Retry messages

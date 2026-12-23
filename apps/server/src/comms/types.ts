@@ -104,6 +104,9 @@ export type Message = {
   email?: { subject: string; from: string; to: string[]; cc: string[]; quotedCollapsed: boolean; hasHtml: boolean };
   attachments: Attachment[];
   linkPreviews: LinkPreview[];
+  /** COMMS_LINK_PREVIEWS_ENABLED + the owner's setting: the message's first web link when no bridge
+   *  sent a preview. auto = the sender is known (the app loads it); else the app asks for a tap. */
+  link?: { url: string; auto: boolean };
   /** senderSelf / senderOmni: server-only (the replied-to sender as normalized), stripped by
    *  messageOut, which names the sender "You" (the owner) or "Omni" (an agent id). */
   replyTo?: { messageId: string; snippet: string; senderName: string; senderSelf?: boolean; senderOmni?: boolean };

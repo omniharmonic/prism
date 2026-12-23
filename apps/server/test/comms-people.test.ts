@@ -10,7 +10,7 @@ import Database from "better-sqlite3";
 import { putSecret } from "../src/secrets";
 import { resetDb, makeSession, sessionCookie } from "./helpers";
 import { commsStatus, COMMS_STATUSES } from "../src/comms/triage";
-import { upsertConversation, ensureSingleThread, listThreads, statusCounts, setStatusForNote, eventsAfter, type ConversationRow } from "../src/comms/store";
+import { upsertConversation, ensureSingleThread, listThreads, statusCounts, setStatusForNote, eventsAfter, setThreadPerson, type ConversationRow } from "../src/comms/store";
 import { rebuildProjection, projectRoom, conversationIdFor, type ProjectDeps } from "../src/comms/project";
 import { peopleAdapter } from "../src/comms/project-deps";
 import { applyTreeChange, syncAllStatuses } from "../src/comms/status-sync";
@@ -191,11 +191,50 @@ test("ghostContact: WhatsApp phone, Signal phone, Telegram id/username, Slack, L
 test("contactFor: note phone + email + telegram username, ghosts merged and deduplicated", () => {
   const n = person("p1", "Pat", { phone: "+1 (555) 000-1111", email: "Pat@Example.test", telegram: "@pat_tg" });
   const c = contactFor(n, ["@whatsapp_15550001111:hs", "@telegram_555000111:hs"]);
-  assert.deepEqual(c.phones, [{ label: "WhatsApp", value: "+15550001111" }]); // the same number once, label kept
-  assert.deepEqual(c.emails, [{ value: "pat@example.test" }]);
+  assert.deepEqual(c.phones, [{ label: "WhatsApp", value: "+15550001111", sources: ["whatsapp", "contact"] }]); // the same number once, label kept
+  assert.deepEqual(c.emails, [{ value: "pat@example.test", sources: ["contact"] }]);
   assert.deepEqual(c.handles.map((h) => `${h.network}:${h.kind}:${h.value}`).sort(), ["telegram:userId:555000111", "telegram:username:@pat_tg", "whatsapp:phone:+15550001111"]);
   assert.deepEqual(contactFor(null, []), { phones: [], emails: [], handles: [] });
   assert.deepEqual(contactFor(person("p2", "Q", { phone: "303 555 0100" }), []).phones, []); // no country code: not a usable key
+});
+
+// Call options by source (owner 2026-12: "call them if it's an SMS, FaceTime if it's an iMessage,
+// call them in Telegram if it's Telegram"): every number / address says where it is known from.
+test("contactFor: a merged person's numbers and addresses carry their sources (SMS, iMessage, Telegram, WhatsApp)", () => {
+  const n = person("p1", "Kev", { phone: "+1 555 000 1111", email: "kev@example.test", telegram: "@kev_tg" });
+  const c = contactFor(n, [
+    { memberId: "tel:+15550001111", network: "imessage" },
+    { memberId: "tel:+15550002222", network: "sms" },
+    { memberId: "mailto:kev@icloud.test", network: "imessage" },
+    { memberId: "mailto:kev@work.test", network: "email" },
+    { memberId: "@whatsapp_15550003333:hs", network: "whatsapp" },
+    { memberId: "@telegram_555000111:hs", network: "telegram" },
+  ]);
+  assert.deepEqual(c.phones, [
+    { value: "+15550001111", sources: ["imessage", "contact"] },
+    { value: "+15550002222", sources: ["sms"] },
+    { label: "WhatsApp", value: "+15550003333", sources: ["whatsapp"] },
+  ]);
+  assert.deepEqual(c.emails, [
+    { value: "kev@icloud.test", sources: ["imessage"] },
+    { value: "kev@work.test", sources: ["email"] },
+    { value: "kev@example.test", sources: ["contact"] },
+  ]);
+  assert.deepEqual(c.handles.map((h) => `${h.network}:${h.kind}:${h.value}`).sort(),
+    ["telegram:userId:555000111", "telegram:username:@kev_tg", "whatsapp:phone:+15550003333"]);
+});
+
+test("contactFor: the same number from two sources is one phone with both, in a fixed order whatever the input order", () => {
+  const a = contactFor(null, [{ memberId: "@whatsapp_15550001111:hs", network: "whatsapp" }, { memberId: "tel:+15550001111", network: "sms" }, { memberId: "tel:+15550001111", network: "imessage" }]);
+  const b = contactFor(null, [{ memberId: "tel:+15550001111", network: "imessage" }, { memberId: "tel:+15550001111", network: "sms" }, { memberId: "@whatsapp_15550001111:hs", network: "whatsapp" }]);
+  assert.deepEqual(a.phones, [{ label: "WhatsApp", value: "+15550001111", sources: ["imessage", "sms", "whatsapp"] }]);
+  assert.deepEqual(b.phones, a.phones);
+  // a WhatsApp-only number says so (a client offers WhatsApp, not FaceTime or Phone)
+  assert.deepEqual(contactFor(null, ["@whatsapp_15557770000:hs"]).phones, [{ label: "WhatsApp", value: "+15557770000", sources: ["whatsapp"] }]);
+  // an id with no network evidence carries no sources (the pre-sources wire shape)
+  assert.deepEqual(contactFor(null, ["tel:+15550009999", "mailto:a@example.test"]), { phones: [{ value: "+15550009999" }], emails: [{ value: "a@example.test" }], handles: [] });
+  // a tel: id in a non-Messages conversation is no iMessage/SMS evidence
+  assert.deepEqual(contactFor(null, [{ memberId: "tel:+15550009999", network: "whatsapp" }]).phones, [{ value: "+15550009999" }]);
 });
 
 // ── person endpoint + thread detail ─────────────────────────────────────────
@@ -239,8 +278,8 @@ test("person endpoint: contact, every DM network + groups, newest first; other p
   assert.equal(b.noteId, "p-pat");
   assert.equal(b.name, "Pat Person");
   assert.ok(b.avatar.token && !JSON.stringify(b).includes("mxc://"));
-  assert.deepEqual(b.phones, [{ value: "+15550001111", label: "WhatsApp" }]);
-  assert.deepEqual(b.emails, [{ value: "pat@example.test" }]);
+  assert.deepEqual(b.phones, [{ value: "+15550001111", label: "WhatsApp", sources: ["whatsapp", "contact"] }]);
+  assert.deepEqual(b.emails, [{ value: "pat@example.test", sources: ["contact"] }]);
   assert.deepEqual(b.handles.map((h: any) => `${h.network}:${h.kind}:${h.value}`).sort(),
     ["telegram:userId:555000111", "telegram:username:@pat_tg", "whatsapp:phone:+15550001111"]);
   // WhatsApp DM, Telegram DM and the group Pat is in; Lee's DM and the other group are not here
@@ -284,15 +323,15 @@ test("person with no chats yet: contact only, empty threads", async () => {
   await seed();
   setPersonSourceForTests(async () => person("p-new", "New Person", { email: "new@example.test" }));
   const b = await json(await get("/api/comms/people/p-new"));
-  assert.deepEqual({ threads: b.threads, emails: b.emails, phones: b.phones, handles: b.handles }, { threads: [], emails: [{ value: "new@example.test" }], phones: [], handles: [] });
+  assert.deepEqual({ threads: b.threads, emails: b.emails, phones: b.phones, handles: b.handles }, { threads: [], emails: [{ value: "new@example.test", sources: ["contact"] }], phones: [], handles: [] });
   assert.ok(!("avatar" in b));
 });
 
 test("thread detail: DM contact from person note + ghost; unknown DM contact from the ghost alone; telegram username", async () => {
   await seed();
   const wa = await json(await get(`/api/comms/threads/${tid("!wa:hs")}`));
-  assert.deepEqual(wa.contact.phones, [{ value: "+15550001111", label: "WhatsApp" }]);
-  assert.deepEqual(wa.contact.emails, [{ value: "pat@example.test" }]);
+  assert.deepEqual(wa.contact.phones, [{ value: "+15550001111", label: "WhatsApp", sources: ["whatsapp", "contact"] }]);
+  assert.deepEqual(wa.contact.emails, [{ value: "pat@example.test", sources: ["contact"] }]);
   assert.ok(wa.contact.handles.some((h: any) => h.network === "telegram" && h.kind === "username" && h.value === "@pat_tg"));
   assert.equal(wa.thread.status, "unclassified");
 
@@ -300,7 +339,7 @@ test("thread detail: DM contact from person note + ghost; unknown DM contact fro
   const notes = [note("t-x", "!x:hs", ["message-thread"], { lastMessageSender: "@whatsapp_15557770000:hs" })];
   await rebuildProjection(deps(notes, { "!x:hs": dm("@whatsapp_15557770000:hs", "Stranger") }));
   const x = await json(await get(`/api/comms/threads/${tid("!x:hs")}`));
-  assert.deepEqual(x.contact, { phones: [{ label: "WhatsApp", value: "+15557770000" }], emails: [], handles: [{ network: "whatsapp", value: "+15557770000", kind: "phone" }] });
+  assert.deepEqual(x.contact, { phones: [{ label: "WhatsApp", value: "+15557770000", sources: ["whatsapp"] }], emails: [], handles: [{ network: "whatsapp", value: "+15557770000", kind: "phone" }] });
 
   // a Telegram DM with a username ghost and no person note
   await rebuildProjection(deps([note("t-u", "!u:hs", ["message-thread"], { lastMessageSender: "@telegram_dana_k:hs" })], { "!u:hs": dm("@telegram_dana_k:hs", "Dana K") }));
@@ -310,7 +349,7 @@ test("thread detail: DM contact from person note + ghost; unknown DM contact fro
   // a person-note read failure degrades to ghost-derived contact; the detail still answers
   setPersonSourceForTests(async () => { throw new Error("vault down"); });
   const degraded = await json(await get(`/api/comms/threads/${tid("!wa:hs")}`));
-  assert.deepEqual(degraded.contact.phones, [{ label: "WhatsApp", value: "+15550001111" }]);
+  assert.deepEqual(degraded.contact.phones, [{ label: "WhatsApp", value: "+15550001111", sources: ["whatsapp"] }]);
   assert.deepEqual(degraded.contact.emails, []);
 });
 
@@ -419,4 +458,52 @@ test("people route: path lookups use the note's own id; merged tombstones are 40
   } finally { console.warn = w; }
   assert.ok(warns.some((m) => m.includes("person read failed: TypeError")));
   assert.ok(!warns.join(" ").includes("15550001111") && !warns.join(" ").includes("p-pat"));
+});
+
+/** A contact as a set: the same values and sources whatever the order (each thread lists its own first). */
+const same = (c: any) => Object.fromEntries(["phones", "emails", "handles"].map((k) => [k, c[k].map((x: any) => JSON.stringify(x)).sort()]));
+
+test("a DM's contact is the person's contact on every thread: toolbar, Details and the person card agree", async () => {
+  await seed();
+  const p = await json(await get("/api/comms/people/p-pat"));
+  const card = same({ phones: p.phones, emails: p.emails, handles: p.handles });
+  const wa = await json(await get(`/api/comms/threads/${tid("!wa:hs")}`));
+  const tg = await json(await get(`/api/comms/threads/${tid("!tg:hs")}`));
+  assert.deepEqual(same(wa.contact), card);
+  assert.deepEqual(same(tg.contact), card); // the Telegram thread also knows the WhatsApp number
+  assert.ok(tg.contact.handles.some((h: any) => h.network === "whatsapp"));
+  // the open chat's own ghost leads on its thread
+  const at = (c: any, network: string, kind: string) => c.handles.findIndex((h: any) => h.network === network && h.kind === kind);
+  assert.ok(at(tg.contact, "telegram", "userId") < at(tg.contact, "whatsapp", "phone"));
+  assert.ok(at(wa.contact, "whatsapp", "phone") < at(wa.contact, "telegram", "userId"));
+  assert.equal(wa.contact.handles[0].network, "whatsapp");
+  assert.equal(tg.contact.handles[0].network, "telegram");
+});
+
+test("a DM's contact leaves out a member that belongs to another person", async () => {
+  await seed();
+  db.prepare(`INSERT INTO comms_conversation_members (conversation_id, member_id, person_id) VALUES (?, ?, ?)`).run(conversationIdFor("!wa:hs"), "@whatsapp_15550003333:hs", "p-lee");
+  db.prepare(`INSERT INTO comms_conversation_members (conversation_id, member_id, person_id) VALUES (?, ?, NULL)`).run(conversationIdFor("!wa:hs"), "@whatsapp_15550004444:hs");
+  const wa = await json(await get(`/api/comms/threads/${tid("!wa:hs")}`));
+  assert.deepEqual(wa.contact.phones.map((x: any) => x.value), ["+15550001111", "+15550004444"]); // Lee's number is not Pat's
+});
+
+test("iMessage and SMS chats with the same person: the number says which, on both threads and the person card", async () => {
+  await seed();
+  conv("im", { network: "imessage", sourceRef: "bb:im" }); conv("sm", { network: "sms", sourceRef: "bb:sm" });
+  const ins = db.prepare(`INSERT INTO comms_conversation_members (conversation_id, member_id, person_id) VALUES (?, ?, 'p-pat')`);
+  ins.run("im", "tel:+15550001111"); ins.run("im", "mailto:pat@icloud.test"); ins.run("sm", "tel:+15550002222");
+  const p = await json(await get("/api/comms/people/p-pat"));
+  assert.deepEqual(same(p).phones, [
+    JSON.stringify({ label: "WhatsApp", value: "+15550001111", sources: ["imessage", "whatsapp", "contact"] }),
+    JSON.stringify({ value: "+15550002222", sources: ["sms"] }),
+  ]);
+  assert.deepEqual(same(p).emails, [JSON.stringify({ value: "pat@example.test", sources: ["contact"] }), JSON.stringify({ value: "pat@icloud.test", sources: ["imessage"] })]);
+  // the SMS thread leads with its own number
+  setThreadPerson("th_sm", "p-pat");
+  const sm = await json(await get("/api/comms/threads/th_sm"));
+  assert.equal(sm.contact.phones[0].value, "+15550002222");
+  assert.deepEqual(same(sm.contact), same(p));
+  const tg = await json(await get(`/api/comms/threads/${tid("!tg:hs")}`));
+  assert.deepEqual(same(tg.contact), same(p));
 });

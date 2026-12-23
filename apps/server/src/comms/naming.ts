@@ -244,7 +244,8 @@ export function previewText(m: Message, senderFirstName: string, isGroup: boolea
       : `📎 ${a.name ?? "File"}`;
     text = caption && a.kind !== "voice" && a.kind !== "file" ? `${label} ${caption}` : label;
   } else text = caption || m.email?.subject || "";
-  return isGroup && !m.sender.isSelf && senderFirstName ? `${senderFirstName}: ${text}` : text;
+  // A system line already starts with who did it ("Ann left the conversation"): no "Ann: " prefix.
+  return isGroup && !m.sender.isSelf && senderFirstName && !m.system ? `${senderFirstName}: ${text}` : text;
 }
 
 // ---- avatars ------------------------------------------------------------------------

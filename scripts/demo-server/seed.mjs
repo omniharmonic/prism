@@ -9,8 +9,8 @@
 //   --wipe-only  delete every note and stop (reset.sh's first step; no account, no password)
 //
 // Reads the demo install's own config/.env (PORT, DB_PATH, the Parachute settings) — and
-// refuses production ports — and DEMO_REVIEWER_EMAIL / DEMO_REVIEWER_NAME from the
-// environment (demo.env). A NEW reviewer account gets a generated password that is printed
+// refuses production ports and any sending switch — and DEMO_REVIEWER_EMAIL / DEMO_REVIEWER_NAME /
+// DEMO_OWNER_EMAIL / DEMO_COMMS_OWNER_LOGIN from the environment (demo.env). A NEW reviewer account gets a generated password that is printed
 // ONCE to this terminal (for App Store Connect → App Review Information → Sign-in required);
 // it is stored nowhere and never logged. The seed therefore refuses to run when its output is
 // not a terminal, before anything is created.
@@ -77,7 +77,9 @@ async function main(argv) {
     }
   }
   const base = `http://127.0.0.1:${env.PORT}`;
-  const r = await seedDemo({ fetch, base, hostKey, reviewer, wipe, wipeOnly, dryRun, log: (s) => process.stderr.write(`${s}\n`) });
+  const ownerEmail = process.env.DEMO_OWNER_EMAIL || undefined;
+  const commsOwnerLogin = process.env.DEMO_COMMS_OWNER_LOGIN === "1";
+  const r = await seedDemo({ fetch, base, hostKey, reviewer, ownerEmail, commsOwnerLogin, wipe, wipeOnly, dryRun, log: (s) => process.stderr.write(`${s}\n`) });
   if (r.dryRun) return 0;
   if (wipeOnly) {
     process.stderr.write(`seed: ${r.wiped} note(s) deleted.\n`);
@@ -89,6 +91,12 @@ async function main(argv) {
     process.stdout.write(`  email:    ${reviewer.email}\n  password: ${r.password}\n\n`);
   } else {
     process.stderr.write(`The reviewer account ${reviewer.email} already exists; its password was NOT changed (reset.sh makes a new one).\n`);
+  }
+  if (r.ownerPassword) {
+    process.stderr.write("\nComms (owner-only) sign-in — for the Comms app's App Review; copy it now, it is not stored anywhere:\n");
+    process.stdout.write(`  email:    ${r.ownerEmail}\n  password: ${r.ownerPassword}\n\n`);
+  } else if (commsOwnerLogin) {
+    process.stderr.write("The owner already has a password; it was NOT changed (reset.sh makes a new one).\n");
   }
   return 0;
 }

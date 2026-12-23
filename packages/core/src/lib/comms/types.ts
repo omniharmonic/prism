@@ -92,8 +92,9 @@ export interface CommsMessage {
 }
 
 export interface CommsContact {
-  phones: { label?: string; value: string }[];
-  emails: { label?: string; value: string }[];
+  /** `sources`: where the value is known from — "imessage" | "sms" | "whatsapp" | "signal" | "email" | "contact". */
+  phones: { label?: string; value: string; sources?: string[] }[];
+  emails: { label?: string; value: string; sources?: string[] }[];
   handles: { network: CommsNetwork; value: string; kind: "phone" | "username" | "userId" }[];
 }
 

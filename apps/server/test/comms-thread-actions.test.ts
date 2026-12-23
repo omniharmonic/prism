@@ -12,7 +12,7 @@ import { _setWaitingForTests, _waitingForTests } from "../src/comms/notify";
 import { statusChange as serverStatusChange, SETTABLE_STATUSES } from "../src/comms/triage";
 import { statusChange as coreStatusChange, TRIAGE_TAGS } from "../../../packages/core/src/lib/messages/triage";
 import { decideOnArrival } from "../src/comms/notify";
-import { getNotifySettings } from "../src/comms/notify-settings";
+import { getNotifySettings, updateNotifySettings } from "../src/comms/notify-settings";
 import { MAX_FOLDERS } from "../src/comms/folders";
 import type { Message } from "../src/comms/types";
 import { installFakeVault, makeSession, resetDb, sessionCookie, type FakeVault } from "./helpers";
@@ -136,7 +136,8 @@ test("mute: owner override, announced once, and the notifier never pushes a mute
 
 // ── archive ──────────────────────────────────────────────────────────────────
 
-test("archive: moves to Archived; a newer incoming message brings it back (Messages); older/own ones do not", async () => {
+test("archive, Keep chats archived OFF: a newer incoming message brings it back (Messages); older/own ones do not", async () => {
+  updateNotifySettings({ keepArchived: false });
   const t = conv("a");
   const r = await post(`/threads/${t}/archive`, { archived: true });
   assert.equal(((await r.json()) as { thread: { folder: string } }).thread.folder, "archived");
@@ -344,6 +345,40 @@ test("M1: a folder's count is what its page shows (archived members and gone con
   assert.deepEqual(await listIds(`inFolder=${f.id}`), [a]);
 });
 
+// Owner report 2026-11-28, "archiving doesn't seem to stick": production showed busy Telegram
+// groups (and a DM) returning to the inbox whenever anyone posted, one group five times in a day.
+// Owner's ruling: "keep it out of my space but accessible", no notifications. "Keep chats
+// archived" is a setting, default ON.
+test("Keep chats archived (default on): a group and a DM stay archived when anyone writes, quietly", async () => {
+  assert.equal(getNotifySettings().keepArchived, true);
+  const g = conv("grp", 1, { kind: "group" });
+  const d = conv("dm", 2);
+  db.prepare(`UPDATE comms_threads SET person_id = 'p_known' WHERE id = ?`).run(d); // someone he knows
+  for (const t of [g, d]) await post(`/threads/${t}/archive`, { archived: true });
+  const before = eventBounds().seq;
+  const later = new Date(Date.now() + 60_000).toISOString();
+  for (const t of [g, d]) appendEvent("message.created", t, { threadId: t, message: incoming(t, later) });
+  for (const t of [g, d]) assert.equal(getThread(t)!.folder, "archived", `${t} stays archived`);
+  assert.ok(!eventsAfter(before, 50).some((e) => (e.payload as { reason?: string }).reason === "unarchived"));
+  // Out of the main view, still there in Archived.
+  assert.deepEqual(await listIds(""), []);
+  assert.deepEqual((await listIds("folder=archived")).sort(), [d, g].sort());
+  // Never a push, not even for a known person (archived beats "people I know").
+  for (const t of [g, d]) assert.equal(decideOnArrival(getNotifySettings(), getThread(t)!, { sentAt: later }), "never");
+  // Only the owner brings it back.
+  await post(`/threads/${d}/archive`, { archived: false });
+  assert.equal(getThread(d)!.folder, "inbox");
+});
+
+test("Keep chats archived: the owner's setting round-trips; a bad value is refused", async () => {
+  const get = async () => ((await (await call("GET", "/notifications/settings")).json()) as { settings: { keepArchived: boolean } }).settings.keepArchived;
+  assert.equal(await get(), true);
+  assert.equal((await call("PUT", "/notifications/settings", { keepArchived: false })).status, 200);
+  assert.equal(await get(), false);
+  assert.equal((await call("PUT", "/notifications/settings", { keepArchived: "yes" })).status, 422);
+  assert.equal(await get(), false);
+});
+
 test("M2 + M5: unarchive returns to the source's state (no sticky override); archive unpins a Comms pin", async () => {
   process.env.COMMS_PINS_ENABLED = "true";
   const t = conv("a");
@@ -363,6 +398,7 @@ test("M2 + M5: unarchive returns to the source's state (no sticky override); arc
 });
 
 test("M4: an Omni post does not un-archive; instants compare as times, not strings", async () => {
+  updateNotifySettings({ keepArchived: false });
   const t = conv("a");
   await post(`/threads/${t}/archive`, { archived: true });
   const later = new Date(Date.now() + 60_000).toISOString();

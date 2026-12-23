@@ -89,7 +89,7 @@ export function PublicationNavigationEditor({
     <section className="prism-site-navigation" aria-label="Site navigation">
       <div>
         <h4>
-          <ListTree size={15} aria-hidden="true" /> Site navigation
+          <ListTree size={16} aria-hidden="true" /> Site navigation
         </h4>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
           Arrange pages into sections. Unassigned and newly eligible pages
@@ -157,7 +157,7 @@ export function PublicationNavigationEditor({
                 update(move(sections, i, i - 1));
               }}
             >
-              <ArrowUp size={13} aria-hidden="true" /> Earlier
+              <ArrowUp size={14} aria-hidden="true" /> Earlier
             </Button>
             <Button
               variant="ghost"
@@ -169,7 +169,7 @@ export function PublicationNavigationEditor({
                 update(move(sections, i, i + 1));
               }}
             >
-              <ArrowDown size={13} aria-hidden="true" /> Later
+              <ArrowDown size={14} aria-hidden="true" /> Later
             </Button>
             <Button
               variant="ghost"
@@ -180,7 +180,7 @@ export function PublicationNavigationEditor({
                 update(sections.filter((_, n) => n !== i));
               }}
             >
-              <X size={13} aria-hidden="true" /> Remove
+              <X size={14} aria-hidden="true" /> Remove
             </Button>
           </div>
           <ol className="space-y-1">
@@ -201,7 +201,7 @@ export function PublicationNavigationEditor({
                     })
                   }
                 >
-                  <ArrowUp size={13} aria-hidden="true" />
+                  <ArrowUp size={14} aria-hidden="true" />
                 </Button>
                 <Button
                   variant="ghost"
@@ -214,7 +214,7 @@ export function PublicationNavigationEditor({
                     })
                   }
                 >
-                  <ArrowDown size={13} aria-hidden="true" />
+                  <ArrowDown size={14} aria-hidden="true" />
                 </Button>
                 <Button
                   variant="ghost"
@@ -226,7 +226,7 @@ export function PublicationNavigationEditor({
                     })
                   }
                 >
-                  <X size={13} aria-hidden="true" />
+                  <X size={14} aria-hidden="true" />
                 </Button>
               </li>
             ))}
@@ -240,7 +240,7 @@ export function PublicationNavigationEditor({
                 assigned.size >= 64 ||
                 notes.every((n) => assigned.has(n.id))
               }
-              className="min-h-control w-full rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
+              className="min-h-control w-full rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
               onChange={(e) => {
                 if (e.target.value)
                   sectionUpdate(i, {

@@ -85,10 +85,19 @@ public struct CommsNotifySettings: Codable, Hashable, Sendable {
     public var readReceiptsByNetwork: [String: Bool]
     /// Owner folder id → its rule; a folder not listed is `.default`.
     public var folders: [String: CommsFolderNotify]
+    /// "Keep chats archived": an archived chat stays archived when anyone writes, until the owner
+    /// unarchives it (server default on). Nil = a server that predates it (no toggle to show).
+    public var keepArchived: Bool?
+    /// "Always notify for people I know": a DM from someone with a person note notifies whatever
+    /// its tag (server default on). Nil = a server that predates it (no toggle to show).
+    public var knownPeopleAlways: Bool?
+    /// "Show link previews": the server fetches previews for links in messages (server default
+    /// off). Nil = a server that predates it (no toggle to show).
+    public var linkPreviews: Bool?
 
     public init(enabled: Bool = true, statuses: Statuses = Statuses(), networks: [String: Bool] = [:], knownPeopleImmediately: Bool = true,
                 hidePreviews: Bool = false, readReceipts: Bool = false, readReceiptsByNetwork: [String: Bool] = [:],
-                folders: [String: CommsFolderNotify] = [:]) {
+                folders: [String: CommsFolderNotify] = [:], keepArchived: Bool? = nil, knownPeopleAlways: Bool? = nil, linkPreviews: Bool? = nil) {
         self.enabled = enabled
         self.statuses = statuses
         self.networks = networks
@@ -97,10 +106,13 @@ public struct CommsNotifySettings: Codable, Hashable, Sendable {
         self.readReceipts = readReceipts
         self.readReceiptsByNetwork = readReceiptsByNetwork
         self.folders = folders.filter { $0.value != .default }
+        self.keepArchived = keepArchived
+        self.knownPeopleAlways = knownPeopleAlways
+        self.linkPreviews = linkPreviews
     }
 
     enum CodingKeys: String, CodingKey {
-        case enabled, statuses, networks, knownPeopleImmediately, hidePreviews, readReceipts, readReceiptsByNetwork, folders
+        case enabled, statuses, networks, knownPeopleImmediately, hidePreviews, readReceipts, readReceiptsByNetwork, folders, keepArchived, knownPeopleAlways, linkPreviews
     }
 
     /// Missing keys (an older server) read as the defaults.
@@ -115,6 +127,9 @@ public struct CommsNotifySettings: Codable, Hashable, Sendable {
         readReceipts = try c.decodeIfPresent(Bool.self, forKey: .readReceipts) ?? d.readReceipts
         readReceiptsByNetwork = try c.decodeIfPresent([String: Bool].self, forKey: .readReceiptsByNetwork) ?? [:]
         folders = (try c.decodeIfPresent([String: CommsFolderNotify].self, forKey: .folders) ?? [:]).filter { $0.value != .default }
+        keepArchived = try c.decodeIfPresent(Bool.self, forKey: .keepArchived)
+        knownPeopleAlways = try c.decodeIfPresent(Bool.self, forKey: .knownPeopleAlways)
+        linkPreviews = try c.decodeIfPresent(Bool.self, forKey: .linkPreviews)
     }
 
     /// A folder's rule (`.default` when none is set).
@@ -140,6 +155,9 @@ public struct CommsNotifySettingsPatch: Codable, Hashable, Sendable {
     public var readReceiptsByNetwork: [String: Bool]?
     /// Folder id → "default" | "all" | "none" ("default" removes the folder's rule).
     public var folders: [String: CommsFolderNotify]?
+    public var keepArchived: Bool?
+    public var knownPeopleAlways: Bool?
+    public var linkPreviews: Bool?
 
     public init() {}
 
@@ -170,6 +188,9 @@ public struct CommsNotifySettingsPatch: Codable, Hashable, Sendable {
         if old.knownPeopleImmediately != new.knownPeopleImmediately { p.knownPeopleImmediately = new.knownPeopleImmediately }
         if old.hidePreviews != new.hidePreviews { p.hidePreviews = new.hidePreviews }
         if old.readReceipts != new.readReceipts { p.readReceipts = new.readReceipts }
+        if let k = new.keepArchived, old.keepArchived != k { p.keepArchived = k }
+        if let k = new.knownPeopleAlways, old.knownPeopleAlways != k { p.knownPeopleAlways = k }
+        if let k = new.linkPreviews, old.linkPreviews != k { p.linkPreviews = k }
         // A removed per-network override cannot be expressed as a merge; it is sent as the global value.
         var rr: [String: Bool] = [:]
         for k in Set(old.readReceiptsByNetwork.keys).union(new.readReceiptsByNetwork.keys) where old.readReceiptsByNetwork[k] != new.readReceiptsByNetwork[k] {

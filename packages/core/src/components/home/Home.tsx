@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { isTemplateNote } from "../../lib/pages/model";
 import { useMemo } from "react";
 import { dueSortKey } from "../../lib/database/dates";
@@ -117,11 +118,11 @@ export default function Home(_props: RendererProps) {
         <h1>{greeting()}</h1>
         <p className="prism-home-sub">Pick up where you left off.</p>
         <div className="prism-home-create">
-          <button type="button" className="prism-inbox-btn" data-variant="primary" onClick={() => usePagesUI.getState().openCreate({})}><Plus size={15} /> New page</button>
-          <button type="button" className="prism-inbox-btn" data-variant="outline" onClick={() => usePagesUI.getState().openCreate({ template: true })}><LayoutTemplate size={15} /> From template</button>
+          <button type="button" className="prism-inbox-btn" data-variant="primary" onClick={() => usePagesUI.getState().openCreate({})}><Plus size={16} /> New page</button>
+          <button type="button" className="prism-inbox-btn" data-variant="outline" onClick={() => usePagesUI.getState().openCreate({ template: true })}><LayoutTemplate size={16} /> From template</button>
           {unread.available && (
             <button type="button" className="prism-inbox-btn" data-variant="outline" onClick={openInbox}>
-              <Inbox size={15} /> Inbox{unread.count > 0 ? ` · ${unread.count} unread` : ""}
+              <Inbox size={16} /> Inbox{unread.count > 0 ? ` · ${unread.count} unread` : ""}
             </button>
           )}
         </div>
@@ -159,7 +160,7 @@ export default function Home(_props: RendererProps) {
           <section className="prism-home-panel" aria-label="My tasks" data-scope={scoped && !ownerUnset ? "assigned" : "all"}>
             <h2><CheckSquare size={14} /> My tasks</h2>
             {ownerUnset && <p className="prism-home-muted" data-testid="my-tasks-hint">Showing every open task. Set the owner identity (your person page) to see only the ones assigned to you.</p>}
-            {tasks.isLoading ? <p className="prism-home-muted">Loading tasks…</p>
+            {tasks.isLoading ? <LoadingRows label="Loading tasks…" icons />
               : openTasks.length === 0 ? <p className="prism-home-muted">{scoped && !ownerUnset
                 ? assigned.data?.identity === "account" ? "No open tasks assigned to you. Tasks assigned by name appear once a person page carries your sign-in email." : "No open tasks assigned to you."
                 : "No open tasks."}</p>

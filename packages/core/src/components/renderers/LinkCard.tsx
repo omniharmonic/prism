@@ -348,7 +348,7 @@ export function LinkCard({ editor }: { editor: Editor }) {
       onBlur={(e) => { if ((card.via === "keys" || card.via === "focus") && !e.currentTarget.contains(e.relatedTarget as Node | null)) setCard(null); }}
     >
       <span className="prism-link-card-url" title={card.href}>
-        {target.kind === "page" ? <FileText size={13} aria-hidden="true" /> : null}
+        {target.kind === "page" ? <FileText size={14} aria-hidden="true" /> : null}
         {target.kind === "blocked" ? "This link can’t be opened" : card.href}
       </span>
       <button type="button" className="prism-link-card-action" disabled={target.kind === "blocked"} aria-label={label} title={label}

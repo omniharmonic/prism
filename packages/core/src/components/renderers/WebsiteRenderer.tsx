@@ -40,7 +40,7 @@ export default function WebsiteRenderer({ note, readOnly }: RendererProps) {
                 className="p-1.5"
                 style={{ background: view === v ? "var(--glass-active)" : "transparent" }}
               >
-                <Icon size={13} style={{ color: "var(--text-primary)" }} />
+                <Icon size={14} style={{ color: "var(--text-primary)" }} />
               </button>
             ))}
           </div>
@@ -65,7 +65,7 @@ export default function WebsiteRenderer({ note, readOnly }: RendererProps) {
                 background: "transparent",
                 color: "var(--text-primary)",
                 fontFamily: "var(--font-mono)",
-                fontSize: 13,
+                fontSize: "var(--text-sm)",
                 lineHeight: "1.6",
                 tabSize: 2,
                 whiteSpace: "pre",

@@ -32,13 +32,13 @@ export function EditorToolbarCommands({ editor }: EditorToolbarProps) {
     <>
       {/* Undo / Redo */}
       <ToolbarButton
-        icon={<Undo2 size={15} />}
+        icon={<Undo2 size={16} />}
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
         title="Undo"
       />
       <ToolbarButton
-        icon={<Redo2 size={15} />}
+        icon={<Redo2 size={16} />}
         onClick={() => editor.chain().focus().redo().run()}
         disabled={!editor.can().redo()}
         title="Redo"
@@ -48,25 +48,25 @@ export function EditorToolbarCommands({ editor }: EditorToolbarProps) {
 
       {/* Text formatting */}
       <ToolbarButton
-        icon={<Bold size={15} />}
+        icon={<Bold size={16} />}
         onClick={() => editor.chain().focus().toggleBold().run()}
         active={editor.isActive("bold")}
         title="Bold (&#8984;B)"
       />
       <ToolbarButton
-        icon={<Italic size={15} />}
+        icon={<Italic size={16} />}
         onClick={() => editor.chain().focus().toggleItalic().run()}
         active={editor.isActive("italic")}
         title="Italic (&#8984;I)"
       />
       <ToolbarButton
-        icon={<Strikethrough size={15} />}
+        icon={<Strikethrough size={16} />}
         onClick={() => editor.chain().focus().toggleStrike().run()}
         active={editor.isActive("strike")}
         title="Strikethrough"
       />
       <ToolbarButton
-        icon={<Code size={15} />}
+        icon={<Code size={16} />}
         onClick={() => editor.chain().focus().toggleCode().run()}
         active={editor.isActive("code")}
         title="Inline code"
@@ -76,19 +76,19 @@ export function EditorToolbarCommands({ editor }: EditorToolbarProps) {
 
       {/* Headings */}
       <ToolbarButton
-        icon={<Heading1 size={15} />}
+        icon={<Heading1 size={16} />}
         onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
         active={editor.isActive("heading", { level: 1 })}
         title="Heading 1"
       />
       <ToolbarButton
-        icon={<Heading2 size={15} />}
+        icon={<Heading2 size={16} />}
         onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
         active={editor.isActive("heading", { level: 2 })}
         title="Heading 2"
       />
       <ToolbarButton
-        icon={<Heading3 size={15} />}
+        icon={<Heading3 size={16} />}
         onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
         active={editor.isActive("heading", { level: 3 })}
         title="Heading 3"
@@ -98,19 +98,19 @@ export function EditorToolbarCommands({ editor }: EditorToolbarProps) {
 
       {/* Lists */}
       <ToolbarButton
-        icon={<List size={15} />}
+        icon={<List size={16} />}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
         active={editor.isActive("bulletList")}
         title="Bullet list"
       />
       <ToolbarButton
-        icon={<ListOrdered size={15} />}
+        icon={<ListOrdered size={16} />}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
         active={editor.isActive("orderedList")}
         title="Ordered list"
       />
       <ToolbarButton
-        icon={<ListChecks size={15} />}
+        icon={<ListChecks size={16} />}
         onClick={() => editor.chain().focus().toggleTaskList().run()}
         active={editor.isActive("taskList")}
         title="Task list"
@@ -120,19 +120,19 @@ export function EditorToolbarCommands({ editor }: EditorToolbarProps) {
 
       {/* Blocks */}
       <ToolbarButton
-        icon={<Quote size={15} />}
+        icon={<Quote size={16} />}
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
         active={editor.isActive("blockquote")}
         title="Blockquote"
       />
       <ToolbarButton
-        icon={<CodeSquare size={15} />}
+        icon={<CodeSquare size={16} />}
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
         active={editor.isActive("codeBlock")}
         title="Code block"
       />
       <ToolbarButton
-        icon={<Minus size={15} />}
+        icon={<Minus size={16} />}
         onClick={() => editor.chain().focus().setHorizontalRule().run()}
         title="Divider"
       />
@@ -141,7 +141,7 @@ export function EditorToolbarCommands({ editor }: EditorToolbarProps) {
 
       {/* Link */}
       <ToolbarButton
-        icon={<LinkIcon size={15} />}
+        icon={<LinkIcon size={16} />}
         onClick={() => requestEditorPrompt(editor, "link", (editor.getAttributes("link").href as string | undefined) ?? undefined)}
         active={editor.isActive("link")}
         title="Link"
@@ -149,14 +149,14 @@ export function EditorToolbarCommands({ editor }: EditorToolbarProps) {
 
       {/* Image */}
       <ToolbarButton
-        icon={<ImageIcon size={15} />}
+        icon={<ImageIcon size={16} />}
         onClick={() => requestEditorPrompt(editor, "image")}
         title="Image"
       />
 
       {/* Table */}
       <ToolbarButton
-        icon={<TableIcon size={15} />}
+        icon={<TableIcon size={16} />}
         onClick={() =>
           editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
         }
@@ -189,7 +189,7 @@ function ToolbarButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "p-1.5 rounded-md transition-colors",
+        "p-1.5 rounded-control transition-colors",
         "disabled:opacity-30 disabled:pointer-events-none",
         active
           ? "bg-[var(--glass-active)] text-[var(--text-primary)]"

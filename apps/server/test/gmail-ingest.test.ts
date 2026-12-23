@@ -227,7 +227,7 @@ test("a new thread creates exactly one note (with if_exists), linked to its send
   assert.equal(email!.path, "vault/messages/email/quarterly-plan--draft--2-bbcc01");
   const [person] = fv.byTag("person");
   assert.equal(person!.path, "vault/people/ada-example");
-  assert.deepEqual(person!.metadata, { type: "person", name: "Ada Example", channels: { email: ["ada@example.test"] }, email: "ada@example.test" });
+  assert.deepEqual(person!.metadata, { type: "person", name: "Ada Example", email: "ada@example.test", emails: ["ada@example.test"] });
   assert.deepEqual(email!.linkSet, [{ targetId: person!.id, relationship: EMAIL_FROM }]);
   assert.ok(fv.log.posts.every((p) => p.ifExists), "every create carries if_exists");
 });
@@ -330,6 +330,10 @@ test("automated senders never become people (desktop skip rules)", async () => {
   assert.equal(fv.byTag("person").length, 0);
   assert.equal(isNonhumanEmail("billing@example.test"), true);
   assert.equal(isNonhumanEmail("ada.lovelace@example.test"), false);
+  // Meeting-recorder bot senders are never people (they carry many people's names).
+  assert.equal(isNonhumanEmail("executiveassistant@e.read.ai"), true);
+  assert.equal(isNonhumanEmail("fred@fireflies.ai"), true);
+  assert.equal(isNonhumanEmail("someone@read.ai.example.test"), false);
   assert.equal(creationRefusal("Al"), "name too short");
   assert.equal(creationRefusal("5551234567"), "name looks like a phone number or id");
 });

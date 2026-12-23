@@ -71,7 +71,7 @@ export function ClientErrorLog({ server }: { server: boolean }) {
                   </summary>
                   <div style={{ marginTop: 6 }}>{r.message}{r.detail ? ` (${r.detail})` : ""}</div>
                   {r.route && <div>On {r.route}</div>}
-                  {r.stack && <pre style={{ fontSize: 11, whiteSpace: "pre-wrap", marginTop: 6, opacity: 0.8 }}>{r.stack}</pre>}
+                  {r.stack && <pre style={{ fontSize: "var(--text-xs)", whiteSpace: "pre-wrap", marginTop: 6, opacity: 0.8 }}>{r.stack}</pre>}
                 </details>
               </li>
             ))}

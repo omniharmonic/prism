@@ -320,6 +320,23 @@ test("subscribe: a reconnect snapshot replaces the rows wholesale (self-correcti
   assert.deepEqual((await tree(await ownerReq("/tree"))).map((e) => e.id), ["old"]);
 });
 
+test("subscribe: a snapshot the vault cut short (0.9, `truncated`) is completed from the lean list; changes meanwhile are kept", async () => {
+  const socks = useSockets();
+  for (let i = 0; i < 4; i++) fv.put({ id: `n${i}`, path: `n/${i}.md`, content: "", tags: [] });
+  const p = ownerReq("/tree");
+  await waitFor(() => socks.length === 1);
+  const s = socks[0]!;
+  s.onopen?.();
+  const at = "2026-06-01T00:00:00Z";
+  s.frame({ type: "snapshot", notes: [{ id: "n0", path: "n/0.md", tags: [], updatedAt: at }, { id: "n1", path: "n/1.md", tags: [], updatedAt: at }], done: true, truncated: true });
+  s.frame({ type: "upsert", note: { id: "late", path: "late.md", tags: [], updatedAt: at } });
+  await p;
+  await waitFor(() => treeStatus("primary")?.wsLive === true);
+  assert.deepEqual((await tree(await ownerReq("/tree"))).map((e) => e.id).sort(), ["late", "n0", "n1", "n2", "n3"]);
+  assert.equal(listCalls().length, 1);
+  assert.equal(s.closed, false);
+});
+
 test("fallback: socket fails before a snapshot, so the tree is built from a lean list", async () => {
   const socks = useSockets();
   fv.put({ id: "f1", path: "f/1.md", content: "", tags: [] });

@@ -45,7 +45,7 @@
    tint on hover, slightly stronger on press. Use for nav rows, menu items,
    icon buttons, tabs. */
 .interactive {
-  border-radius: var(--radius-sm);
+  border-radius: var(--control-radius);
   cursor: pointer;
   transition: background-color var(--transition-fast);
 }
@@ -83,8 +83,9 @@ html.light .glass-inset {
 /* ─── Focus ring — consistent, accessible, accent-tinted ─── */
 .focus-ring:focus-visible,
 .interactive:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--focus-ring);
+  /* An outline with a gap, not a shadow: on a filled blue button a blue ring with no gap disappeared. */
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 /* ─── Subtle luminance edge — top highlight on floating glass panels ─── */
@@ -117,7 +118,7 @@ html.light .glass-elevated::before {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 3px solid transparent;
   background-clip: padding-box;
 }

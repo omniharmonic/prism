@@ -245,7 +245,7 @@ function EditableMetadata({ note, scope }: MetadataPanelProps & {scope:string|nu
           disabled={updateNote.isPending}
           value={currentType}
           onChange={(e) => handleTypeChange(e.target.value)}
-          className="flex-1 h-7 rounded-md px-2 text-sm outline-none cursor-pointer"
+          className="flex-1 h-7 rounded-control px-2 text-sm outline-none cursor-pointer"
           style={{
             backgroundColor: "var(--glass)",
             border: "1px solid var(--glass-border)",
@@ -528,7 +528,7 @@ function PropertyRow({
           type="date" aria-label={label} disabled={busy}
           value={dateVal}
           onChange={(e) => void save(e.target.value)}
-          className="flex-1 h-6 rounded px-1.5 text-xs outline-none min-w-0"
+          className="flex-1 h-6 rounded-control px-1.5 text-xs outline-none min-w-0"
           style={{
             backgroundColor: "var(--glass)",
             border: "1px solid var(--glass-border)",
@@ -566,7 +566,7 @@ function PropertyRow({
           aria-label={label} disabled={busy}
           value={strValue}
           onChange={(e) => void save(e.target.value)}
-          className="flex-1 h-6 rounded px-1.5 text-xs outline-none cursor-pointer min-w-0"
+          className="flex-1 h-6 rounded-control px-1.5 text-xs outline-none cursor-pointer min-w-0"
           style={{
             backgroundColor: "var(--glass)",
             border: "1px solid var(--glass-border)",
@@ -595,7 +595,7 @@ function PropertyRow({
         onChange={(e) => { setDraft(e.target.value); if (invalid) { setInvalid(false); setError(""); } }}
         onBlur={() => {if(draft!==strValue)saveText(draft);}}
         onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.blur();}}}
-        className="flex-1 h-6 rounded px-1.5 text-xs outline-none min-w-0"
+        className="flex-1 h-6 rounded-control px-1.5 text-xs outline-none min-w-0"
         style={{
           backgroundColor: "var(--glass)",
           border: "1px solid var(--glass-border)",
@@ -666,7 +666,7 @@ function ChipList({
           onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && input.trim()) { e.preventDefault(); void addItem(input.trim()); } }}
           onFocus={() => setShowSuggestions(true)}
           placeholder="Add..."
-          className="w-full h-6 rounded-md px-2 text-xs outline-none"
+          className="w-full h-6 rounded-control px-2 text-xs outline-none"
           style={{
             backgroundColor: "var(--glass)",
             border: "1px solid var(--glass-border)",
@@ -772,7 +772,7 @@ function TagEditor({
               aria-label={`Remove tag ${tag}`}
               onClick={() => void change(tag, true)}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </span>
         ))}
@@ -973,7 +973,7 @@ function SyncSection({ noteId, metadata, notePath }: { noteId: string; metadata:
           </div>
           <button
             onClick={() => handleRemove(s.adapter, s.remote_id)}
-            className="p-1 rounded hover:bg-[var(--glass-hover)] transition-colors"
+            className="p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: "var(--text-muted)" }}
           >
             <Trash2 size={12} />
@@ -986,7 +986,7 @@ function SyncSection({ noteId, metadata, notePath }: { noteId: string; metadata:
         <div className="flex gap-1.5">
           <button
             onClick={handleSync}
-            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs transition-colors hover:bg-[var(--glass-hover)]"
+            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-control text-xs transition-colors hover:bg-[var(--glass-hover)]"
             style={{ color: "var(--text-secondary)" }}
           >
             <RefreshCw size={11} />
@@ -1007,7 +1007,7 @@ function SyncSection({ noteId, metadata, notePath }: { noteId: string; metadata:
                 setSyncError(`Pull failed: ${viaServer ? hostServiceErrorText(e) : e}`);
               }
             }}
-            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs transition-colors hover:bg-[var(--glass-hover)]"
+            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-control text-xs transition-colors hover:bg-[var(--glass-hover)]"
             style={{ color: "var(--text-secondary)" }}
           >
             <RefreshCw size={11} style={{ transform: "scaleX(-1)" }} />
@@ -1020,10 +1020,10 @@ function SyncSection({ noteId, metadata, notePath }: { noteId: string; metadata:
       <div>
         <button
           onClick={() => setShowAdd(!showAdd)}
-          className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm transition-colors hover:bg-[var(--glass-hover)]"
+          className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-control text-sm transition-colors hover:bg-[var(--glass-hover)]"
           style={{ color: "var(--text-muted)", border: "1px dashed var(--glass-border)" }}
         >
-          <Plus size={13} />
+          <Plus size={14} />
           Add sync destination
         </button>
         {showAdd && (
@@ -1076,7 +1076,7 @@ function SyncSection({ noteId, metadata, notePath }: { noteId: string; metadata:
                 setSyncError(`GitHub push failed: ${viaServer ? hostServiceErrorText(e) : e}`);
               }
             }}
-            className="px-2 py-1 rounded text-[10px] hover:bg-[var(--glass-hover)] transition-colors"
+            className="px-2 py-1 rounded-control text-[10px] hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: "var(--text-secondary)" }}
           >
             Push
@@ -1184,13 +1184,13 @@ function NotionPagePicker({ noteId, metadata, search, bind, onDone, onCancel, on
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") doSearch(searchQuery); }}
           placeholder="Search Notion pages..."
-          className="flex-1 h-7 rounded-md px-2 text-xs outline-none"
+          className="flex-1 h-7 rounded-control px-2 text-xs outline-none"
           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
           autoFocus
         />
         <button
           onClick={() => doSearch(searchQuery)}
-          className="px-2 h-7 rounded-md text-xs"
+          className="px-2 h-7 rounded-control text-xs"
           style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
         >
           Search
@@ -1210,7 +1210,7 @@ function NotionPagePicker({ noteId, metadata, search, bind, onDone, onCancel, on
             <button
               key={page.id}
               onClick={() => handleSelect(page.id)}
-              className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-[var(--glass-hover)] transition-colors truncate"
+              className="w-full text-left px-2 py-1.5 rounded-control text-xs hover:bg-[var(--glass-hover)] transition-colors truncate"
               style={{ color: "var(--text-primary)" }}
             >
               {page.icon && <span className="mr-1">{page.icon}</span>}
@@ -1223,7 +1223,7 @@ function NotionPagePicker({ noteId, metadata, search, bind, onDone, onCancel, on
       <div className="flex justify-end">
         <button
           onClick={onCancel}
-          className="px-2 py-1 rounded text-xs hover:bg-[var(--glass-hover)]"
+          className="px-2 py-1 rounded-control text-xs hover:bg-[var(--glass-hover)]"
           style={{ color: "var(--text-secondary)" }}
         >
           Cancel

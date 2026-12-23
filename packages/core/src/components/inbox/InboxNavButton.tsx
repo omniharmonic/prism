@@ -29,7 +29,7 @@ export function InboxNavButton({ children }: {
     <span style={{ position: "relative", display: "inline-flex" }}>
       <Inbox size={20} />
       {available && count > 0 && (
-        <span className="prism-inbox-badge" aria-hidden style={{ position: "absolute", top: -6, right: -10, minWidth: 16, height: 16, lineHeight: "16px", fontSize: 10 }}>
+        <span className="prism-inbox-badge" aria-hidden style={{ position: "absolute", top: -6, right: -10, minWidth: 16, height: 16, lineHeight: "16px", fontSize: "var(--text-xs)" }}>
           {count > 99 ? "99+" : count}
         </span>
       )}

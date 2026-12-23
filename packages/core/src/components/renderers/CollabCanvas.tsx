@@ -383,23 +383,23 @@ export function CollabCanvas({
           {editable && <>
           <button
             onClick={() => { setShowDrawer((v) => !v); closeCardList(); }}
-            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
+            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: showDrawer ? "var(--color-accent)" : "var(--text-secondary)" }}
             title="Note drawer"
             aria-expanded={showDrawer}
             data-canvas-primary="true"
           >
-            {showDrawer ? <PanelLeftClose size={13} /> : <PanelLeftOpen size={13} />}
+            {showDrawer ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
             Add notes
           </button>
           <button
             onClick={toggleLinks}
-            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
+            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: showLinks ? "var(--color-accent)" : "var(--text-secondary)" }}
             title={showLinks ? "Hide existing links" : "Show existing links"}
             aria-pressed={showLinks}
           >
-            {showLinks ? <Link2Off size={13} /> : <Link2 size={13} />}
+            {showLinks ? <Link2Off size={14} /> : <Link2 size={14} />}
             {showLinks ? "Hide links" : "Show links"}
           </button>
           <label className="prism-canvas-copy flex min-h-control items-center gap-2 px-3 py-1.5 cursor-pointer" style={{ color: "var(--text-muted)" }}>
@@ -409,7 +409,7 @@ export function CollabCanvas({
           {selectedNoteId && (
             <button
               onClick={handleOpenSelected}
-              className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg transition-colors"
+              className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control transition-colors"
               style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
             >
               <ExternalLink size={11} />

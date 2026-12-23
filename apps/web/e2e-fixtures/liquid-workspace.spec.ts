@@ -104,5 +104,6 @@ test('pointer focus avoids boxes while keyboard navigation keeps a visible focus
   await page.getByRole('dialog', { name: 'Workspace navigation' }).focus();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
-  expect(await close.evaluate(el => getComputedStyle(el).boxShadow)).not.toBe('none');
+  // The ring may be an outline or a shadow; what matters is that it is drawn, 2 px or more.
+  expect(await close.evaluate(el => { const s = getComputedStyle(el); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || s.boxShadow !== 'none'; })).toBe(true);
 });

@@ -129,7 +129,7 @@ export function NewPublication({
       <div>
         <Button
           variant="primary"
-          icon={<Plus size={15} />}
+          icon={<Plus size={16} />}
           onClick={() => setOpen(true)}
         >
           Publish a collection
@@ -185,7 +185,7 @@ export function NewPublication({
             <Badge variant="success">
               <Check size={11} /> Live
             </Badge>
-            <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+            <span style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>
               <span style={{ color: "var(--text-primary)" }}>
                 {result.label}
               </span>{" "}
@@ -203,9 +203,9 @@ export function NewPublication({
               style={{
                 flex: 1,
                 minWidth: 0,
-                fontSize: 12.5,
+                fontSize: "var(--text-sm)",
                 padding: "8px 10px",
-                borderRadius: 8,
+                borderRadius: "var(--radius-md)",
                 outline: "none",
                 background: "var(--bg-surface, var(--glass))",
                 border: "1px solid var(--glass-border)",
@@ -216,7 +216,7 @@ export function NewPublication({
             <Button
               variant="primary"
               size="sm"
-              icon={copied ? <Check size={13} /> : <Copy size={13} />}
+              icon={copied ? <Check size={14} /> : <Copy size={14} />}
               onClick={copyUrl}
             >
               {copied ? "Copied" : "Copy"}
@@ -230,7 +230,7 @@ export function NewPublication({
               <Button
                 variant="secondary"
                 size="sm"
-                icon={<ExternalLink size={13} />}
+                icon={<ExternalLink size={14} />}
               >
                 Open
               </Button>
@@ -238,7 +238,7 @@ export function NewPublication({
           </div>
           <p
             style={{
-              fontSize: 11.5,
+              fontSize: "var(--text-caption)",
               color: "var(--text-muted)",
               margin: 0,
               lineHeight: 1.5,
@@ -262,13 +262,13 @@ export function NewPublication({
               <ModeTab
                 active={mode === "tag"}
                 onClick={() => setMode("tag")}
-                icon={<Hash size={13} />}
+                icon={<Hash size={14} />}
                 label="By tag"
               />
               <ModeTab
                 active={mode === "path"}
                 onClick={() => setMode("path")}
-                icon={<FolderTree size={13} />}
+                icon={<FolderTree size={14} />}
                 label="By folder"
               />
             </div>
@@ -276,7 +276,7 @@ export function NewPublication({
 
           <p
             style={{
-              fontSize: 12.5,
+              fontSize: "var(--text-sm)",
               color: "var(--text-muted)",
               margin: 0,
               lineHeight: 1.5,
@@ -322,7 +322,7 @@ export function NewPublication({
               onChange={(event) =>
                 setProtectedSite(event.target.value === "password")
               }
-              className="w-full rounded-lg border border-[var(--glass-border)] bg-[var(--bg-surface)] px-3 text-sm"
+              className="w-full rounded-control border border-[var(--glass-border)] bg-[var(--bg-surface)] px-3 text-sm"
             >
               <option value="public">Public — anyone with the address</option>
               <option value="password">Password protected</option>
@@ -348,13 +348,13 @@ export function NewPublication({
           {mode === "tag" && tag && (
             <p
               style={{
-                fontSize: 11.5,
+                fontSize: "var(--text-caption)",
                 color: "var(--text-muted)",
                 margin: 0,
                 lineHeight: 1.5,
                 padding: "8px 10px",
                 background: "var(--glass-hover)",
-                borderRadius: 8,
+                borderRadius: "var(--radius-md)",
               }}
             >
               {selectedCount !== undefined ? (
@@ -372,13 +372,13 @@ export function NewPublication({
           {mode === "path" && pathPrefix.trim() && (
             <p
               style={{
-                fontSize: 11.5,
+                fontSize: "var(--text-caption)",
                 color: "var(--text-muted)",
                 margin: 0,
                 lineHeight: 1.5,
                 padding: "8px 10px",
                 background: "var(--glass-hover)",
-                borderRadius: 8,
+                borderRadius: "var(--radius-md)",
               }}
             >
               Publishing eligible notes under{" "}
@@ -395,7 +395,7 @@ export function NewPublication({
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <Button
               variant="primary"
-              icon={<Globe size={15} />}
+              icon={<Globe size={16} />}
               loading={publishing}
               disabled={!canPublish}
               onClick={publish}
@@ -433,10 +433,10 @@ function ModeTab({
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        fontSize: 12.5,
+        fontSize: "var(--text-sm)",
         fontWeight: 550,
         padding: "6px 12px",
-        borderRadius: 8,
+        borderRadius: "var(--radius-md)",
         cursor: "pointer",
         border: `1px solid ${active ? "var(--color-accent)" : "var(--glass-border)"}`,
         background: active

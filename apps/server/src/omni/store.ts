@@ -101,6 +101,20 @@ if (!(db.prepare("PRAGMA table_info(omni_threads)").all() as Array<{ name: strin
   db.exec("ALTER TABLE omni_threads ADD COLUMN auto_title TEXT");
 }
 
+// `model` + `model_provider`: the model chosen for THIS conversation in the app (null = Hermes'
+// default). Sent on each turn as Hermes' per-request runtime; never written to Hermes' config.
+{
+  const cols = (db.prepare("PRAGMA table_info(omni_threads)").all() as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes("model")) db.exec("ALTER TABLE omni_threads ADD COLUMN model TEXT");
+  if (!cols.includes("model_provider")) db.exec("ALTER TABLE omni_threads ADD COLUMN model_provider TEXT");
+  // `model_locked`: a turn of this thread was sent with a model, so Hermes holds a model lock
+  // on its session. Hermes has no "unlock": going back to its default means sending the default.
+  if (!cols.includes("model_locked")) db.exec("ALTER TABLE omni_threads ADD COLUMN model_locked INTEGER NOT NULL DEFAULT 0");
+  // `auto_state`: what the Auto model choice knows about this thread (`omni/auto-model.ts`), JSON:
+  // whether it went local for a personal reason (it then stays local), the option it is on, the last decision.
+  if (!cols.includes("auto_state")) db.exec("ALTER TABLE omni_threads ADD COLUMN auto_state TEXT");
+}
+
 export const newId = (prefix: string): string => `${prefix}_${randomBytes(12).toString("hex")}`;
 export const sha256 = (s: string): string => createHash("sha256").update(s, "utf8").digest("hex");
 
@@ -124,14 +138,43 @@ export interface ThreadRow {
   createdAt: number;
   lastActivityAt: number;
   eventSeq: number;
+  /** The model chosen for this conversation; null = Hermes' default. */
+  modelChoice: { provider: string; model: string } | null;
+  /** A turn was sent with a model: Hermes' session is locked to one (see `runtimeForTurn`). */
+  modelLocked: boolean;
+  /** The Auto model choice's memory for this thread (`omni/auto-model.ts`); null = never routed. */
+  autoState: AutoState | null;
 }
+/** Kept across model changes: a thread that went local for a personal reason stays so under Auto. */
+export interface AutoState {
+  /** A message in this thread was judged personal: under Auto every later turn stays local. */
+  personal: boolean;
+  /** The Auto option the thread is on now (`local`, `frontier`, …). */
+  current: string | null;
+  /** The last decision, for display (never the message). */
+  last: { option: string; provider: string; model: string; reason: string; at: number } | null;
+}
+const parseAutoState = (v: string | null | undefined): AutoState | null => {
+  if (!v) return null;
+  try {
+    const o = JSON.parse(v) as Partial<AutoState>;
+    return { personal: o.personal === true, current: typeof o.current === "string" ? o.current : null, last: o.last && typeof o.last === "object" ? o.last : null };
+  } catch {
+    // Unreadable = the safest reading: personal (stays local).
+    return { personal: true, current: "local", last: null };
+  }
+};
 type RawThread = {
   id: string; title: string | null; auto_title: string | null; state: string; objective: string | null; task_note_id: string | null; source: string | null;
   pinned: number; archived: number; unread: number; created_at: number; last_activity_at: number; event_seq: number;
+  model?: string | null; model_provider?: string | null; model_locked?: number | null; auto_state?: string | null;
 };
 const toThread = (r: RawThread): ThreadRow => ({
   id: r.id, title: r.title, autoTitle: r.auto_title ?? null, state: r.state as ThreadState, objective: r.objective, taskNoteId: r.task_note_id, source: r.source,
   pinned: !!r.pinned, archived: !!r.archived, unread: r.unread, createdAt: r.created_at, lastActivityAt: r.last_activity_at, eventSeq: r.event_seq,
+  modelChoice: r.model && r.model_provider ? { provider: r.model_provider, model: r.model } : null,
+  modelLocked: !!r.model_locked,
+  autoState: parseAutoState(r.auto_state),
 });
 
 const q = {
@@ -182,6 +225,29 @@ export function updateThread(id: string, patch: { title?: string | null; state?:
   if (patch.unread !== undefined) (sets.push("unread = ?"), vals.push(patch.unread));
   if (sets.length) db.prepare(`UPDATE omni_threads SET ${sets.join(", ")} WHERE id = ?`).run(...vals, id);
   return getThread(id);
+}
+/** Choose the model for one conversation (null = back to Hermes' default). */
+export function setThreadModel(id: string, choice: { provider: string; model: string } | null): ThreadRow | null {
+  db.prepare("UPDATE omni_threads SET model = ?, model_provider = ? WHERE id = ?").run(choice?.model ?? null, choice?.provider ?? null, id);
+  return getThread(id);
+}
+/** Store what Auto decided for this thread (`omni/auto-model.ts`). */
+export function setThreadAutoState(id: string, state: AutoState): void {
+  db.prepare("UPDATE omni_threads SET auto_state = ? WHERE id = ?").run(JSON.stringify(state), id);
+}
+/** A turn of this thread goes to Hermes with a model: its session holds a lock from now on. */
+export function markThreadModelLocked(id: string): void {
+  db.prepare("UPDATE omni_threads SET model_locked = 1 WHERE id = ? AND model_locked = 0").run(id);
+}
+/**
+ * Hermes' default model changed: a conversation that has run and has no choice of its own
+ * must follow it. Hermes pinned such a session to the model of its first turn, so each one is
+ * marked to send the default by name from its next turn on (`runtimeForTurn`). Returns how many.
+ */
+export function markUnchosenThreadsModelLocked(): number {
+  return db.prepare(
+    "UPDATE omni_threads SET model_locked = 1 WHERE model IS NULL AND model_locked = 0 AND id IN (SELECT thread_id FROM omni_turns)",
+  ).run().changes as number;
 }
 /** Cache the agent's name for a thread; returns whether it changed. */
 export const setAutoTitle = (id: string, title: string | null): boolean => q.setAutoTitle.run(title, id, title).changes > 0;

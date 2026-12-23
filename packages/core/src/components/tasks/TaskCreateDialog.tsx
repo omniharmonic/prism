@@ -117,7 +117,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
           </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-md hover:bg-[var(--glass-hover)] transition-colors"
+            className="p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: "var(--text-muted)" }}
           >
             <X size={16} />
@@ -133,7 +133,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Task title..."
               autoFocus
-              className="w-full h-8 rounded-md px-2.5 text-sm outline-none"
+              className="w-full min-h-control rounded-control px-2.5 text-sm outline-none"
               style={{
                 background: "var(--glass)",
                 border: "1px solid var(--glass-border)",
@@ -149,7 +149,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full h-8 rounded-md px-2 text-sm outline-none cursor-pointer"
+                className="w-full min-h-control rounded-control px-2 text-sm outline-none cursor-pointer"
                 style={{
                   background: "var(--glass)",
                   border: "1px solid var(--glass-border)",
@@ -166,7 +166,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full h-8 rounded-md px-2 text-sm outline-none cursor-pointer"
+                className="w-full min-h-control rounded-control px-2 text-sm outline-none cursor-pointer"
                 style={{
                   background: "var(--glass)",
                   border: "1px solid var(--glass-border)",
@@ -193,7 +193,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
                 onFocus={() => setShowProjectSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowProjectSuggestions(false), 150)}
                 placeholder="Search projects..."
-                className="w-full h-8 rounded-md px-2.5 text-sm outline-none"
+                className="w-full min-h-control rounded-control px-2.5 text-sm outline-none"
                 style={{
                   background: "var(--glass)",
                   border: "1px solid var(--glass-border)",
@@ -224,7 +224,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full h-8 rounded-md px-2.5 text-sm outline-none"
+                className="w-full min-h-control rounded-control px-2.5 text-sm outline-none"
                 style={{
                   background: "var(--glass)",
                   border: "1px solid var(--glass-border)",
@@ -238,7 +238,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
                 value={assigned}
                 onChange={(e) => setAssigned(e.target.value)}
                 placeholder="Person..."
-                className="w-full h-8 rounded-md px-2.5 text-sm outline-none"
+                className="w-full min-h-control rounded-control px-2.5 text-sm outline-none"
                 style={{
                   background: "var(--glass)",
                   border: "1px solid var(--glass-border)",
@@ -255,7 +255,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Task details..."
               rows={3}
-              className="w-full rounded-md px-2.5 py-2 text-sm outline-none resize-none"
+              className="w-full rounded-control px-2.5 py-2 text-sm outline-none resize-none"
               style={{
                 background: "var(--glass)",
                 border: "1px solid var(--glass-border)",
@@ -270,7 +270,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
         <div className="flex justify-end gap-2 mt-5">
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded-md text-sm transition-colors hover:bg-[var(--glass-hover)]"
+            className="px-3 min-h-control py-1 rounded-control text-sm transition-colors hover:bg-[var(--glass-hover)]"
             style={{ color: "var(--text-secondary)" }}
           >
             Cancel
@@ -278,7 +278,7 @@ export function TaskCreateDialog({ onClose }: TaskCreateDialogProps) {
           <button
             onClick={handleSubmit}
             disabled={!title.trim() || isSubmitting}
-            className="px-4 py-1.5 rounded-md text-sm font-medium transition-colors disabled:opacity-40"
+            className="px-4 min-h-control py-1 rounded-control text-sm font-medium transition-colors disabled:opacity-40"
             style={{
               background: "var(--action-bg, var(--color-accent))",
               color: "var(--action-fg, #fff)",

@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { containerTitle } from "../../lib/pages/containerTitle";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -96,9 +97,9 @@ function ScopedLinks({ noteId, scope }: { noteId: string; scope: string | null }
   function retry() { setBlocked(new Set()); setOpenError(""); void links.refetch(); }
 
   return <section className="prism-context-links" aria-label="Related context">
-    <header><Link size={17} aria-hidden="true"/><div><h2>Related context</h2><p>Connections to and from this page</p></div></header>
+    <header><Link size={18} aria-hidden="true"/><div><h2>Related context</h2><p>Connections to and from this page</p></div></header>
     {!supported ? <p className="prism-context-state">This connection does not provide note links.</p>
-      : links.isFetching ? <p role="status" className="prism-context-state">Loading connections…</p>
+      : links.isFetching ? <LoadingRows label="Loading connections…" className="px-3" />
       : links.isError ? <div role="alert" className="prism-context-state"><p>{isAccessUnavailable(links.error) ? "This page is unavailable or your access changed." : "Connections could not be loaded."}</p><button type="button" onClick={retry}>Try again</button></div>
       : !visibleLinks.length ? <div className="prism-context-state"><p>No connections yet.</p><p>Link to another page with [[wikilinks]], or connect note cards on a canvas.</p></div>
       : <>
@@ -117,8 +118,8 @@ function ScopedLinks({ noteId, scope }: { noteId: string; scope: string | null }
                 {note ? <button type="button" className="prism-context-link" disabled={!!opening} onClick={() => void open(row.id)} aria-label={`Open ${title(note)}`}>
                   <FileText className="prism-context-note-icon" size={18} aria-hidden="true"/>
                   <span className="prism-context-link-copy"><strong>{title(note)}</strong><span>{note.path || "Note"}</span><span className="prism-context-relationship">{row.link.relationship || "related"}</span></span>
-                  {opening === row.id ? <span>Opening…</span> : <ChevronRight size={15} aria-hidden="true"/>}
-                </button> : <div className="prism-context-unavailable"><FileText size={17} aria-hidden="true"/><span>{row.state === "failed" ? "Linked note could not be loaded" : "Unavailable linked note"}</span></div>}
+                  {opening === row.id ? <span>Opening…</span> : <ChevronRight size={16} aria-hidden="true"/>}
+                </button> : <div className="prism-context-unavailable"><FileText size={18} aria-hidden="true"/><span>{row.state === "failed" ? "Linked note could not be loaded" : "Unavailable linked note"}</span></div>}
               </li>;
             })}</ul>
           </section>;

@@ -93,8 +93,22 @@ function roomType(bridges: Record<string, unknown>[], state: MatrixEvent[], prot
     bridges.map((b) => str(b["com.beeper.room_type.v2"]) ?? str(b["com.beeper.room_type"])).find(Boolean) ??
     str(asRec(find(state, "com.beeper.room_type"))?.type) ?? // standalone-event fallback
     null;
-  if (raw === null) return protoId && TYPED_BRIDGES.has(protoId) ? "group" : null;
+  if (raw === null) return protoId && TYPED_BRIDGES.has(protoId) ? "group" : portalKind(bridges, protoId);
   return raw === "dm" ? "dm" : "group";
+}
+
+/** mautrix-telegram on bridgev2 names its portals `user:<id>` (a private chat) and `chat:<id>` /
+ *  `channel:<id>` (a group, supergroup or channel; groups carry no room type). Telegram is not a
+ *  TYPED_BRIDGE because its legacy portals (numeric channel ids) were never typed: those, and every
+ *  other bridge, keep the member-count rule (null). 2026-12-01: small Telegram groups of the owner +
+ *  two people were shown as DMs with one of them. */
+function portalKind(bridges: Record<string, unknown>[], protoId?: string | null): "dm" | "group" | null {
+  if (protoId !== "telegram") return null;
+  const id = bridges.map((b) => str(asRec(b.channel)?.id)).find(Boolean);
+  if (!id) return null;
+  if (id.startsWith("user:")) return "dm";
+  if (id.startsWith("chat:") || id.startsWith("channel:")) return "group";
+  return null;
 }
 
 /** True when any file mime type is supported (RoomFeatures.File → FileFeatures.MimeTypes, capabilities.go:271). */

@@ -45,6 +45,7 @@ import {
   EMAIL_CAPABILITIES, emailConversationId, emailSourceRef, emailThreadSource, emailRichText, mailboxes, replyOptions, replySubject, sendingAccount, threadAddresses,
 } from "./email";
 import { resolveAvatar, resolveTitle } from "./naming";
+import { loadPerson, personName } from "./people";
 import type { Message } from "./types";
 
 /** What the owner's composer showed (echoed on Send). */
@@ -253,7 +254,7 @@ async function execute(r: SendRequest, target: Record<string, unknown>, refuse: 
   let threadId = p.threadId;
   try {
     const messageId = typeof out.detail.messageId === "string" ? out.detail.messageId.replace(/^<|>$/g, "") : a.id;
-    const conversationId = p.conversationId ?? ensureNewEmailConversation(messageId, p.echoTo[0]!);
+    const conversationId = p.conversationId ?? await ensureNewEmailConversation(messageId, p.echoTo[0]!);
     threadId = `th_${conversationId}`;
     recordSent(conversationId, threadId, eventId, r.clientId, r.text!.body, p);
   } catch (le) {
@@ -265,16 +266,25 @@ async function execute(r: SendRequest, target: Record<string, unknown>, refuse: 
 }
 
 /** The conversation a NEW email starts (its own Message-ID is the thread root the reply will carry). */
-function ensureNewEmailConversation(messageId: string, to: string): string {
+async function ensureNewEmailConversation(messageId: string, to: string): Promise<string> {
   const account = sendingAccount();
   const id = emailConversationId(account, messageId);
   const box = mailboxes(to)[0];
   // A known person (§5.9: never a raw address when a better name exists): the person a projected
-  // conversation already links to this address by its verified key.
-  const known = db.prepare(`SELECT cm.person_id AS person, c.title AS title FROM comms_conversation_members cm
-    JOIN comms_conversations c ON c.id = cm.conversation_id WHERE cm.member_id = ? AND cm.person_id IS NOT NULL AND c.title_source = 'person'
-    ORDER BY c.last_event_at DESC LIMIT 1`).get(`mailto:${to.toLowerCase()}`) as { person: string; title: string } | undefined;
-  const { title, titleSource } = resolveTitle({ person: known ? { name: known.title } : null, emailDisplayName: box?.addr ?? to, memberDisplayNames: [], handle: to, kind: "dm", network: "email" });
+  // conversation links this address to by its verified key, named from THEIR note. Never that
+  // conversation's title: on a group thread it is someone else's name (the address may only be a Cc).
+  const personId = db.prepare(`SELECT cm.person_id FROM comms_conversation_members cm JOIN comms_conversations c ON c.id = cm.conversation_id
+    WHERE cm.member_id = ? AND cm.person_id IS NOT NULL ORDER BY c.last_event_at DESC LIMIT 1`).pluck().get(`mailto:${to.toLowerCase()}`) as string | undefined;
+  let name: string | null = null;
+  if (personId) {
+    try {
+      const note = await loadPerson(resolveVaultEntry(undefined).id, personId);
+      name = note ? personName(note) || null : null;
+    } catch (e) {
+      console.error(`[comms] new email: person name unavailable: ${scrubActionError(e)}`);
+    }
+  }
+  const { title, titleSource } = resolveTitle({ person: name ? { name } : null, emailDisplayName: box?.addr ?? to, memberDisplayNames: [], handle: to, kind: "dm", network: "email" });
   const now = new Date().toISOString();
   upsertConversation({
     id, network: "email", sourceRef: emailSourceRef(account, messageId), kind: "dm", title, titleSource, avatar: resolveAvatar({ title }),
@@ -282,12 +292,48 @@ function ensureNewEmailConversation(messageId: string, to: string): string {
     triage: null, accountLabel: account, capabilities: EMAIL_CAPABILITIES, vaultNoteId: null,
   });
   const threadId = ensureSingleThread(id);
-  replaceConversationMembers(id, [{ memberId: `mailto:${to}`, personId: known?.person ?? null }]);
-  setThreadPerson(threadId, known?.person ?? null);
+  const person = name ? personId! : null;
+  replaceConversationMembers(id, [{ memberId: `mailto:${to}`, personId: person }]);
+  setThreadPerson(threadId, person);
   return id;
 }
 
-function recordSent(conversationId: string, threadId: string, eventId: string, clientId: string, body: string, p: Plan): void {
+/**
+ * An email Omni sent on an approval the owner decided in the Omni app (routes/omni.ts `decide`, the
+ * other way into proton_send.py) shows in Comms exactly like one sent from here: the vault syncs INBOX
+ * only, so without this echo the conversation never shows the reply. A reply lands in the
+ * conversation of the email it answers (none projected: nothing to show it in); a new email starts
+ * its conversation as the composer's does. Bookkeeping after a real send: it never throws.
+ */
+export async function echoOmniSentEmail(a: { id: string; kind: ApprovalKind; payload: Record<string, unknown> }, detail: Record<string, unknown>): Promise<void> {
+  if ((a.kind !== "email" && a.kind !== "email-reply") || !config.commsEnabled || !config.commsEmailEnabled) return;
+  try {
+    const p = a.payload;
+    const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const to = list(a.kind === "email" ? p.to : p.expectTo);
+    const cc = list(p.cc);
+    const subject = typeof p.subject === "string" ? p.subject : "";
+    let conversationId: string;
+    if (a.kind === "email-reply") {
+      const row = typeof p.noteId === "string"
+        ? (db.prepare(`SELECT conversation_id FROM comms_email_messages WHERE note_id = ? LIMIT 1`).get(p.noteId) as { conversation_id: string } | undefined)
+        : undefined;
+      if (!row) return;
+      conversationId = row.conversation_id;
+    } else {
+      if (!to[0]) return;
+      const messageId = typeof detail.messageId === "string" ? detail.messageId.replace(/^<|>$/g, "") : a.id;
+      conversationId = await ensureNewEmailConversation(messageId, to[0]);
+    }
+    const threadId = ensureSingleThread(conversationId);
+    recordSent(conversationId, threadId, `email-sent:${a.id}`, null, typeof p.body === "string" ? p.body : "",
+      { kind: a.kind, payload: p, conversationId, threadId, echoTo: to, echoCc: cc, subject });
+  } catch (e) {
+    console.error(`[comms] omni email echo failed: ${scrubActionError(e)}`);
+  }
+}
+
+function recordSent(conversationId: string, threadId: string, eventId: string, clientId: string | null, body: string, p: Plan): void {
   const at = new Date().toISOString();
   const account = sendingAccount();
   const rich = emailRichText(body);
@@ -297,7 +343,7 @@ function recordSent(conversationId: string, threadId: string, eventId: string, c
     sender: { id: `mailto:${account}`, name: "You", avatar: null, isSelf: true, isOmni: false },
     sentAt: at, body: rich.body,
     email: { subject: p.subject, from: account, to: p.echoTo, cc: p.echoCc, quotedCollapsed: rich.quotedCollapsed, hasHtml: false },
-    attachments: [], linkPreviews: [], reactions: [], delivery: "sent", redacted: false, clientId,
+    attachments: [], linkPreviews: [], reactions: [], delivery: "sent", redacted: false, ...(clientId ? { clientId } : {}),
   };
   db.prepare(`INSERT OR REPLACE INTO comms_email_sent (conversation_id, event_id, sent_at, json) VALUES (?, ?, ?, ?)`).run(conversationId, eventId, at, JSON.stringify(msg));
   db.prepare(`UPDATE comms_conversations SET last_event_at = ?, last_preview_json = ?, unread_count = 0 WHERE id = ?`)

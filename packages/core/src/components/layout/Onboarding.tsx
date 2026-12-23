@@ -150,7 +150,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       <div className="space-y-2">
         <label className="text-xs" style={{ color: "var(--text-muted)" }}>Vault URL</label>
         <input value={parachuteUrl} onChange={(e) => setParachuteUrl(e.target.value)}
-          className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+          className="w-full min-h-control rounded-control px-3 text-sm outline-none"
           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontFamily: "var(--font-mono)" }} />
       </div>
       <div className="flex gap-2">
@@ -177,7 +177,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
           <button
             key={t}
             onClick={() => useTemplate(t)}
-            className="px-3 py-1.5 text-xs rounded-lg transition-colors"
+            className="px-3 min-h-control py-1 text-xs rounded-control transition-colors"
             style={{
               background: "var(--glass)",
               border: "1px solid var(--glass-border)",
@@ -219,7 +219,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
           onChange={e => setSchemaInput(e.target.value)}
           onKeyDown={e => e.key === "Enter" && sendSchemaMessage(schemaInput)}
           placeholder="Describe your use case..."
-          className="flex-1 px-3 py-2 text-sm rounded-lg outline-none"
+          className="flex-1 px-3 py-2 text-sm rounded-control outline-none"
           style={{
             background: "var(--glass)",
             border: "1px solid var(--glass-border)",
@@ -245,12 +245,12 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       <div className="space-y-2">
         <label className="text-xs" style={{ color: "var(--text-muted)" }}>Homeserver URL</label>
         <input value={matrixHomeserver} onChange={(e) => setMatrixHomeserver(e.target.value)}
-          className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+          className="w-full min-h-control rounded-control px-3 text-sm outline-none"
           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontFamily: "var(--font-mono)" }} />
         <label className="text-xs" style={{ color: "var(--text-muted)" }}>Access Token</label>
         <input value={matrixToken} onChange={(e) => setMatrixToken(e.target.value)} type="password"
           placeholder="syt_..."
-          className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+          className="w-full min-h-control rounded-control px-3 text-sm outline-none"
           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontFamily: "var(--font-mono)" }} />
       </div>
       <div className="flex gap-2">
@@ -291,7 +291,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
         </div>
         <input value={notionKey} onChange={(e) => setNotionKey(e.target.value)} type="password"
           placeholder="Notion API key (ntn_...)"
-          className="w-full h-7 rounded px-2 text-xs outline-none"
+          className="w-full h-7 rounded-control px-2 text-xs outline-none"
           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontFamily: "var(--font-mono)" }} />
         <div className="flex gap-2">
           <Button size="sm" variant="ghost" onClick={testNotion} loading={notionStatus === "testing"}>Test</Button>

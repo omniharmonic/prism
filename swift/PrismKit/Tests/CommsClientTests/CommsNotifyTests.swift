@@ -122,6 +122,35 @@ final class CommsNotifyTests: XCTestCase {
         XCTAssertEqual(body["statuses"] as? [String: Bool], ["low": true])
     }
 
+    func testKeepArchivedReadsNilFromAnOlderServerAndPatchesAlone() async throws {
+        let old = try JSONDecoder().decode(CommsNotifySettingsResponse.self, from: Data(Self.settings.utf8))
+        XCTAssertNil(old.settings.keepArchived, "an older server has no Keep chats archived")
+        XCTAssertTrue(CommsNotifySettingsPatch.diff(from: old.settings, to: old.settings).isEmpty)
+        let current = Self.settings.replacingOccurrences(of: #""readReceiptsByNetwork":{}}"#, with: #""readReceiptsByNetwork":{},"keepArchived":true}"#)
+        let (comms, server) = try make { _ in .json(200, current) }
+        let got = try await comms.notificationSettings()
+        XCTAssertEqual(got.settings.keepArchived, true)
+        var s = got.settings
+        s.keepArchived = false
+        _ = try await comms.updateNotificationSettings(.diff(from: got.settings, to: s))
+        let body = try json(server.requests[1])
+        XCTAssertEqual(Set(body.keys), ["keepArchived"])
+        XCTAssertEqual(body["keepArchived"] as? Bool, false)
+    }
+
+    func testKnownPeopleAlwaysReadsNilFromAnOlderServerAndPatchesAlone() throws {
+        let old = try JSONDecoder().decode(CommsNotifySettingsResponse.self, from: Data(Self.settings.utf8))
+        XCTAssertNil(old.settings.knownPeopleAlways)
+        let json = Self.settings.replacingOccurrences(of: #""readReceiptsByNetwork":{}}"#, with: #""readReceiptsByNetwork":{},"knownPeopleAlways":true}"#)
+        let cur = try JSONDecoder().decode(CommsNotifySettingsResponse.self, from: Data(json.utf8)).settings
+        XCTAssertEqual(cur.knownPeopleAlways, true)
+        var s = cur
+        s.knownPeopleAlways = false
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(CommsNotifySettingsPatch.diff(from: cur, to: s))) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), ["knownPeopleAlways"])
+        XCTAssertEqual(body["knownPeopleAlways"] as? Bool, false)
+    }
+
     func testRegisterPushSendsLowercaseHex() async throws {
         let (comms, server) = try make { r in r.method == "DELETE" ? .json(200, #"{"ok":true}"#) : .json(200, #"{"ok":true,"pushEnabled":false}"#) }
         let reg = try await comms.registerPush(deviceToken: Data([0xAB, 0x01, 0xFF]), environment: .sandbox, platform: .ios)

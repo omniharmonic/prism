@@ -18,6 +18,9 @@
  * the scripts against an in-memory fake vault.
  */
 import { appendFileSync, readFileSync } from "node:fs";
+import { mergeTagRows, schemaPath, vaultHasTypes } from "../../packages/core/src/lib/parachute/vault-types";
+import { wholeLists } from "../../packages/core/src/lib/parachute/list-all";
+import { fetchWithLinks, replaceObjectFields } from "../../packages/core/src/lib/parachute/vault-links";
 
 export interface Ctx {
   fetch: typeof fetch;
@@ -208,17 +211,18 @@ export class VaultApi {
     if (opts.tag) sp.append("tag", opts.tag);
     if (opts.pathPrefix) sp.set("path_prefix", opts.pathPrefix);
     sp.set("include_content", opts.includeContent ? "true" : "false");
-    if (opts.includeLinks) sp.set("include_links", "true");
     if (opts.includeMetadata?.length) sp.set("include_metadata", opts.includeMetadata.join(","));
-    return (await this.req(`/notes?${sp}`)).json() as Promise<VaultNote[]>;
+    const whole = wholeLists((p) => this.req(p));
+    if (opts.includeLinks) return (await fetchWithLinks(whole, this.base, "/notes", sp)).json() as Promise<VaultNote[]>;
+    return (await whole(`/notes?${sp}`)).json() as Promise<VaultNote[]>;
   }
 
   /** Full read (body + metadata) — the fresh copy every write is built on. */
   async getNote(id: string, opts: { includeLinks?: boolean; includeContent?: boolean } = {}): Promise<VaultNote | null> {
     try {
       const sp = new URLSearchParams();
-      if (opts.includeLinks) sp.set("include_links", "true");
       if (opts.includeContent === false) sp.set("include_content", "false");
+      if (opts.includeLinks) return (await (await fetchWithLinks((p) => this.req(p), this.base, `/notes/${encodeURIComponent(id)}`, sp)).json()) as VaultNote;
       return (await (await this.req(`/notes/${encodeURIComponent(id)}${sp.size ? `?${sp}` : ""}`)).json()) as VaultNote;
     } catch (e) {
       if (e instanceof HttpError && e.status === 404) return null;
@@ -237,7 +241,7 @@ export class VaultApi {
     const payload: Record<string, unknown> = { if_updated_at: ifUpdatedAt };
     if (body.content !== undefined) payload.content = body.content;
     if (body.metadata !== undefined) payload.metadata = body.metadata;
-    return (await (await this.req(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) })).json()) as VaultNote;
+    return (await (await this.req(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(replaceObjectFields(payload)) })).json()) as VaultNote;
   }
 
   /**
@@ -252,12 +256,21 @@ export class VaultApi {
     return (await (await this.req(`/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) })).json()) as VaultNote;
   }
 
-  async getTags(): Promise<VaultTag[]> {
-    return (await this.req(`/tags?include_schema=true`)).json() as Promise<VaultTag[]>;
+  /** Parachute 0.9's type API (`/types`)? The shared probe; vault 0.7.x answers 404 → false. */
+  hasTypes(): Promise<boolean> {
+    return vaultHasTypes(this.base, (u, i) => this.ctx.fetch(u, i), { Authorization: `Bearer ${this.token}` });
   }
 
+  /** Tag schemas. On Parachute 0.9 every name with fields is a type (`/types`), so both lists are read and merged. */
+  async getTags(): Promise<VaultTag[]> {
+    const tags = (await (await this.req(`/tags?include_schema=true`)).json()) as VaultTag[];
+    if (!(await this.hasTypes())) return tags;
+    return mergeTagRows(tags, (await (await this.req(`/types?include_schema=true`)).json()) as VaultTag[]);
+  }
+
+  /** A schema write: `/types/<name>` on Parachute 0.9 (`/tags/<name>` answers 422 there), `/tags/<name>` before. */
   async putTag(name: string, body: { description: string; fields: Record<string, FieldDef>; replace_fields?: boolean }, adminToken: string): Promise<void> {
-    await this.req(`/tags/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify(body) }, adminToken);
+    await this.req(schemaPath(await this.hasTypes(), name), { method: "PUT", body: JSON.stringify(body) }, adminToken);
   }
 }
 

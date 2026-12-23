@@ -160,7 +160,10 @@ test("H2: a title being typed survives a remote edit; idle and unfocused, the pa
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   before = await reads(page, "workspace");
   await remoteEdit(page, "workspace", "<p>Second remote edit.</p>");
-  await expect(editor(page)).toContainText("Second remote edit.", { timeout: 4000 });
+  // This second event lands within REFETCH_MIN_MS (5 s) of the first re-read, so the invalidator
+  // holds it back and re-reads once the window ends (L-1). Wait past the window: with 4 s a busy
+  // runner sometimes gave up just before that trailing re-read.
+  await expect(editor(page)).toContainText("Second remote edit.", { timeout: 9000 });
   await expect(page.getByTestId("remote-update-review")).toHaveCount(0);
   await expect(page.getByTestId("remote-update-bar")).toHaveCount(0);
 });

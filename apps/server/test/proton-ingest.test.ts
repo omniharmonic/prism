@@ -7,7 +7,7 @@
  * note the ORIGINAL script would write for each: it was produced by running
  * proton_mail.py's own parse_message / note_content / note_path / metadata dict
  * (copied verbatim, no I/O) under Python 3.9.6 — the launchd job's interpreter —
- * with TZ=America/Edmonton and a synthetic account. proton-script-micro.json pins
+ * with TZ=America/Boise and a synthetic account. proton-script-micro.json pins
  * the header/date/HTML semantics the same way. The port must match byte-for-byte.
  */
 // Timed in CPU time of this thread (./probe), never on the wall clock: the figure is the work, not the machine's load.
@@ -284,6 +284,15 @@ test("fresh vault: one note per message, exactly the script's shape, ONE lean li
   assert.equal(imap.calls.closed, 1);
   assert.deepEqual(imap.calls.search, [sinceDate(NOW, 7).toISOString().slice(0, 10)]);
   assert.equal(imap.calls.search[0], "2026-09-23", "UTC date of now − 7d, like the script");
+});
+
+test("mail a clean-up rule deleted for good is not created again", async () => {
+  const gone = FIX.messages[0]!.expected.metadata.messageId as string;
+  const v = fakeVault();
+  const r = await syncProton(fakeImap(fixtureImap()).source, v.vault, { ...passOpts(), wasDeleted: (mid) => mid === gone });
+  assert.equal(r.created, FIX.messages.length - 1);
+  assert.equal(r.skipped, 1);
+  assert.ok(![...v.notes.values()].some((n) => n.metadata?.messageId === gone));
 });
 
 test("converges on notes the script already wrote: zero writes, zero full fetches", async () => {

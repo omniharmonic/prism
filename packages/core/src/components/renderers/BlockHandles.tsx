@@ -442,32 +442,32 @@ export function BlockHandles({ editor, enabled, notes, noteId, onComment }: Bloc
   const headingNoteId = noteId ?? noteForEditor(editor)?.noteId ?? null;
   const mainItems: EditorMenuItem[] = [
     // Phones have no + button and no "/" key handy: insert lives in the menu.
-    ...(narrow ? [{ id: "insert", label: "Insert block below", icon: <Plus size={15} />, onSelect: () => { setMenu(null); insertBelow(); } }] : []),
-    ...(canTurnInto(block) ? [{ id: "turn", label: "Turn into", icon: <Repeat2 size={15} />, submenu: true, onSelect: () => setMenu("turn") }] : []),
+    ...(narrow ? [{ id: "insert", label: "Insert block below", icon: <Plus size={16} />, onSelect: () => { setMenu(null); insertBelow(); } }] : []),
+    ...(canTurnInto(block) ? [{ id: "turn", label: "Turn into", icon: <Repeat2 size={16} />, submenu: true, onSelect: () => setMenu("turn") }] : []),
     // A wrapper holding images/tables cannot be re-shaped without loss: Unwrap keeps everything.
-    ...(canUnwrap(block) ? [{ id: "unwrap", label: containsNonText(block) ? "Unwrap (keeps images and tables)" : "Unwrap", icon: <Repeat2 size={15} />, onSelect: () => run((at) => unwrapTopBlock(editor.state, at.pos)) }] : []),
-    ...(canColor(block) ? [{ id: "color", label: "Color", icon: <Palette size={15} />, submenu: true, onSelect: () => setMenu("color") }] : []),
-    { id: "duplicate", label: "Duplicate", icon: <CopyPlus size={15} />, hint: isMac ? "⌘D" : "Ctrl+D", onSelect: () => run((at) => duplicateTopBlock(editor.state, at.pos)) },
-    { id: "copy", label: "Copy", icon: <Copy size={15} />, keywords: "clipboard markdown", onSelect: () => run((at) => {
+    ...(canUnwrap(block) ? [{ id: "unwrap", label: containsNonText(block) ? "Unwrap (keeps images and tables)" : "Unwrap", icon: <Repeat2 size={16} />, onSelect: () => run((at) => unwrapTopBlock(editor.state, at.pos)) }] : []),
+    ...(canColor(block) ? [{ id: "color", label: "Color", icon: <Palette size={16} />, submenu: true, onSelect: () => setMenu("color") }] : []),
+    { id: "duplicate", label: "Duplicate", icon: <CopyPlus size={16} />, hint: isMac ? "⌘D" : "Ctrl+D", onSelect: () => run((at) => duplicateTopBlock(editor.state, at.pos)) },
+    { id: "copy", label: "Copy", icon: <Copy size={16} />, keywords: "clipboard markdown", onSelect: () => run((at) => {
       const node = editor.state.doc.nodeAt(at.pos);
       if (node) void copyBlocks(editor.schema, [node]).then((ok) => setNotice(ok ? "Copied block" : "Couldn’t copy — the browser refused clipboard access"));
       return null;
     }) },
     // A heading has a shareable address (`<page link>#h-<slug>`); the slug comes from its text.
-    ...(block?.type.name === "heading" && block.textContent.trim() && headingNoteId ? [{ id: "copy-heading-link", label: "Copy link to heading", icon: <Link2 size={15} />, keywords: "url anchor section share", onSelect: () => run((at) => {
+    ...(block?.type.name === "heading" && block.textContent.trim() && headingNoteId ? [{ id: "copy-heading-link", label: "Copy link to heading", icon: <Link2 size={16} />, keywords: "url anchor section share", onSelect: () => run((at) => {
       let dom: Node | null = null;
       try { dom = editor.view.nodeDOM(at.pos); } catch { dom = null; }
       void copyHeadingLink(headingNoteId, dom instanceof Element ? dom : null).then((ok) => setNotice(ok ? "Copied link to heading" : "Couldn’t copy — the browser refused clipboard access"));
       return null;
     }) }] : []),
-    ...(canMove ? [{ id: "move", label: "Move to", icon: <FolderInput size={15} />, keywords: "another page", submenu: true, onSelect: () => setMenu("move") }] : []),
-    ...(onComment && hasText ? [{ id: "comment", label: "Comment", icon: <MessageSquarePlus size={15} />, onSelect: () => {
+    ...(canMove ? [{ id: "move", label: "Move to", icon: <FolderInput size={16} />, keywords: "another page", submenu: true, onSelect: () => setMenu("move") }] : []),
+    ...(onComment && hasText ? [{ id: "comment", label: "Comment", icon: <MessageSquarePlus size={16} />, onSelect: () => {
       const at = locateBlock(editor, hovered.ref);
       setMenu(null);
       const range = at && selectBlockText(at, false);
       if (range) onComment(range);
     } }] : []),
-    ...(canAsk ? [{ id: "ask", label: "Ask agent", icon: <Sparkles size={15} />, keywords: "ai assistant", disabled: !agent.canAsk, onSelect: () => {
+    ...(canAsk ? [{ id: "ask", label: "Ask agent", icon: <Sparkles size={16} />, keywords: "ai assistant", disabled: !agent.canAsk, onSelect: () => {
       const at = locateBlock(editor, hovered.ref);
       setMenu(null);
       // The block's text becomes the selection context of the SAME document-bound session.
@@ -475,15 +475,15 @@ export function BlockHandles({ editor, enabled, notes, noteId, onComment }: Bloc
     } }] : []),
     // NP-AI-03: the block as the agent's selection — the result is a proposal to review.
     ...(agentHost && hasText ? ([["summarize", "Summarize with agent"], ["draft", "Draft with agent…"], ["transform", "Transform with agent…"]] as Array<[PageAgentKind, string]>).map(([kind, label]) => ({
-      id: `agent-${kind}`, label, icon: <Wand2 size={15} />, keywords: "ai rewrite shorter longer grammar tone translate continue expand", disabled: !online, onSelect: () => {
+      id: `agent-${kind}`, label, icon: <Wand2 size={16} />, keywords: "ai rewrite shorter longer grammar tone translate continue expand", disabled: !online, onSelect: () => {
         const at = locateBlock(editor, hovered.ref);
         setMenu(null);
         const open = noteForEditor(editor);
         if (open && at && selectBlockText(at)) requestPageAgent(open.noteId, open.title, kind, "selection");
       } })) : []),
-    { id: "up", label: "Move up", icon: <ArrowUp size={15} />, hint: isMac ? "⌘⇧↑" : "Ctrl+Shift+↑", disabled: hovered.index === 0, onSelect: () => run((at) => moveTopBlockIn(editor, at.index, at.index - 1)) },
-    { id: "down", label: "Move down", icon: <ArrowDown size={15} />, hint: isMac ? "⌘⇧↓" : "Ctrl+Shift+↓", disabled: hovered.index >= editor.state.doc.childCount - 1, onSelect: () => run((at) => moveTopBlockIn(editor, at.index, at.index + 2)) },
-    { id: "delete", label: "Delete", icon: <Trash2 size={15} />, danger: true, onSelect: () => run((at) => deleteTopBlock(editor.state, at.pos)) },
+    { id: "up", label: "Move up", icon: <ArrowUp size={16} />, hint: isMac ? "⌘⇧↑" : "Ctrl+Shift+↑", disabled: hovered.index === 0, onSelect: () => run((at) => moveTopBlockIn(editor, at.index, at.index - 1)) },
+    { id: "down", label: "Move down", icon: <ArrowDown size={16} />, hint: isMac ? "⌘⇧↓" : "Ctrl+Shift+↓", disabled: hovered.index >= editor.state.doc.childCount - 1, onSelect: () => run((at) => moveTopBlockIn(editor, at.index, at.index + 2)) },
+    { id: "delete", label: "Delete", icon: <Trash2 size={16} />, danger: true, onSelect: () => run((at) => deleteTopBlock(editor.state, at.pos)) },
   ];
   const turnItems: EditorMenuItem[] = TURN_INTO.map((t) => ({
     id: t.kind,
@@ -502,7 +502,7 @@ export function BlockHandles({ editor, enabled, notes, noteId, onComment }: Bloc
     id: n.id,
     label: noteLinkTitle(n),
     keywords: n.path ?? "",
-    icon: typeof n.metadata?.icon === "string" ? <span aria-hidden="true">{n.metadata.icon as string}</span> : <FileText size={15} />,
+    icon: typeof n.metadata?.icon === "string" ? <span aria-hidden="true">{n.metadata.icon as string}</span> : <FileText size={16} />,
     onSelect: () => moveTo(n),
   }));
   // Searching the main menu also finds the Turn into kinds and colours.

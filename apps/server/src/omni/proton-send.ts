@@ -25,6 +25,7 @@ import { dirname, isAbsolute } from "node:path";
 import { omniConfig } from "./config";
 import type { ApprovalKind, ExecOutcome } from "./approvals";
 import { emailSendDigest, GRANT_ENV, GRANT_FD, mintSendGrant, revokeSendGrant } from "./send-grant";
+import { attachArgs } from "./draft-attachments";
 
 const ENV_KEYS = ["HOME", "USER", "LOGNAME", "PATH", "LANG", "TMPDIR", "TZ"];
 
@@ -57,8 +58,15 @@ export function protonSendArgs(kind: ApprovalKind, p: Record<string, unknown>, s
   for (const t of cc) args.push("--cc", t);
   const self = selfAddress.toLowerCase();
   if ([...to, ...cc].some((a) => a.trim().toLowerCase() !== self)) args.push("--allow-external");
+  // Attachments: Prism's own copies, each with the sha256, size, name and type the owner approved. A payload
+  // whose attachments are not complete facts the store still agrees with is not sendable at all.
+  const attach = attachArgs(p);
+  if (attach === null) return null;
+  for (const a of attach) args.push("--attach", a);
   return args;
 }
+/** How long proton_send.py may run. Megabytes of attachments take Bridge longer to accept than a text. */
+const sendTimeoutMs = (attachments: number): number => (attachments > 0 ? Math.max(omniConfig.protonSendTimeoutMs(), 5 * 60_000) : omniConfig.protonSendTimeoutMs());
 
 /** Errors proton_send.py raises before it opens the SMTP socket (nothing left the machine). */
 const PRE_SEND = [
@@ -68,7 +76,7 @@ const PRE_SEND = [
   /^ERROR: .*markdown/im,
   /^ERROR: No Parachute note/m,
   /^ERROR: Cannot parse a reply address/m,
-  /^ERROR: Refusing to send/m,
+  /^ERROR: Refusing to send/m, // includes every attachment refusal (changed, missing, wrong type, too large)
   /^ERROR: Sends must be approved in Omni/m,
   /^ERROR: Body is \d+ chars/m,
   /^ERROR: cannot reach Proton Bridge SMTP/m,
@@ -129,7 +137,8 @@ export async function runProtonSend(kind: ApprovalKind, payload: Record<string, 
   for (const k of ENV_KEYS) if (process.env[k]) env[k] = process.env[k]!;
   for (const [k, v] of Object.entries(process.env)) if (k.startsWith("LC_") && v) env[k] = v;
   if (kind !== "email" && kind !== "email-reply") return { status: "failed", detail: { error: "invalid_payload", executor: "proton-send" } };
-  const grant = mintSendGrant(approvalId, emailSendDigest(kind, payload));
+  const attach = attachArgs(payload) ?? [];
+  const grant = mintSendGrant(approvalId, emailSendDigest(kind, payload, attach));
   env[GRANT_ENV.fd] = String(GRANT_FD);
   env[GRANT_ENV.approval] = approvalId;
   let r: Awaited<ReturnType<Spawner>>;
@@ -138,7 +147,7 @@ export async function runProtonSend(kind: ApprovalKind, payload: Record<string, 
       cwd: dirname(dirname(script)), // the agent repo root (scripts/proton_send.py)
       env,
       input: body,
-      timeoutMs: omniConfig.protonSendTimeoutMs(),
+      timeoutMs: sendTimeoutMs(attach.length),
       grant,
     });
   } finally {

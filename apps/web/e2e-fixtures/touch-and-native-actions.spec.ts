@@ -336,7 +336,7 @@ test.describe("table controls on a phone", () => {
     await context.close();
   });
 
-  test("desktop: unchanged — one compact bar, no chevron", async ({ page, context }) => {
+  test("desktop: one compact bar at the control size, no chevron", async ({ page, context }) => {
     await prepare(page, context);
     await page.setViewportSize(DESKTOP);
     await open(page, "?content=" + enc(TABLE));
@@ -344,7 +344,7 @@ test.describe("table controls on a phone", () => {
     const bar = page.getByRole("toolbar", { name: "Table" });
     await expect(bar).toBeVisible();
     await expect(bar.locator(".table-controls-more")).toBeHidden();
-    expect((await bar.getByRole("button", { name: "Add row below" }).boundingBox())!.width).toBe(30);
+    expect((await bar.getByRole("button", { name: "Add row below" }).boundingBox())!.width).toBe(32);
     expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(40);
   });
 });

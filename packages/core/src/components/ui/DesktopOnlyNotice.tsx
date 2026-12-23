@@ -21,7 +21,7 @@ export function DesktopOnlyNotice({ feature, detail }: { feature: string; detail
       }}
     >
       <Monitor size={16} style={{ flexShrink: 0, marginTop: 1, color: "var(--text-muted)" }} />
-      <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+      <div style={{ fontSize: "var(--text-sm)", lineHeight: 1.5 }}>
         <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{feature}</span> isn't available
         in this app.{" "}
         {detail ?? "It needs credentials or processes on the machine hosting your vault."}

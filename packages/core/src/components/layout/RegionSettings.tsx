@@ -19,7 +19,7 @@ function Choice<T extends string>({ label, value, choices, labels, onChange }: {
   return (
     <div className="prism-settings__row">
       <span className="text-sm" style={{ color: "var(--text-primary)" }}>{label}</span>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className="h-7 rounded-md px-2 text-xs outline-none" style={selectStyle}>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className="h-7 rounded-control px-2 text-xs outline-none" style={selectStyle}>
         {choices.map((c) => <option key={c} value={c} style={{ background: "var(--bg-elevated)" }}>{labels[c]}</option>)}
       </select>
     </div>

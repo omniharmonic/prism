@@ -19,7 +19,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         <input
           ref={ref}
           className={cn(
-            "w-full h-8 rounded-lg px-3 text-sm outline-none",
+            "w-full min-h-control rounded-control px-3 text-sm outline-none",
             "transition-colors placeholder:text-[var(--text-muted)]",
             icon && "pl-8",
           )}

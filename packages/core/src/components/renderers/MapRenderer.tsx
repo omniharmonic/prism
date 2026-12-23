@@ -136,12 +136,12 @@ export default function MapRenderer(_props: RendererProps) {
         <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 8 }}>
           <MapPin size={20} /> Map
         </h1>
-        <p style={{ color: "var(--text-secondary)", fontSize: 13, margin: "4px 0 0" }}>
+        <p style={{ color: "var(--text-secondary)", fontSize: "var(--text-sm)", margin: "4px 0 0" }}>
           Every note with a location, on one map. Click a feature to select it (smallest wins in nested areas), then Open from its popup — or open it from the list.
         </p>
         {kinds.length > 0 && (
           <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <Layers size={13} style={{ opacity: 0.6 }} />
+            <Layers size={14} style={{ opacity: 0.6 }} />
             {kinds.map((k) => {
               const off = hidden.has(k);
               return (
@@ -150,7 +150,7 @@ export default function MapRenderer(_props: RendererProps) {
                   onClick={() => toggleKind(k)}
                   style={{
                     display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999,
-                    border: "1px solid var(--glass-border)", cursor: "pointer", fontSize: 12,
+                    border: "1px solid var(--glass-border)", cursor: "pointer", fontSize: "var(--text-caption)",
                     background: off ? "transparent" : "var(--surface-hover)",
                     color: off ? "var(--text-muted)" : "var(--text-primary)", opacity: off ? 0.55 : 1,
                   }}
@@ -191,7 +191,7 @@ export default function MapRenderer(_props: RendererProps) {
         {/* The list — a linked index of what's on the map */}
         {!isError && features.length > 0 && (
           <aside style={{ width: 280, flexShrink: 0, borderLeft: "1px solid var(--glass-border)", overflow: "auto", padding: "12px 0" }} data-testid="map-list">
-            <div style={{ padding: "0 16px 8px", fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-muted)" }}>
+            <div style={{ padding: "0 16px 8px", fontSize: "var(--text-xs)", textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-muted)" }}>
               {shown.length} located {shown.length === 1 ? "note" : "notes"}
             </div>
             {shown.map((f) => (
@@ -201,7 +201,7 @@ export default function MapRenderer(_props: RendererProps) {
                 onMouseEnter={() => setSelected(f.id)}
                 style={{
                   display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left",
-                  padding: "8px 16px", border: "none", cursor: "pointer", fontSize: 13,
+                  padding: "8px 16px", border: "none", cursor: "pointer", fontSize: "var(--text-sm)",
                   background: selected === f.id ? "var(--surface-hover)" : "transparent", color: "var(--text-primary)",
                 }}
               >
@@ -221,7 +221,7 @@ function EmptyState() {
     <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, textAlign: "center", color: "var(--text-muted)", padding: 24 }}>
       <MapPin size={30} strokeWidth={1.5} />
       <p style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>Nothing on the map yet</p>
-      <p style={{ fontSize: 13, margin: 0, maxWidth: 380 }}>
+      <p style={{ fontSize: "var(--text-sm)", margin: 0, maxWidth: 380 }}>
         Open any note (a place, watershed, species, signal…) and use its draw tools to add a
         point, line, or polygon. It saves as GeoJSON and appears here.
       </p>

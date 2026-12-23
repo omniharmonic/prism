@@ -66,6 +66,10 @@ final class OmniModelsTests: XCTestCase {
         XCTAssertEqual(patch, ["pinned": true, "unread": false], "PATCH refuses unknown keys, and null is not 'unset'")
         let new = try PrismJSON.decoder().decode(JSONValue.self, from: PrismJSON.encoder().encode(NewThread(prompt: "hi", noteIds: ["01J"])))
         XCTAssertEqual(new, ["prompt": "hi", "noteIds": ["01J"]])
+        let spoken = try PrismJSON.decoder().decode(JSONValue.self, from: PrismJSON.encoder().encode(NewThread(prompt: "p", source: "voice", spoken: true)))
+        XCTAssertEqual(spoken, ["prompt": "p", "source": "voice", "spoken": true])
+        let typed = try PrismJSON.decoder().decode(JSONValue.self, from: PrismJSON.encoder().encode(NewThread(prompt: "p", source: "voice")))
+        XCTAssertEqual(typed, ["prompt": "p", "source": "voice"], "no spoken key unless set")
         let job = try PrismJSON.decoder().decode(JSONValue.self, from: PrismJSON.encoder().encode(NewJob(name: "brief", schedule: "0 7 * * *", prompt: "morning brief")))
         XCTAssertEqual(job, ["name": "brief", "schedule": "0 7 * * *", "prompt": "morning brief"])
     }
@@ -215,5 +219,78 @@ final class DeviceSignInApprovalModelTests: XCTestCase {
     func testAKindThisBuildDoesNotKnowStillDecodes() throws {
         let a = try PrismJSON.decoder().decode(Approval.self, from: Data(#"{"id":"x","kind":"carrier-pigeon","payload":{"wing":"left"},"digest":"d","status":"pending"}"#.utf8))
         XCTAssertEqual(a.kind.rawValue, "carrier-pigeon")
+    }
+}
+
+/// A `message` draft's room, readable ("Sam on WhatsApp"). Display only: the payload and its
+/// digest still name the room by id.
+final class ApprovalRoomLabelTests: XCTestCase {
+    let payload = #""payload":{"roomId":"!roomBookClubTest002:localhost","body":"See you at 7"}"#
+
+    func testRoomLabelDecodesWhenTheServerSendsIt() throws {
+        let a = try PrismJSON.decoder().decode(Approval.self, from: Data(#"""
+        {"id":"apr_m1","kind":"message",\#(payload),"digest":"d","status":"pending",
+         "roomLabel":{"title":"Book Club","platform":"whatsapp","label":"Book Club on WhatsApp"}}
+        """#.utf8))
+        XCTAssertEqual(a.roomLabel, RoomLabel(title: "Book Club", platform: "whatsapp", label: "Book Club on WhatsApp"))
+        XCTAssertEqual(a.payload["roomId"]?.stringValue, "!roomBookClubTest002:localhost")
+        XCTAssertEqual(a.computedDigest, ApprovalDigest.digest(kind: "message", payload: a.payload), "the label is not part of the digest")
+    }
+
+    func testRoomLabelCarriesTheCommsThreadWhenTheServerKnowsIt() throws {
+        let a = try PrismJSON.decoder().decode(Approval.self, from: Data(#"""
+        {"id":"apr_m4","kind":"message",\#(payload),"digest":"d","status":"pending",
+         "roomLabel":{"title":"Book Club","platform":"whatsapp","label":"Book Club on WhatsApp","commsThreadId":"th_book"}}
+        """#.utf8))
+        XCTAssertEqual(a.roomLabel?.commsThreadId, "th_book")
+        XCTAssertEqual(a.computedDigest, ApprovalDigest.digest(kind: "message", payload: a.payload), "the thread is not part of the digest")
+    }
+
+    func testAnOlderServerOrAnUnknownRoomDecodesWithoutALabel() throws {
+        let absent = try PrismJSON.decoder().decode(Approval.self, from: Data(#"{"id":"apr_m2","kind":"message",\#(payload),"digest":"d","status":"pending"}"#.utf8))
+        XCTAssertNil(absent.roomLabel)
+        let null = try PrismJSON.decoder().decode(Approval.self, from: Data(#"{"id":"apr_m3","kind":"message",\#(payload),"digest":"d","status":"pending","roomLabel":null}"#.utf8))
+        XCTAssertNil(null.roomLabel)
+    }
+
+    func testAnApprovalWithoutAConversationDecodesAsBefore() throws {
+        let a = try PrismJSON.decoder().decode(Approval.self, from: Data(#"{"id":"apr_m5","kind":"message",\#(payload),"digest":"d","status":"pending","conversation":null}"#.utf8))
+        XCTAssertNil(a.conversation)
+        let b = try PrismJSON.decoder().decode(Approval.self, from: Data(#"{"id":"apr_m6","kind":"message",\#(payload),"digest":"d","status":"pending","conversation":{"title":"Dana","network":"imessage","recent":[{"who":"Dana","self":false,"text":"hi"}]}}"#.utf8))
+        XCTAssertEqual(b.conversation, DraftConversation(title: "Dana", network: "imessage", recent: [.init(who: "Dana", isSelf: false, text: "hi")]))
+    }
+
+    func testAPlatformlessLabelDecodes() throws {
+        let a = try PrismJSON.decoder().decode(Approval.self, from: Data(#"{"id":"apr_m4","kind":"message",\#(payload),"digest":"d","status":"pending","roomLabel":{"title":"Book club","platform":null,"label":"Book club"}}"#.utf8))
+        XCTAssertEqual(a.roomLabel?.label, "Book club")
+        XCTAssertNil(a.roomLabel?.platform)
+    }
+}
+
+/// The model chosen for one conversation (`modelChoice`), absent on an older server.
+final class ThreadModelChoiceTests: XCTestCase {
+    func testModelChoiceDecodesAndIsOptional() throws {
+        let with = try PrismJSON.decoder().decode(OmniThread.self, from: Data(#"{"id":"t","state":"done","modelChoice":{"provider":"anthropic","model":"claude-opus-5-5"}}"#.utf8))
+        XCTAssertEqual(with.modelChoice, ModelChoice(provider: "anthropic", model: "claude-opus-5-5"))
+        let without = try PrismJSON.decoder().decode(OmniThread.self, from: Data(#"{"id":"t","state":"done"}"#.utf8))
+        XCTAssertNil(without.modelChoice)
+        let null = try PrismJSON.decoder().decode(OmniThread.self, from: Data(#"{"id":"t","state":"done","modelChoice":null}"#.utf8))
+        XCTAssertNil(null.modelChoice)
+    }
+
+    func testAMenuEntryNamesItsModel() throws {
+        let e = try PrismJSON.decoder().decode(ModelMenuEntry.self, from: Data(#"{"provider":"anthropic","providerName":"Anthropic","model":"claude-opus-5-5","available":true,"isHermesDefault":true}"#.utf8))
+        XCTAssertEqual(e.choice, ModelChoice(provider: "anthropic", model: "claude-opus-5-5"))
+        XCTAssertEqual(e.displayName, "claude-opus-5-5 · Anthropic")
+        XCTAssertTrue(e.isHermesDefault)
+        XCTAssertNil(e.reason, "a server that sends no reason still decodes")
+    }
+
+    func testAMenuEntryCarriesWhyItIsUnavailable() throws {
+        let e = try PrismJSON.decoder().decode(ModelMenuEntry.self, from: Data(#"{"provider":"lmstudio","providerName":"LM Studio","model":"qwen3-14b","available":false,"isHermesDefault":false,"reason":"provider_not_signed_in"}"#.utf8))
+        XCTAssertFalse(e.available)
+        XCTAssertEqual(e.reason, "provider_not_signed_in")
+        let null = try PrismJSON.decoder().decode(ModelMenuEntry.self, from: Data(#"{"provider":"lmstudio","providerName":"LM Studio","model":"qwen3-14b","available":true,"isHermesDefault":false,"reason":null}"#.utf8))
+        XCTAssertNil(null.reason)
     }
 }

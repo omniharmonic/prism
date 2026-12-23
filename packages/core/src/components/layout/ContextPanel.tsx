@@ -47,7 +47,7 @@ export function ContextPanel({ onClose = () => useUIStore.setState({ contextPane
           activeTab={section}
           onChange={(id) => setContextPanelTab(id === "details" ? "metadata" : id as typeof contextPanelTab)}
         />
-        <button type="button" aria-label="Close document panel" title="Close document panel" className="document-companion-close focus-ring" onClick={onClose}><X size={17} /></button>
+        <button type="button" aria-label="Close document panel" title="Close document panel" className="document-companion-close focus-ring" onClick={onClose}><X size={18} /></button>
       </div>
 
       {section === "details" && <div className="document-companion-detail-tabs workspace-context-tabs">

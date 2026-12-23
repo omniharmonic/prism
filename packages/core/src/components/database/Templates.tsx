@@ -8,6 +8,7 @@
  * with. The database note lists them in `prism_database.templates` (+ an
  * optional `defaultTemplate` that plain "+ New" uses).
  */
+import { LoadingRows } from "../ui/Skeleton";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, FileText, Pencil, Plus, Star, Trash2 } from "lucide-react";
@@ -65,17 +66,17 @@ export function NewButton({ config, canManage, onNew, onCreateTemplate, onEdit, 
       <Popover anchor={anchor} open={open} onClose={close} label="Templates" width={300}>
         <p className="db-pop-heading">New page</p>
         <div className="db-menu" role="menu" aria-label="Templates">
-          <button type="button" role="menuitem" onClick={() => { close(); onNew(null); }}><FileText size={14} aria-hidden="true" /> Empty page {!config.defaultTemplate && <Check size={13} className="db-pop-tick" aria-label="default" />}</button>
+          <button type="button" role="menuitem" onClick={() => { close(); onNew(null); }}><FileText size={14} aria-hidden="true" /> Empty page {!config.defaultTemplate && <Check size={14} className="db-pop-tick" aria-label="default" />}</button>
           {templates.map((t) => (
             <div key={t.id} className="db-template-row">
               <button type="button" role="menuitem" onClick={() => { close(); onNew(t.id); }}>
                 <FileText size={14} aria-hidden="true" /> <span className="db-pop-title">{t.name}</span>
-                {config.defaultTemplate === t.id && <Check size={13} className="db-pop-tick" aria-label="default" />}
+                {config.defaultTemplate === t.id && <Check size={14} className="db-pop-tick" aria-label="default" />}
               </button>
               {canManage && <>
-                <button type="button" className="db-icon-btn" aria-label={`Make ${t.name} the default`} title="Use for + New" onClick={() => { onSetDefault(config.defaultTemplate === t.id ? undefined : t.id); }}><Star size={13} /></button>
-                <button type="button" className="db-icon-btn" aria-label={`Edit template ${t.name}`} onClick={() => { close(); onEdit(t); }}><Pencil size={13} /></button>
-                <button type="button" className="db-icon-btn" aria-label={`Remove template ${t.name}`} onClick={() => onRemove(t)}><Trash2 size={13} /></button>
+                <button type="button" className="db-icon-btn" aria-label={`Make ${t.name} the default`} title="Use for + New" onClick={() => { onSetDefault(config.defaultTemplate === t.id ? undefined : t.id); }}><Star size={14} /></button>
+                <button type="button" className="db-icon-btn" aria-label={`Edit template ${t.name}`} onClick={() => { close(); onEdit(t); }}><Pencil size={14} /></button>
+                <button type="button" className="db-icon-btn" aria-label={`Remove template ${t.name}`} onClick={() => onRemove(t)}><Trash2 size={14} /></button>
               </>}
             </div>
           ))}
@@ -131,7 +132,7 @@ export function TemplateEditor({ template, db, props, onRename, onOpenBody, onCl
         <header className="db-dialog-head"><h2>Edit template</h2><button type="button" className="db-icon-btn" aria-label="Close" onClick={onClose}>×</button></header>
         <label className="db-field"><span>Name</span><input aria-label="Template name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() && name.trim() !== template.name) onRename(name.trim()); }} /></label>
         <p className="db-pop-heading">New pages start with</p>
-        {note.isLoading ? <p className="db-pop-empty">Loading…</p> : note.isError ? <p className="db-error" role="alert">The template could not be loaded.</p> : !valid ? <p className="db-error" role="alert">This entry does not point at a template of this database. Remove it from the template list.</p> : (
+        {note.isLoading ? <LoadingRows label="Loading template…" /> : note.isError ? <p className="db-error" role="alert">The template could not be loaded.</p> : !valid ? <p className="db-error" role="alert">This entry does not point at a template of this database. Remove it from the template list.</p> : (
           <div className="db-props db-props-panel" role="group" aria-label="Template properties">
             {editable.map((def) => (
               <div className="db-prop" key={def.key} data-kind={def.kind}>
@@ -143,7 +144,7 @@ export function TemplateEditor({ template, db, props, onRename, onOpenBody, onCl
           </div>
         )}
         <div className="db-settings-row">
-          <button type="button" className="db-ghost" onClick={onOpenBody}><FileText size={13} aria-hidden="true" /> Edit the template’s page content</button>
+          <button type="button" className="db-ghost" onClick={onOpenBody}><FileText size={14} aria-hidden="true" /> Edit the template’s page content</button>
           <button type="button" className="db-primary" onClick={onClose}>Done</button>
         </div>
       </div>

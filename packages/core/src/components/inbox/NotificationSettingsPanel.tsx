@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { isNotificationsUnavailable, useNotificationSettings, useSaveNotificationSettings } from "../../lib/notifications/hooks";
 import type { NotificationSettings } from "../../lib/notifications/client";
@@ -43,7 +44,7 @@ export function NotificationSettingsPanel({ onClose, embedded = false }: {
         </div>
       )}
       <p className="mt-1 text-xs text-[var(--text-muted)]">Everything appears in your Inbox. Choose what also reaches you by push or email. Notifications never include page content.</p>
-      {q.isLoading && <p className="mt-3 text-sm text-[var(--text-muted)]">Loading settings…</p>}
+      {q.isLoading && <LoadingRows label="Loading settings…" className="mt-3" />}
       {q.isError && (embedded && isNotificationsUnavailable(q.error)
         ? <p className="mt-3 text-sm text-[var(--text-secondary)]">Notifications aren’t available on this server.</p>
         : <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">Couldn’t load notification settings.</p>)}

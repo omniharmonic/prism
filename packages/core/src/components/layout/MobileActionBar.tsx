@@ -90,10 +90,10 @@ export function MobileActionBar() {
   // "Your sidebar" decides this on a phone too: a destination hidden there is not offered here.
   const showMessages = useNavigationPreferences().value.placement.messages !== "hidden";
   const moreItems: SheetItem[] = [
-    ...(inbox.available && showMessages ? [{ icon: <MessageSquare size={19} />, label: "Messages", onClick: openMessages }] : []),
+    ...(inbox.available && showMessages ? [{ icon: <MessageSquare size={20} />, label: "Messages", onClick: openMessages }] : []),
     {
       // NP-MB-02: one tap → an "Untitled" page with its title focused.
-      icon: <FilePlus size={19} />,
+      icon: <FilePlus size={20} />,
       label: "New page",
       onClick: () => {
         setMoreOpen(false);
@@ -101,7 +101,7 @@ export function MobileActionBar() {
       },
     },
     {
-      icon: <LayoutTemplate size={19} />,
+      icon: <LayoutTemplate size={20} />,
       label: "Choose page type",
       onClick: () => {
         setMoreOpen(false);
@@ -109,7 +109,7 @@ export function MobileActionBar() {
       },
     },
     {
-      icon: <Copy size={19} />,
+      icon: <Copy size={20} />,
       label: "Open documents",
       detail: String(openTabs.length),
       onClick: () => {
@@ -118,7 +118,7 @@ export function MobileActionBar() {
       },
     },
     {
-      icon: <Info size={19} />,
+      icon: <Info size={20} />,
       label: "Details & metadata",
       onClick: () => openPanel("metadata"),
     },
@@ -127,7 +127,7 @@ export function MobileActionBar() {
           ...(isAskableNoteId(activeTab?.noteId)
             ? [
                 {
-                  icon: <Sparkles size={19} />,
+                  icon: <Sparkles size={20} />,
                   label: "Ask about this note",
                   onClick: () => {
                     setMoreOpen(false);
@@ -137,7 +137,7 @@ export function MobileActionBar() {
               ]
             : []),
           {
-            icon: <Bot size={19} />,
+            icon: <Bot size={20} />,
             label: "Agent chat",
             onClick: () => {
               setMoreOpen(false);
@@ -147,7 +147,7 @@ export function MobileActionBar() {
         ]
       : [
           {
-            icon: <Bot size={19} />,
+            icon: <Bot size={20} />,
             label: "Ask the agent",
             onClick: () => openPanel("agent"),
           } as SheetItem,
@@ -155,14 +155,14 @@ export function MobileActionBar() {
     ...(isRealNote
       ? [
           {
-            icon: <History size={19} />,
+            icon: <History size={20} />,
             label: "Version history",
             onClick: () => openPanel("history"),
           } as SheetItem,
         ]
       : []),
     {
-      icon: <Network size={19} />,
+      icon: <Network size={20} />,
       label: "Open graph view",
       onClick: () => {
         setGraphFullscreen(true);
@@ -172,7 +172,7 @@ export function MobileActionBar() {
     ...(isRealNote
       ? [
           {
-            icon: <Star size={19} fill={isFav ? "var(--color-accent)" : "none"} />,
+            icon: <Star size={20} fill={isFav ? "var(--color-accent)" : "none"} />,
             label: isFav ? "Remove from favorites" : "Add to favorites",
             active: isFav,
             onClick: () => {
@@ -183,7 +183,7 @@ export function MobileActionBar() {
         ]
       : []),
     {
-      icon: <SettingsIcon size={19} />,
+      icon: <SettingsIcon size={20} />,
       label: "Settings",
       onClick: () => {
         setMoreOpen(false);
@@ -294,7 +294,7 @@ export function MobileActionBar() {
             className="prism-mobile-new-page"
           >
             <span className="flex items-center justify-center flex-shrink-0" style={{ width: 22 }}>
-              <FilePlus size={19} />
+              <FilePlus size={20} />
             </span>
             New page
           </button>

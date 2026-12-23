@@ -266,6 +266,8 @@ interface Call {
 export class HermesNormalizer {
   private block = 0;
   private deltas = "";
+  /** The trimmed body of the last closed block: a commentary repeating it is not a second block. */
+  private lastClosed = "";
   private toolN = 0;
   /** Every tool call of the turn, in the order Hermes started them. */
   private calls: Call[] = [];
@@ -294,6 +296,7 @@ export class HermesNormalizer {
     const body = (text ?? this.deltas).trim() ? (text ?? this.deltas) : "";
     this.deltas = "";
     if (!body.trim()) return [];
+    this.lastClosed = body.trim();
     const ev: OmniEvent = { t: "text", blockId: this.blockId(), text: scrubSecrets(cap(body, MAX_TEXT)) };
     this.block++;
     return [ev];
@@ -368,6 +371,7 @@ export class HermesNormalizer {
       }
       case "assistant.commentary": {
         const text = typeof d.text === "string" ? d.text.trim() : "";
+        if (d.already_streamed === true && !this.deltas && text === this.lastClosed) return [];
         return text ? this.closeBlock(text) : [];
       }
       case "assistant.completed":

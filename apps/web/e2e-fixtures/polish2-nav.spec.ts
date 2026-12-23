@@ -74,8 +74,9 @@ test.describe("phone", () => {
     await expect(drawer).toBeVisible();
     // "Prism" is forty rows down: it was scrolled to, it has the focus, and it is open.
     await expect.poll(async () => (await focusedRow(page))?.name).toBe("Prism");
+    // Polled: the drawer is still sliding in when the row takes the focus.
+    await expect.poll(() => focusedRow(page)).toMatchObject({ expanded: "true", inView: true, onTop: true });
     const row = (await focusedRow(page))!;
-    expect(row).toMatchObject({ expanded: "true", inView: true, onTop: true });
     expect(row.scrolled).toBeGreaterThan(200);
     await expect(drawer.getByRole("treeitem", { name: "A living workspace" })).toBeVisible();
     await page.screenshot({ path: info.outputPath("phone-reveal-folder.png") });
@@ -88,7 +89,7 @@ test.describe("phone", () => {
     await menu.getByRole("menuitem", { name: "Projects" }).click();
     await expect(drawer).toBeVisible();
     await expect.poll(async () => (await focusedRow(page))?.name).toBe("Projects");
-    expect(await focusedRow(page)).toMatchObject({ expanded: "true", inView: true, onTop: true });
+    await expect.poll(() => focusedRow(page)).toMatchObject({ expanded: "true", inView: true, onTop: true });
   });
 
   test("a folded Pages section opens for the revealed folder", async ({ page }) => {
@@ -147,8 +148,8 @@ test.describe("desktop", () => {
     await crumbs.getByRole("button", { name: "Prism" }).click();
     await expect(tree).toBeVisible();
     await expect.poll(async () => (await focusedRow(page))?.name).toBe("Prism");
+    await expect.poll(() => focusedRow(page)).toMatchObject({ expanded: "true", inView: true, onTop: true });
     const row = (await focusedRow(page))!;
-    expect(row).toMatchObject({ expanded: "true", inView: true, onTop: true });
     expect(row.scrolled).toBeGreaterThan(200);
     expect(await page.evaluate(() => (window as any).prismShellUI.getState().sidebarOpen)).toBe(true);
     await page.screenshot({ path: info.outputPath("desktop-reveal-folder.png") });
@@ -157,7 +158,7 @@ test.describe("desktop", () => {
     await page.locator(".tiptap").click();
     await crumbs.getByRole("button", { name: "Projects" }).click();
     await expect.poll(async () => (await focusedRow(page))?.name).toBe("Projects");
-    expect(await focusedRow(page)).toMatchObject({ inView: true, onTop: true });
+    await expect.poll(() => focusedRow(page)).toMatchObject({ inView: true, onTop: true });
     // A deep sub-page: a hidden FOLDER in the “…” menu reveals; the parent PAGE crumb opens.
     await page.evaluate(() => (window as any).prismShell.serverCreate("Projects/Prism/A living workspace/Decisions/Budget", "<p>Numbers.</p>"));
     await openTab(page, "foreign-1", "Budget");

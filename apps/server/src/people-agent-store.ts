@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { vaultIdentity } from "./identity-store";
 import { config } from "./config";
+import { isNotDuplicate } from "./people-not-duplicates";
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS people_agent_decisions (
@@ -220,6 +221,15 @@ export function recommendMerge(
   const key = pairKey(r.a, r.b);
   const [a, b] = [r.a, r.b].sort() as [string, string];
   const existing = db.prepare("SELECT * FROM people_merge_recommendations WHERE vault_identity = ? AND pair_key = ?").get(identity, key) as RecRow | undefined;
+  // The owner ruled this pair "not the same person": it stays closed whoever recommends it.
+  if (!existing && isNotDuplicate(r.vaultId, r.a, r.b)) {
+    const id = randomUUID();
+    db.prepare(
+      `INSERT INTO people_merge_recommendations (id, vault_id, vault_identity, pair_key, a_id, b_id, canonical_id, rationale, confidence, detected, status, cap_key, credential_id, decided_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'dismissed', ?, ?, 'owner:not-same-person', ?, ?)`,
+    ).run(id, r.vaultId, identity, key, a, b, r.canonicalId, r.rationale.slice(0, RATIONALE_MAX), r.confidence, r.detected ? 1 : 0, r.capKey, r.credentialId, now, now);
+    return { result: "closed", recommendation: recFromRow(db.prepare("SELECT * FROM people_merge_recommendations WHERE id = ?").get(id) as RecRow) };
+  }
   if (existing) {
     if (existing.status !== "open") return { result: "closed", recommendation: recFromRow(existing) };
     db.prepare("UPDATE people_merge_recommendations SET canonical_id = ?, rationale = ?, confidence = ?, detected = ?, credential_id = ?, cap_key = ?, updated_at = ? WHERE id = ?").run(
@@ -262,6 +272,11 @@ export function openRecommendationCount(vaultId: string): number {
 /** The owner closes a recommendation without merging. */
 export function dismissRecommendation(vaultId: string, id: string, by: string, now = Date.now()): boolean {
   return db.prepare("UPDATE people_merge_recommendations SET status = 'dismissed', decided_by = ?, updated_at = ? WHERE id = ? AND vault_identity = ? AND status = 'open'").run(by, now, id, vaultIdentity(vaultId)).changes > 0;
+}
+
+/** The owner ruled a pair "not the same person": its open recommendation (if any) is closed. */
+export function dismissRecommendationsForPair(vaultId: string, a: string, b: string, by: string, now = Date.now()): number {
+  return db.prepare("UPDATE people_merge_recommendations SET status = 'dismissed', decided_by = ?, updated_at = ? WHERE vault_identity = ? AND pair_key = ? AND status = 'open'").run(by, now, vaultIdentity(vaultId), pairKey(a, b)).changes;
 }
 
 /**

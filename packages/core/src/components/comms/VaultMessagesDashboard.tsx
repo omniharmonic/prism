@@ -286,7 +286,8 @@ function LegacyMessagesDashboard({ notice }: { notice?: ReactNode } = {}) {
       if (
         edge.relationship !== "messages-with" &&
         edge.relationship !== "email-from" &&
-        edge.relationship !== "email-to"
+        edge.relationship !== "email-to" &&
+        edge.relationship !== "email-cc"
       )
         continue;
       const link: LinkData = {
@@ -479,7 +480,7 @@ function LegacyMessagesDashboard({ notice }: { notice?: ReactNode } = {}) {
 
             <button
               type="button"
-              className="focus-ring flex size-control flex-none items-center justify-center rounded-lg"
+              className="focus-ring flex size-control flex-none items-center justify-center rounded-control"
               aria-label="Refresh"
               title="Refresh"
               aria-busy={pull.refreshing || undefined}
@@ -487,7 +488,7 @@ function LegacyMessagesDashboard({ notice }: { notice?: ReactNode } = {}) {
               onClick={pull.refresh}
               style={{ color: "var(--text-secondary)" }}
             >
-              <RefreshCw size={15} />
+              <RefreshCw size={16} />
             </button>
 
             {/* View toggle: the app's tab look (ui/Tabs) on toggle buttons. */}
@@ -513,7 +514,7 @@ function LegacyMessagesDashboard({ notice }: { notice?: ReactNode } = {}) {
                 border: "1px solid var(--glass-border)",
               }}
             >
-              <Search size={13} style={{ color: "var(--text-muted)" }} />
+              <Search size={14} style={{ color: "var(--text-muted)" }} />
               <input
                 aria-label="Search inbox"
                 value={searchQuery}
@@ -538,7 +539,7 @@ function LegacyMessagesDashboard({ notice }: { notice?: ReactNode } = {}) {
                   aria-label="Filter inbox platform"
                   value={platformFilter}
                   onChange={(e) => setPlatformFilter(e.target.value)}
-                  className="min-h-control rounded-lg px-3 text-sm outline-none"
+                  className="min-h-control rounded-control px-3 text-sm outline-none"
                   style={{
                     background: "var(--glass)",
                     border: "1px solid var(--glass-border)",
@@ -1039,8 +1040,8 @@ function useEmailRowActions(note: Note) {
 function MarkReadButton({ name, onClick }: { name: string; onClick: () => void }) {
   return (
     <button type="button" className="focus-ring" aria-label={`Mark ${name} as read`} title="Mark as read" onClick={onClick}
-      style={{ position: "absolute", right: 14, bottom: 8, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 8, color: "var(--text-secondary)" }}>
-      <MailOpen size={15} aria-hidden="true" />
+      style={{ position: "absolute", right: 14, bottom: 8, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "var(--radius-md)", color: "var(--text-secondary)" }}>
+      <MailOpen size={16} aria-hidden="true" />
     </button>
   );
 }
@@ -1127,7 +1128,7 @@ function PersonCard({
             border: "1px solid var(--glass-border)",
           }}
         >
-          <User size={15} style={{ color: "var(--text-muted)" }} />
+          <User size={16} style={{ color: "var(--text-muted)" }} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
@@ -1237,7 +1238,7 @@ function PersonCard({
                     destinations.length === 1 ? destinations[0].thread.id : "",
                   );
                 }}
-                className="interactive focus-ring flex items-center gap-2 rounded-lg px-3 py-2 text-xs disabled:opacity-40"
+                className="interactive focus-ring flex items-center gap-2 rounded-control px-3 min-h-control py-1 text-xs disabled:opacity-40"
               >
                 <PenSquare size={14} /> Send message
               </button>
@@ -1249,7 +1250,7 @@ function PersonCard({
                     aria-label="Message destination"
                     value={composeThread}
                     onChange={(event) => setComposeThread(event.target.value)}
-                    className="focus-ring mt-1 w-full rounded-lg border p-2 text-base"
+                    className="focus-ring mt-1 w-full rounded-control border p-2 text-base"
                     style={{
                       background: "var(--bg-surface)",
                       borderColor: "var(--glass-border)",
@@ -1303,7 +1304,7 @@ function PersonCard({
                 )}
                 <button
                   onClick={() => setComposing(false)}
-                  className="interactive focus-ring rounded-lg px-3 py-2 text-xs"
+                  className="interactive focus-ring rounded-control px-3 min-h-control py-1 text-xs"
                 >
                   Close composer
                 </button>
@@ -1396,7 +1397,7 @@ function CollapsibleSection({
           borderBottom: "1px solid var(--glass-border)",
         }}
       >
-        {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         <span
           className="w-2 h-2 rounded-full flex-shrink-0"
           style={{ background: color }}

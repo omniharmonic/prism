@@ -44,6 +44,7 @@ test("owner gets capabilities exactly", async () => {
     networks: ["whatsapp", "telegram", "discord", "messenger", "x", "signal", "slack", "instagram", "linkedin", "matrix", "imessage", "sms"],
     send: { enabled: false, maxAttachmentBytes: 50 * 1024 * 1024 },
     omni: { enabled: false },
+    linkPreviews: { enabled: false },
   });
 });
 

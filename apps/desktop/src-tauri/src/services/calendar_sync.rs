@@ -440,7 +440,7 @@ async fn find_meeting_note(
     // Google event IDs are long opaque strings that never appear in note
     // content, so the prior full-text `search(event_id)` almost always returned
     // nothing. List meeting notes and match on the stored metadata/path instead.
-    let meetings = parachute.list_all_by_tag("meeting").await.unwrap_or_default();
+    let meetings = parachute.list_all_by_tag("meeting").await?; // not read is not "none": the event would be filed twice
 
     // Prefer an exact calendarEventId match, fall back to an exact path match.
     let by_event_id = meetings.iter().find(|n| {

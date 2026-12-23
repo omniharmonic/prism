@@ -326,7 +326,7 @@ function FollowupEditor({
         <textarea
           autoFocus
           aria-label="Queued instruction"
-          className="focus-ring min-h-32 w-full resize-y rounded-lg border border-[var(--glass-border)] bg-[var(--bg-surface)] p-3 text-base"
+          className="focus-ring min-h-32 w-full resize-y rounded-control border border-[var(--glass-border)] bg-[var(--bg-surface)] p-3 text-base"
           value={text}
           disabled={busy}
           maxLength={50000}

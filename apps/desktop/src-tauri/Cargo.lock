@@ -3102,7 +3102,7 @@ dependencies = [
 
 [[package]]
 name = "prism-app"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "anyhow",
  "async-trait",

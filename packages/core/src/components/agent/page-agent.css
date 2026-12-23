@@ -11,14 +11,14 @@
 .page-agent:focus-visible { box-shadow: 0 0 0 2px var(--focus-ring), 0 24px 80px rgba(0,0,0,.22); }
 .page-agent-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 16px; color: var(--text-secondary); }
 .page-agent-head h2 { flex: 1; min-width: 0; font-size: var(--text-sm); font-weight: 650; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page-agent-close { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); color: var(--text-secondary); }
+.page-agent-close { width: var(--control-h-md); height: var(--control-h-md); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); color: var(--text-secondary); }
 .page-agent-close:hover { background: var(--surface-hover); }
 .page-agent-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 0 16px 14px; overflow-y: auto; }
 .page-agent-lead, .page-agent-working { font-size: var(--text-sm); color: var(--text-secondary); }
 .page-agent-working { display: flex; align-items: center; gap: 8px; }
 .page-agent-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .page-agent-chip, .page-agent-select select, .page-agent-button {
-  min-height: 34px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--glass-border);
+  min-height: var(--control-h-md); padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--glass-border);
   background: var(--glass); color: var(--text-primary); font-size: var(--text-sm);
 }
 .page-agent-chip:hover, .page-agent-button:hover { background: var(--surface-hover); }
@@ -41,7 +41,7 @@
 }
 .page-agent-original span { display: block; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; }
 .page-agent-sources { font-size: var(--text-xs); color: var(--text-secondary); }
-.page-agent-sources h3 { font-weight: 650; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; font-size: 10.5px; margin-bottom: 4px; }
+.page-agent-sources h3 { font-weight: 650; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; font-size: var(--text-xs); margin-bottom: 4px; }
 .page-agent-sources li { display: flex; align-items: flex-start; gap: 6px; padding: 1px 0; }
 .page-agent-sources li svg { flex: 0 0 auto; margin-top: 2px; }
 .page-agent-sources li span { min-width: 0; overflow-wrap: anywhere; }

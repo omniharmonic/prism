@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { leafTitle } from "../../lib/pages/containerTitle";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
@@ -19,7 +20,7 @@ function TagPreview({ tag, noteId, onCount }: { tag: string; noteId: string; onC
   const pages = (tree ?? []).filter((n) => (n.tags ?? []).includes(tag)).sort((a, b) => leaf(a.path).localeCompare(leaf(b.path)));
   const count = isLoading ? null : pages.length;
   useEffect(() => { onCount?.(count); }, [count, onCount]);
-  if (isLoading) return <p role="status">Loading the collection…</p>;
+  if (isLoading) return <LoadingRows label="Loading the collection…" />;
   if (!pages.length) return <p>None of the pages you can see carry #{tag} yet.</p>;
   const shown = all ? pages : pages.slice(0, SHOWN);
   return (
@@ -28,7 +29,7 @@ function TagPreview({ tag, noteId, onCount }: { tag: string; noteId: string; onC
       <ul>
         {shown.map((p) => (
           <li key={p.id} aria-current={p.id === noteId ? "true" : undefined}>
-            <PageIcon noteId={p.id} fallback={<FileText size={13} aria-hidden="true" />} />
+            <PageIcon noteId={p.id} fallback={<FileText size={14} aria-hidden="true" />} />
             <span>{leaf(p.path)}</span>
             {p.id === noteId && <em>this page</em>}
           </li>
@@ -97,7 +98,7 @@ export function PublishFlow({ tag, noteId, site, busy, publishedCount, copyButto
       </p>
       {query && vault && <TagPreview tag={tag} noteId={noteId} onCount={setSeen} />}
       {site === undefined ? (
-        <p role="status">Loading published sites…</p>
+        <LoadingRows label="Loading published sites…" />
       ) : (
         <div className="share-card share-stack publish-state" role="group" aria-label={`Site for ${tag}`} data-published={site ? "true" : "false"}>
           {site ? (
@@ -183,9 +184,9 @@ export function PublishFlow({ tag, noteId, site, busy, publishedCount, copyButto
           useUIStore.getState().openTab("network", "Workspace settings", "network" as ContentType);
         }}
       >
-        <ExternalLink size={15} aria-hidden="true" />
+        <ExternalLink size={16} aria-hidden="true" />
         <span>{site ? "Manage this site in the Publishing studio" : "Review and publish in the Publishing studio"}</span>
-        <ChevronRight size={15} aria-hidden="true" />
+        <ChevronRight size={16} aria-hidden="true" />
       </button>
       <p className="publish-preview-note">The studio is where the site’s title, navigation, home page and appearance are set; publishing there and here is the same site.</p>
     </div>

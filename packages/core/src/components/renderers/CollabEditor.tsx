@@ -441,13 +441,13 @@ export function CollabEditor({
           {/* A phone gets one quiet line (collab.css): the row above already says "Suggesting". */}
           <span className="prism-suggest-banner-text">You can suggest changes. <span className="prism-suggest-banner-long">Select text, then choose <strong>Suggest edit</strong> or <strong>Comment</strong>. An editor reviews each suggestion.</span><span className="prism-suggest-banner-short">Select text to start.</span></span>
           {editor.state.doc.childCount === 1 && editor.state.doc.firstChild?.isTextblock && editor.state.doc.firstChild.content.size === 0 && (
-            <button type="button" onClick={() => openHuman("suggest", true)} style={{ minHeight: 30, padding: "4px 10px", borderRadius: 7, border: "1px solid var(--glass-border)", background: "var(--bg-surface)", color: "var(--text-primary)", cursor: "pointer", fontSize: 12.5 }}>
+            <button type="button" onClick={() => openHuman("suggest", true)} style={{ minHeight: 30, padding: "4px 10px", borderRadius: "var(--radius-md)", border: "1px solid var(--glass-border)", background: "var(--bg-surface)", color: "var(--text-primary)", cursor: "pointer", fontSize: "var(--text-sm)" }}>
               Suggest text
             </button>
           )}
         </div>
       )}
-      {humanNotice && <p role="status" style={{ margin: "0 0 8px", fontSize: 12.5, color: "var(--text-secondary)" }}>{humanNotice}</p>}
+      {humanNotice && <p role="status" style={{ margin: "0 0 8px", fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>{humanNotice}</p>}
       <EditorContent editor={editor} />
       {human && editor && humanCommands && (
         <HumanSuggestionComposer
@@ -524,7 +524,7 @@ export function CollabEditor({
             // Touch: docked on the keyboard (`.prism-docked-composer`), never under the selection.
             ...(touch ? {} : { position: "fixed" as const, top: composer.top, left: composer.left, zIndex: 60, width: 272 }),
             padding: 10,
-            borderRadius: 12,
+            borderRadius: "var(--radius-lg)",
             border: "1px solid var(--glass-border)",
             background: "var(--bg-surface, #1a1a1f)",
             boxShadow: "0 10px 30px rgba(0,0,0,0.4)",
@@ -551,7 +551,7 @@ export function CollabEditor({
               resize: "vertical",
               background: "var(--glass, rgba(255,255,255,0.04))",
               border: "1px solid var(--glass-border)",
-              borderRadius: 8,
+              borderRadius: "var(--radius-md)",
               outline: "none",
               color: "var(--text-primary)",
               // 16px so iOS doesn't zoom the viewport when composing a comment
@@ -564,7 +564,7 @@ export function CollabEditor({
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 8 }}>
             <button
               onClick={() => setComposer(null)}
-              style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: 12.5, cursor: "pointer", padding: "6px 8px" }}
+              style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "var(--text-sm)", cursor: "pointer", padding: "6px 8px" }}
             >
               Cancel
             </button>
@@ -575,8 +575,8 @@ export function CollabEditor({
                 background: "var(--action-bg, var(--color-accent))",
                 color: "var(--action-fg, #fff)",
                 border: "none",
-                borderRadius: 7,
-                fontSize: 12.5,
+                borderRadius: "var(--radius-md)",
+                fontSize: "var(--text-sm)",
                 fontWeight: 600,
                 padding: "6px 12px",
                 cursor: "pointer",

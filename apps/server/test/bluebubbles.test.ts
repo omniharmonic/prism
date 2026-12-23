@@ -1333,3 +1333,25 @@ test("group titles: unnamed groups are titled from their members (2, 3, 6; owner
   await runBlueBubblesOnce(resolveVaultEntry(undefined));
   assert.equal(threadNote(six.guid)?.metadata?.title, "Ann, Cara & 4 others");
 });
+
+test("preview: a group's 'left the conversation' line that arrives without its handle names the sender, without a 'Name:' prefix", async () => {
+  fake.contacts.push({ displayName: "Bob Example", phoneNumbers: [], emails: [{ address: BOB }] });
+  const left = msg("L1", GROUP, NOW - 1000, { text: "", itemType: 3, groupActionType: 0 }); // handle: BOB in the store
+  fake.messages.push(left);
+  const chat = fake.chats.find((c) => c.guid === GROUP)!;
+  const { handle: _h, ...bare } = withChat(left);
+  await projectBbChat(chat, makeContactBook(fake.contacts, null), { last: bare, reader: client() });
+  const row = db.prepare("SELECT last_preview_json FROM comms_conversations WHERE id = ?").get(conversationIdForChat(GROUP)) as { last_preview_json: string };
+  const preview = JSON.parse(row.last_preview_json) as { text: string; senderName: string | null };
+  assert.equal(preview.text, "Bob Example left the conversation");
+  assert.equal(preview.senderName, "Bob Example");
+});
+
+test("preview: with no reader to name the sender, the line says 'Someone left the conversation' (never 'Unknown: Unknown')", async () => {
+  const left = msg("L2", GROUP, NOW - 500, { text: "", itemType: 3, groupActionType: 0 });
+  const chat = fake.chats.find((c) => c.guid === GROUP)!;
+  const { handle: _h, ...bare } = withChat(left);
+  await projectBbChat(chat, makeContactBook(fake.contacts, null), { last: bare });
+  const row = db.prepare("SELECT last_preview_json FROM comms_conversations WHERE id = ?").get(conversationIdForChat(GROUP)) as { last_preview_json: string };
+  assert.equal((JSON.parse(row.last_preview_json) as { text: string }).text, "Someone left the conversation");
+});

@@ -187,7 +187,7 @@ export function BoardFilters({
           })
         }
       >
-        <Plus size={15} />
+        <Plus size={16} />
         Add property filter
       </button>
       {value.date ? (
@@ -263,7 +263,7 @@ export function BoardFilters({
             </div>
           )}
           {error && (
-            <p role="alert" className="text-xs text-[var(--color-error)]">
+            <p role="alert" className="text-xs text-[var(--color-danger)]">
               {error}
             </p>
           )}

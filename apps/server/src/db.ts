@@ -875,7 +875,8 @@ export function migrateCommsPinsReceipts(target: typeof db): void {
 migrateCommsPinsReceipts(db);
 /** Idempotent (sprint Task 9): owner folders + their members (owner data, not rebuildable), the
  *  undo record of a row's Status change (comms/thread-actions.ts), and when the owner archived a
- *  thread (comms_threads.o_archived_at: a message arriving after it un-archives, as Messages does). */
+ *  thread (comms_threads.o_archived_at: with "Keep chats archived" off, a message arriving after it
+ *  un-archives, as Messages does). */
 export function migrateCommsFolders(target: typeof db): void {
   if (!(target.prepare(`PRAGMA table_info(comms_threads)`).all() as { name: string }[]).some((c) => c.name === "o_archived_at"))
     target.exec(`ALTER TABLE comms_threads ADD COLUMN o_archived_at TEXT`);
@@ -1098,6 +1099,31 @@ export function migrateCommsSearchIndex(target: typeof db): void {
   })();
 }
 migrateCommsSearchIndex(db);
+// Comms link previews (comms/link-previews.ts). Rebuildable caches.
+//   comms_link_candidates  every message the timeline / stream handed out with a `link`: the only
+//                          URLs the fetch route will ever fetch (90 days). tapped_at = the owner asked.
+//   comms_link_previews    one row per URL (by sha256): the parsed preview or why there is none.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS comms_link_candidates (
+    thread_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    auto INTEGER NOT NULL,
+    tapped_at INTEGER,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (thread_id, message_id)
+  );
+  CREATE INDEX IF NOT EXISTS comms_link_candidates_at ON comms_link_candidates (at);
+  CREATE TABLE IF NOT EXISTS comms_link_previews (
+    url_hash TEXT PRIMARY KEY,
+    url TEXT NOT NULL,
+    meta_json TEXT,
+    image_ref TEXT,
+    status TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS comms_link_previews_fetched ON comms_link_previews (fetched_at);
+`);
 // Comms contact tidy-up (comms/tidy.ts). Not rebuildable: the owner's choices.
 //   comms_tidy_ignored  DM counterparts the owner chose to ignore (never listed / prompted again).
 //   comms_tidy_actions  every link / create / ignore with what undo needs: the person-note fields
@@ -1273,6 +1299,16 @@ db.exec(`
     at        INTEGER NOT NULL,
     PRIMARY KEY (thread_id, turn_id)
   );
+`);
+// Which Comms thread an Omni-in-Comms thread belongs to (`omniThreadFor` is a one-way hash). Written when the owner
+// asks Omni; read by the loopback media hook that sends a chat photo to Media Studio. Ids only. Additive, idempotent.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS comms_omni_links (
+    omni_thread_id  TEXT PRIMARY KEY,
+    comms_thread_id TEXT NOT NULL,
+    at              INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS comms_omni_links_comms ON comms_omni_links(comms_thread_id);
 `);
 db.exec(`CREATE TABLE IF NOT EXISTS agent_policy_audit (
   id INTEGER PRIMARY KEY, session_id TEXT NOT NULL, actor TEXT NOT NULL,

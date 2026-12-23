@@ -9,7 +9,30 @@ public struct SpeakerReview: Codable, Sendable, Equatable, Identifiable {
     public struct Person: Codable, Sendable, Equatable, Hashable {
         public let name: String
         public let email: String?
-        public init(name: String, email: String? = nil) { self.name = name; self.email = email }
+        /// On a candidate: `owner`, `attendee` (on the calendar invite), `caption` (named in Meet's
+        /// captions) or `voice` (a remembered voice). Nil from older posters and on guesses.
+        public let source: String?
+        public init(name: String, email: String? = nil, source: String? = nil) { self.name = name; self.email = email; self.source = source }
+        /// The owner or someone on the invite: offered first, as one-tap choices.
+        public var isInvited: Bool { source == "owner" || source == "attendee" }
+        /// Same person: the same email, else the same name (case and spacing ignored).
+        public func isSamePerson(as other: Person) -> Bool {
+            if let a = email?.lowercased(), let b = other.email?.lowercased() { return a == b }
+            let norm = { (s: String) in s.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            return norm(name) == norm(other.name)
+        }
+    }
+
+    /// The remembered-voice match Minutes made for a speaker: who, and Minutes' similarity score (0–1,
+    /// not a calibrated probability). Never the voice print itself.
+    public struct VoiceMatch: Codable, Sendable, Equatable {
+        public let name: String
+        public let email: String?
+        public let score: Double
+        public init(name: String, email: String? = nil, score: Double) { self.name = name; self.email = email; self.score = score }
+        public var person: Person { Person(name: name, email: email) }
+        /// "Voice matches Alex Chen (71%)".
+        public var line: String { "Voice matches \(name) (\(Int((min(max(score, 0), 1) * 100).rounded()))%)" }
     }
 
     public struct Row: Codable, Sendable, Equatable, Identifiable {
@@ -25,9 +48,11 @@ public struct SpeakerReview: Codable, Sendable, Equatable, Identifiable {
         public let reasons: [String]
         public let quote: String?
         public let hasClip: Bool
-        public init(id: String, label: String, seconds: Int, kind: Kind, confidence: String, guess: Person?, reasons: [String] = [], quote: String? = nil, hasClip: Bool = false) {
+        /// Minutes' remembered-voice match for this speaker, if it made one.
+        public let voice: VoiceMatch?
+        public init(id: String, label: String, seconds: Int, kind: Kind, confidence: String, guess: Person?, reasons: [String] = [], quote: String? = nil, hasClip: Bool = false, voice: VoiceMatch? = nil) {
             self.id = id; self.label = label; self.seconds = seconds; self.kind = kind; self.confidence = confidence
-            self.guess = guess; self.reasons = reasons; self.quote = quote; self.hasClip = hasClip
+            self.guess = guess; self.reasons = reasons; self.quote = quote; self.hasClip = hasClip; self.voice = voice
         }
         public init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -40,6 +65,7 @@ public struct SpeakerReview: Codable, Sendable, Equatable, Identifiable {
             reasons = try c.decodeIfPresent([String].self, forKey: .reasons) ?? []
             quote = try c.decodeIfPresent(String.self, forKey: .quote)
             hasClip = try c.decodeIfPresent(Bool.self, forKey: .hasClip) ?? false
+            voice = try? c.decodeIfPresent(VoiceMatch.self, forKey: .voice)
         }
         /// Whole minutes spoken, at least 1 for anyone who spoke at all.
         public var minutes: Int { seconds <= 0 ? 0 : max(1, Int((Double(seconds) / 60).rounded())) }
@@ -87,6 +113,31 @@ public struct SpeakerReview: Codable, Sendable, Equatable, Identifiable {
     }
 
     public var askRows: [Row] { rows.filter { $0.kind == .ask } }
+    /// Still asks the owner something: what Needs you and Today list (an answered review goes).
+    public var isAsking: Bool { pending > 0 }
+
+    /// The people offered as one-tap answers on an asked row, like Minutes' "Calendar invitees" list:
+    /// the row's guess first, then the owner and the invitees, those not yet named for another
+    /// speaker before those who are. A review from an older poster (no `source`) offers its
+    /// candidates in their order. At most `limit`.
+    public func quickPicks(for row: Row, limit: Int = 5) -> [Person] {
+        let sourced = candidates.contains { $0.source != nil }
+        let invited = sourced ? candidates.filter(\.isInvited) : candidates
+        let claimed: [Person] = rows.compactMap { other -> Person? in
+            guard other.id != row.id else { return nil }
+            if let a = answers[other.id] {
+                guard a.choice != .skip, let name = a.name else { return nil }
+                return Person(name: name, email: a.email)
+            }
+            return other.kind == .auto ? other.guess : nil
+        }
+        let isClaimed = { (p: Person) in claimed.contains { $0.isSamePerson(as: p) } }
+        var out: [Person] = row.guess.map { [$0] } ?? []
+        for p in invited.filter({ !isClaimed($0) }) + invited.filter(isClaimed) where !out.contains(where: { $0.isSamePerson(as: p) }) {
+            out.append(p)
+        }
+        return Array(out.prefix(limit))
+    }
     public var autoRows: [Row] { rows.filter { $0.kind == .auto } }
     public var isOpen: Bool { status == "open" }
 

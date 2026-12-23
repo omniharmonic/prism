@@ -150,7 +150,7 @@ export function DataSourceEditor({ value, onChange }: DataSourceEditorProps) {
           Date Range
         </label>
         <select
-          className="w-full h-8 rounded-lg px-3 text-sm outline-none"
+          className="w-full min-h-control rounded-control px-3 text-sm outline-none"
           style={{
             background: "var(--glass)",
             border: "1px solid var(--glass-border)",
@@ -199,7 +199,7 @@ export function DataSourceEditor({ value, onChange }: DataSourceEditorProps) {
                 </span>
                 <button
                   onClick={() => removeMetaFilter(key)}
-                  className="p-0.5 rounded hover:bg-[var(--glass-hover)]"
+                  className="p-0.5 rounded-control hover:bg-[var(--glass-hover)]"
                   style={{ color: "var(--text-muted)" }}
                 >
                   <X size={10} />
@@ -223,7 +223,7 @@ export function DataSourceEditor({ value, onChange }: DataSourceEditorProps) {
           />
           <button
             onClick={addMetaFilter}
-            className="p-1.5 rounded-lg hover:bg-[var(--glass-hover)] transition-colors flex-shrink-0"
+            className="p-1.5 rounded-control hover:bg-[var(--glass-hover)] transition-colors flex-shrink-0"
             style={{
               border: "1px solid var(--glass-border)",
               color: "var(--text-muted)",

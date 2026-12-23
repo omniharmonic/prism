@@ -3,14 +3,14 @@
 .prism-ptr { position: sticky; top: 0; height: 0; z-index: 5; pointer-events: none; }
 .prism-ptr-pill {
   position: absolute; left: 50%; top: -34px; transform: translate(-50%, 0);
-  display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 8px; height: var(--control-h-md); padding: 0 12px; white-space: nowrap;
   border-radius: 999px; border: 1px solid var(--glass-border); background: var(--bg-elevated, var(--bg-base));
-  color: var(--text-secondary); font-size: 12px; font-weight: 550; box-shadow: var(--glass-shadow-elevated);
+  color: var(--text-secondary); font-size: var(--text-caption); font-weight: 550; box-shadow: var(--glass-shadow-elevated);
 }
 .prism-ptr[data-state="armed"] .prism-ptr-pill { color: var(--text-primary); }
 .prism-ptr[data-state="refreshing"] .prism-ptr-pill,
 .prism-ptr[data-state="done"] .prism-ptr-pill,
-.prism-ptr[data-state="failed"] .prism-ptr-pill { transition: transform var(--motion-base, 160ms) ease, opacity var(--motion-base, 160ms) ease; }
+.prism-ptr[data-state="failed"] .prism-ptr-pill { transition: transform var(--motion-base) ease, opacity var(--motion-base) ease; }
 .prism-ptr-spin {
   width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border-subtle, currentColor); border-top-color: var(--color-accent, currentColor);
 }

@@ -76,7 +76,7 @@ export function MoveAccessNotice({ noteId, parentPath }: { noteId: string; paren
   const text = preview.data ? moveAccessSummary(preview.data) : null;
   if (!text) return null;
   return (
-    <div role="alert" className="prism-move-access" style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", borderRadius: 8, fontSize: 12.5, lineHeight: 1.5, color: "var(--text-primary)", background: "color-mix(in srgb, var(--color-warning, #d97706) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--color-warning, #d97706) 35%, transparent)" }}>
+    <div role="alert" className="prism-move-access" style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", borderRadius: "var(--radius-md)", fontSize: "var(--text-sm)", lineHeight: 1.5, color: "var(--text-primary)", background: "color-mix(in srgb, var(--color-warning, #d97706) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--color-warning, #d97706) 35%, transparent)" }}>
       <AlertTriangle size={14} aria-hidden style={{ flexShrink: 0, marginTop: 2, color: "var(--color-warning, #d97706)" }} />
       <span>{text}</span>
     </div>

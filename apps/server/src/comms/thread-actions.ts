@@ -2,9 +2,10 @@
 // of the thread"). All owner overrides or the owner's own vault note — nothing is sent to anyone.
 //
 //   mute     comms_threads.o_muted (Hide Alerts). comms/notify.ts already never pushes a muted thread.
-//   archive  comms_threads.o_archived (+ o_archived_at): the thread moves to the Archived folder; a
-//            message from someone else sent after that brings it back (store.ts unarchiveOnArrival),
-//            as Messages does. Unarchive = o_archived 0 (it wins over a source-side archive).
+//   archive  comms_threads.o_archived (+ o_archived_at): the thread moves to the Archived folder and
+//            stays there, quietly, until the owner unarchives it ("Keep chats archived", default on;
+//            off = the Messages rule in store.ts unarchiveOnArrival). Unarchive = o_archived 0 (it
+//            wins over a source-side archive).
 //   status   the thread's vault `message-thread` note: ONE tag write following Prism's statusChange
 //            rules (comms/triage.ts mirrors core), then the projection is updated at once (the tree
 //            listener would follow anyway). Every write records an undo (comms_status_undo): undo

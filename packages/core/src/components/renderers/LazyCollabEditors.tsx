@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../ui/Skeleton";
 import { Component, Suspense, lazy, useMemo, useState, type ComponentType, type ComponentProps, type ReactNode } from "react";
 import { retryImport } from "../../lib/retryImport";
 
@@ -16,7 +17,7 @@ class EditorLoadBoundary extends Component<
       <div role="alert" className="p-6 text-sm">
         <p className="font-medium">The {this.props.label} couldn’t open.</p>
         <p className="mt-2 text-[var(--text-secondary)]">{this.state.needsReload ? "The editor’s files could not be loaded. Check your connection, then reload Prism. Save any drafts in other tabs first." : "Try reopening the editor. Your document session remains open."}</p>
-        <button type="button" onClick={this.state.needsReload ? () => window.location.reload() : this.props.retry} className="focus-ring mt-4 min-h-control rounded-lg border border-[var(--glass-border)] px-4">{this.state.needsReload ? "Reload Prism" : "Retry opening editor"}</button>
+        <button type="button" onClick={this.state.needsReload ? () => window.location.reload() : this.props.retry} className="focus-ring mt-4 min-h-control rounded-control border border-[var(--glass-border)] px-4">{this.state.needsReload ? "Reload Prism" : "Retry opening editor"}</button>
       </div>
     );
   }
@@ -36,7 +37,7 @@ function deferredEditor<Props extends object, Module>(load: () => Promise<Module
     const Editor = useMemo(() => lazy(() => retryImport(load).then((module) => ({ default: pick(module) }), () => { throw new EditorImportError("Editor files unavailable"); })), [attempt]);
     return (
       <EditorLoadBoundary key={attempt} label={label} retry={() => setAttempt(value => value + 1)}>
-        <Suspense fallback={<div role="status" className="p-6 text-sm text-[var(--text-secondary)]">Loading {label}…</div>}>
+        <Suspense fallback={<PageSkeleton label={`Loading ${label}…`} />}>
           <Editor {...props} />
         </Suspense>
       </EditorLoadBoundary>

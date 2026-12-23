@@ -1,4 +1,4 @@
-import { PrismMark } from "@prism/core/shell";
+import { AuthCard, AuthSubmit } from "./AuthCard";
 import { useEffect, useRef, useState } from "react";
 import { login, requestMagicLink, postLoginTarget, hasSession } from "../config";
 import { takeSignOutNotice, takeAccountDeletedNotice } from "../config";
@@ -87,39 +87,21 @@ export function LoginScreen({ notice }: { notice?: string }) {
     }
   }
 
-  const field: React.CSSProperties = {
-    width: "100%",
-    padding: "10px 12px",
-    borderRadius: 8,
-    border: "1px solid var(--glass-border, rgba(255,255,255,0.12))",
-    background: "var(--glass, rgba(255,255,255,0.04))",
-    color: "var(--text-primary, rgba(255,255,255,0.92))",
-    fontSize: 14,
-    outline: "none",
-    boxSizing: "border-box",
-  };
-
   return (
-    <div role="main" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <form
-        onSubmit={submit}
-        className="workspace-auth-card"
-        style={{ width: "100%", maxWidth: 400, padding: 28, borderRadius: 16, display: "flex", flexDirection: "column", gap: 14 }}
-      >
-        <PrismMark width={72} height={48} decorative />
+    <AuthCard onSubmit={submit}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>Sign in to Prism</h1>
-          <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-muted, #888)" }}>
+          <h1>Sign in to Prism</h1>
+          <p className="auth-lede">
             {linkMode ? "We'll email you a one-time sign-in link." : "Prism is invite-only — log in with your account."}
           </p>
         </div>
 
-        {notice && <div style={{ fontSize: 13, color: "var(--text-muted, #888)" }}>{notice}</div>}
-        {accountDeleted && <div role="status" data-testid="account-deleted" style={{ fontSize: 13, color: "var(--text-muted, #888)" }}>Your account was deleted.</div>}
-        {signedOutUnreached && <div role="status" data-testid="signout-unreached" style={{ fontSize: 13, color: "var(--text-muted, #888)" }}>Signed out on this device. The server could not be reached, so this session may still be listed there until it expires — sign in and check Settings → Account when you are back online.</div>}
+        {notice && <div className="auth-note">{notice}</div>}
+        {accountDeleted && <div role="status" data-testid="account-deleted" className="auth-note">Your account was deleted.</div>}
+        {signedOutUnreached && <div role="status" data-testid="signout-unreached" className="auth-note">Signed out on this device. The server could not be reached, so this session may still be listed there until it expires — sign in and check Settings → Account when you are back online.</div>}
 
         {status === "linksent" ? (
-          <div style={{ fontSize: 14, lineHeight: 1.5 }}>
+          <div style={{ fontSize: "var(--text-base)", lineHeight: 1.5 }}>
             {emailDelivery ? (
               <>If <strong>{email}</strong> is allowed, a sign-in link is on its way. {resumeTarget ? "Open it, then come back here — this page continues on its own." : "You can close this tab."}</>
             ) : (
@@ -135,48 +117,37 @@ export function LoginScreen({ notice }: { notice?: string }) {
                 <button
                   type="button"
                   onClick={async () => { setNotYet(false); if (!(await resumeIfSignedIn())) setNotYet(true); }}
-                  style={{ display: "block", width: "100%", marginTop: 14, padding: "11px 16px", minHeight: 44, borderRadius: 8, border: "none", background: "var(--action-bg)", color: "var(--action-fg)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}
+                  className="auth-submit"
+                  style={{ marginTop: 16 }}
                 >
                   I’ve opened the link — continue
                 </button>
-                {notYet && <div role="status" style={{ marginTop: 10, fontSize: 13, color: "var(--text-muted, #888)" }}>Not signed in yet. Open the link from the email first, then try again.</div>}
+                {notYet && <div role="status" className="auth-note" style={{ marginTop: 12 }}>Not signed in yet. Open the link from the email first, then try again.</div>}
               </>
             )}
           </div>
         ) : (
           <>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+            <label className="auth-label">
               Email
-              <input style={field} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
+              <input className="auth-field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
             </label>
 
             {!linkMode && (
-              <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+              <label className="auth-label">
                 Password
-                <input style={field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
+                <input className="auth-field" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
               </label>
             )}
 
-            {status === "error" && <div style={{ fontSize: 13, color: "var(--color-danger, #EB5757)" }}>{error}</div>}
+            {status === "error" && <p role="alert" className="auth-error">{error}</p>}
 
-            <button
-              type="submit"
+            <AuthSubmit
+              busy={status === "working"}
               disabled={status === "working" || !email.trim() || (!linkMode && !password)}
-              style={{
-                marginTop: 4,
-                padding: "11px 16px",
-                borderRadius: 8,
-                border: "none",
-                background: "var(--action-bg)",
-                color: "var(--action-fg)",
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: "pointer",
-                opacity: status === "working" || !email.trim() || (!linkMode && !password) ? 0.6 : 1,
-              }}
             >
-              {status === "working" ? "…" : linkMode ? "Email me a link" : "Log in"}
-            </button>
+              {linkMode ? (status === "working" ? "Sending…" : "Email me a link") : status === "working" ? "Logging in…" : "Log in"}
+            </AuthSubmit>
 
             <button
               type="button"
@@ -185,13 +156,12 @@ export function LoginScreen({ notice }: { notice?: string }) {
                 setStatus("idle");
                 setError("");
               }}
-              style={{ background: "none", border: "none", color: "var(--text-muted, #888)", fontSize: 12, cursor: "pointer", textAlign: "center", minHeight: 44 }}
+              className="auth-secondary"
             >
               {linkMode ? "← Back to password login" : "Owner? Email me a sign-in link instead"}
             </button>
           </>
         )}
-      </form>
-    </div>
+    </AuthCard>
   );
 }

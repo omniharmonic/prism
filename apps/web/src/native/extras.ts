@@ -6,14 +6,18 @@
 //    call `__PRISM_SHELL__.exportNote(content, name, format)`. The shell shows
 //    the native save panel and writes only to the path the USER picks. We never
 //    supply a path.
-//  - Drop: the shell reads dropped .md/.txt files (size caps, UTF-8 only) and
-//    dispatches `prism:files-dropped` with their CONTENT; we create the notes
-//    through the normal gateway client (active vault, offline outbox, grants).
-//    Everything else is reported as "not supported yet".
+//  - Drop: files dropped on the window reach the page as ordinary HTML drop
+//    events (the shell turns Tauri's native drop handler off: it swallowed every
+//    drag, the sidebar's included). We read only the dropped .md/.txt files the
+//    user handed us (size caps, UTF-8 only, `readDroppedFiles`) and create the
+//    notes through the normal gateway client (active vault, offline outbox,
+//    grants). Everything else is reported as "not supported yet". A drop someone
+//    else already took (the editor's image upload, the import dialog) is left alone.
 import { marked } from "marked";
 import TurndownService from "turndown";
 import { useUIStore } from "@prism/core/shell";
 import * as rest from "../parachute/rest";
+import { readDroppedFiles, REASON_ATTACHMENT, type Dropped } from "./dropFiles";
 
 interface Shell {
   toast?(msg: string): void;
@@ -56,10 +60,8 @@ async function exportActiveNote(format: "markdown" | "html"): Promise<void> {
   }
 }
 
-interface Dropped {
-  notes: Array<{ name: string; content: string }>;
-  skipped: Array<{ name: string; reason: string }>;
-}
+
+const carriesFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
 
 const stem = (name: string) => name.replace(/\.(md|markdown|txt)$/i, "");
 const slug = (s: string) =>
@@ -108,9 +110,9 @@ async function importDropped(d: Dropped): Promise<void> {
   const parts: string[] = [];
   if (created) parts.push(`Created ${created} note${created === 1 ? "" : "s"} from dropped files.`);
   if (failed.length) parts.push(`Couldn't save: ${failed.join(", ")}.`);
-  const attach = d.skipped.filter((s) => s.reason === "Attachments aren't supported yet.");
+  const attach = d.skipped.filter((s) => s.reason === REASON_ATTACHMENT);
   if (attach.length) parts.push(`Attachments aren't supported yet (${attach.map((s) => s.name).join(", ")}).`);
-  const other = d.skipped.filter((s) => s.reason !== "Attachments aren't supported yet.");
+  const other = d.skipped.filter((s) => s.reason !== REASON_ATTACHMENT);
   if (other.length) parts.push(other.map((s) => `${s.name}: ${s.reason}`).join(" "));
   if (parts.length) toast(parts.join(" "));
   if (firstId) useUIStore.getState().openTab(firstId, firstTitle, "document");
@@ -124,9 +126,21 @@ export function initNativeExtras(): void {
     const f = (e as CustomEvent<{ format?: string }>).detail?.format;
     void exportActiveNote(f === "html" ? "html" : "markdown");
   });
-  window.addEventListener("prism:files-dropped", (e) => {
-    const d = (e as CustomEvent<Dropped>).detail;
-    if (!d || !Array.isArray(d.notes) || !Array.isArray(d.skipped)) return;
-    void importDropped(d);
+  // Files dragged from the desktop: accepted anywhere nothing else took them (without
+  // this the webview would open the dropped file in place of the app).
+  window.addEventListener("dragover", (e) => {
+    if (e.defaultPrevented || !carriesFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = "copy";
+  });
+  window.addEventListener("drop", (e) => {
+    if (e.defaultPrevented || !carriesFiles(e)) return;
+    e.preventDefault();
+    // Read the list now: a DataTransfer is emptied once the event returns.
+    const items = Array.from(e.dataTransfer!.items)
+      .filter((item) => item.kind === "file")
+      .map((item) => ({ file: item.getAsFile(), isDirectory: item.webkitGetAsEntry?.()?.isDirectory ?? false }))
+      .filter((x): x is { file: File; isDirectory: boolean } => !!x.file);
+    void readDroppedFiles(items).then((d) => (d.notes.length || d.skipped.length ? importDropped(d) : undefined));
   });
 }

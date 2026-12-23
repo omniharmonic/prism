@@ -16,10 +16,12 @@
 import { hermes, HermesError } from "./hermes-client";
 import { HermesNormalizer, toolRowsOf, type OmniEvent, type WriteSignal } from "./stream";
 import { cardForWrite, watchPendingCreates, buildCard, type PendingCreate } from "./records";
-import { appendEvent, bumpUnread, claimTurn, endTurn, getThread, omniAudit, saveCard, setThreadState, setTurnRun, touchThread, type ThreadState, type TurnRow } from "./store";
+import { appendEvent, bumpUnread, claimTurn, endTurn, getThread, markThreadModelLocked, omniAudit, saveCard, setThreadState, setTurnRun, touchThread, type ThreadState, type TurnRow } from "./store";
 import { publishNotice, publishThread, pushOmni } from "./bus";
 import { approvalView, closeApproval, listApprovals, pendingTurnCommands } from "./approvals";
 import { omniConfig } from "./config";
+import { reportRuntimeMismatch, runtimeForTurn } from "./models";
+import { AutoRefused, autoConfigured, decideAuto, isAuto } from "./auto-model";
 
 interface Live {
   ac: AbortController;
@@ -64,8 +66,8 @@ export function notifyTurnEnded(threadId: string, status: string): void {
 
 export type StartTurn = { turn: TurnRow } | { active: TurnRow } | { replay: TurnRow };
 
-/** Claim + start a turn in the background. */
-export function startTurn(threadId: string, message: string, idemKey: string | null): StartTurn {
+/** Claim + start a turn in the background. `images`: the turn's attached pictures as `data:` URLs (omni/uploads.ts). */
+export function startTurn(threadId: string, message: string, idemKey: string | null, images: string[] = []): StartTurn {
   const r = claimTurn(threadId, idemKey);
   if (r.replay) return { replay: r.replay };
   if (r.active) return { active: r.active };
@@ -77,7 +79,7 @@ export function startTurn(threadId: string, message: string, idemKey: string | n
   const ac = new AbortController();
   const entry: Live = { ac, runId: null, cancelled: false, done: Promise.resolve() };
   live.set(turn.id, entry);
-  entry.done = run(threadId, turn.id, message, entry).finally(() => live.delete(turn.id));
+  entry.done = run(threadId, turn.id, message, entry, images).finally(() => live.delete(turn.id));
   return { turn };
 }
 
@@ -146,7 +148,7 @@ const VERIFY_TIMEOUT_MS = 3_000;
 /** After the terminal frame Hermes sends `done` and closes; wait this long for that. */
 const DRAIN_MS = 2_000;
 
-async function run(threadId: string, turnId: string, message: string, entry: Live): Promise<void> {
+async function run(threadId: string, turnId: string, message: string, entry: Live, images: string[] = []): Promise<void> {
   const startedAt = Date.now();
   const norm = new HermesNormalizer(turnId);
   let watcher: Awaited<ReturnType<typeof watchPendingCreates>> | null = null;
@@ -195,7 +197,21 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
     while (seenWrites < norm.writes.length) await handleWrite(norm.writes[seenWrites++]!);
   };
   try {
-    for await (const frame of hermes.chatStream(threadId, message, entry.ac.signal)) {
+    // The model chosen for this conversation (re-checked against the allowlist each turn).
+    // No choice after an earlier one = Hermes' default, sent explicitly (see `runtimeForTurn`).
+    // An Auto thread asks the decision model which model this message goes to (`auto-model.ts`).
+    const thread = getThread(threadId);
+    // Auto taken out of the configuration acts like a choice taken off the allowlist (Hermes' default),
+    // except for a personal-local thread, which fails closed in `decideAuto` rather than leave local.
+    const runtime = thread && isAuto(thread.modelChoice) && (autoConfigured() || thread.autoState?.personal)
+      ? (await decideAuto(thread, message, images.length, {
+          hermesOptions: () => hermes.modelOptions(),
+          history: () => hermes.getMessages(threadId, { limit: 12, timeoutMs: omniConfig.autoRouterTimeoutMs() }),
+        })).choice
+      : await runtimeForTurn(thread, () => hermes.modelOptions());
+    if (runtime) markThreadModelLocked(threadId);
+    for await (const frame of hermes.chatStream(threadId, message, entry.ac.signal, undefined, runtime, images)) {
+      if (frame.event === "run.completed") reportRuntimeMismatch(threadId, runtime, frame.data.runtime);
       if (norm.ended) continue; // draining to Hermes' own end of stream
       const events = norm.push(frame);
       // Only terminal normalized text, never commentary, deltas or tool summaries.
@@ -225,8 +241,8 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
   } catch (e) {
     // A stream that breaks AFTER its terminal frame changes nothing: the turn is decided.
     if (!norm.ended) {
-      errorCode = entry.cancelled ? "cancelled" : e instanceof HermesError ? e.code : "internal_error";
-      if (!e || !(e instanceof HermesError)) console.error(`[omni] turn ${turnId} failed: ${(e as Error)?.message}`);
+      errorCode = entry.cancelled ? "cancelled" : e instanceof HermesError || e instanceof AutoRefused ? e.code : "internal_error";
+      if (!e || !(e instanceof HermesError || e instanceof AutoRefused)) console.error(`[omni] turn ${turnId} failed: ${(e as Error)?.message}`);
       emit(threadId, turnId, { t: "result", ok: false, durationMs: 0, errorCode });
       // Silence past the idle limit: the run is still Hermes' — stop it. (A broken stream or
       // a refused request leaves nothing to stop.)

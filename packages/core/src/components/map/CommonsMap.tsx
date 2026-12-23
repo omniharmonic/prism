@@ -452,7 +452,7 @@ export function CommonsMap({ features, basemap, height = 460, onPick, onSelect, 
 
   if (webglFailed) {
     return (
-      <div data-testid={testId} data-map-fallback="true" style={{ height, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(128,128,128,0.3)", borderRadius: 12, background: "rgba(128,128,128,0.05)", textAlign: "center", padding: 24 }}>
+      <div data-testid={testId} data-map-fallback="true" style={{ height, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(128,128,128,0.3)", borderRadius: "var(--radius-lg)", background: "rgba(128,128,128,0.05)", textAlign: "center", padding: 24 }}>
         <div style={{ opacity: 0.7 }}>Map needs WebGL, which isn't available here. The list below still works.</div>
       </div>
     );
@@ -468,15 +468,15 @@ export function CommonsMap({ features, basemap, height = 460, onPick, onSelect, 
     else d.setMode(kind);
     setDrawMode(kind);
   };
-  const btn = (active: boolean): React.CSSProperties => ({ padding: "5px 9px", borderRadius: 7, border: "1px solid rgba(0,0,0,0.15)", background: active ? "#f59e0b" : "rgba(255,255,255,0.92)", color: active ? "#fff" : "#222", cursor: "pointer", font: "12px system-ui", fontWeight: 600 });
+  const btn = (active: boolean): React.CSSProperties => ({ padding: "5px 9px", borderRadius: "var(--radius-md)", border: "1px solid rgba(0,0,0,0.15)", background: active ? "#f59e0b" : "rgba(255,255,255,0.92)", color: active ? "#fff" : "#222", cursor: "pointer", font: "12px system-ui", fontWeight: 600 });
 
   return (
     <div style={{ position: "relative", height }}>
-      <div ref={containerRef} data-testid={testId} style={{ height: "100%", minHeight: 280, borderRadius: 12, overflow: "hidden", border: "1px solid rgba(128,128,128,0.3)" }} />
+      <div ref={containerRef} data-testid={testId} style={{ height: "100%", minHeight: 280, borderRadius: "var(--radius-lg)", overflow: "hidden", border: "1px solid rgba(128,128,128,0.3)" }} />
 
       {editable && !webglFailed && (
         <div style={{ position: "absolute", top: 10, left: 10, display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }} data-testid="map-draw-toolbar">
-          <div style={{ display: "flex", gap: 5, background: "rgba(255,255,255,0.85)", backdropFilter: "blur(6px)", padding: 5, borderRadius: 9 }}>
+          <div style={{ display: "flex", gap: 5, background: "rgba(255,255,255,0.85)", backdropFilter: "blur(6px)", padding: 5, borderRadius: "var(--radius-md)" }}>
             <button style={btn(drawMode === "Point")} onClick={() => startDraw("Point")} title="Draw a point">● Point</button>
             <button style={btn(drawMode === "LineString")} onClick={() => startDraw("LineString")} title="Draw a line">╱ Line</button>
             <button style={btn(drawMode === "Polygon")} onClick={() => startDraw("Polygon")} title="Draw a polygon">⬠ Polygon</button>
@@ -486,7 +486,7 @@ export function CommonsMap({ features, basemap, height = 460, onPick, onSelect, 
             <button style={btn(false)} onClick={() => { drawRef.current?.clear(); setDrawMode("none"); }} title="Clear geometry">✕ Clear</button>
           </div>
           {drawMode !== "none" && drawMode !== "Point" && (
-            <span style={{ fontSize: 11, color: "#222", background: "rgba(255,255,255,0.85)", padding: "3px 8px", borderRadius: 7 }}>
+            <span style={{ fontSize: "var(--text-xs)", color: "#222", background: "rgba(255,255,255,0.85)", padding: "3px 8px", borderRadius: "var(--radius-md)" }}>
               Click to add points · double-click or Finish to close
             </span>
           )}
@@ -494,9 +494,9 @@ export function CommonsMap({ features, basemap, height = 460, onPick, onSelect, 
       )}
       {showControls && (
         <>
-          <div style={{ position: "absolute", top: 10, left: 10, display: "flex", gap: 6, flexWrap: "wrap", background: "rgba(255,255,255,0.82)", backdropFilter: "blur(6px)", padding: "6px 8px", borderRadius: 10, maxWidth: "70%", fontFamily: "system-ui, sans-serif" }} data-testid="map-legend">
+          <div style={{ position: "absolute", top: 10, left: 10, display: "flex", gap: 6, flexWrap: "wrap", background: "rgba(255,255,255,0.82)", backdropFilter: "blur(6px)", padding: "6px 8px", borderRadius: "var(--radius-md)", maxWidth: "70%", fontFamily: "system-ui, sans-serif" }} data-testid="map-legend">
             {kindsPresent.map((k) => (
-              <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "#222" }}>
+              <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "var(--text-xs)", color: "#222" }}>
                 <span style={{ width: 10, height: 10, borderRadius: 3, background: kindColor(k) }} />
                 {k}
               </span>
@@ -507,7 +507,7 @@ export function CommonsMap({ features, basemap, height = 460, onPick, onSelect, 
             data-testid="basemap-switcher"
             value={current.id}
             onChange={(e) => switchBasemap(e.target.value)}
-            style={{ position: "absolute", bottom: 10, right: 10, padding: "5px 8px", borderRadius: 8, border: "1px solid rgba(0,0,0,0.15)", background: "rgba(255,255,255,0.9)", font: "12px system-ui", color: "#222" }}
+            style={{ position: "absolute", bottom: 10, right: 10, padding: "5px 8px", borderRadius: "var(--radius-md)", border: "1px solid rgba(0,0,0,0.15)", background: "rgba(255,255,255,0.9)", font: "12px system-ui", color: "#222" }}
           >
             {BASEMAPS.map((b) => (
               <option key={b.id} value={b.id}>

@@ -122,7 +122,13 @@ pub fn create_main_window<R: Runtime>(app: &mut App<R>) -> tauri::Result<Webview
             // is refused with no side effect.
             .on_new_window(|_url, _features| NewWindowResponse::Deny)
             .min_inner_size(800.0, 600.0)
-            .resizable(true);
+            .resizable(true)
+            // Tauri's native drop handler takes EVERY drag over the webview on macOS
+            // (WKWebView never sees it, the cursor shows a "+" copy badge), so the page's
+            // own drag and drop (moving notes and folders in the sidebar, block handles,
+            // tabs) never got a dragover or a drop. Off: the page handles drops itself,
+            // dropped files included (native/extras.ts reads them through the File API).
+            .disable_drag_drop_handler();
         builder = geometry::apply_saved(builder, state.settings_dir.as_deref());
     }
     #[cfg(mobile)]

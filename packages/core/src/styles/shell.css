@@ -87,8 +87,8 @@
 /* Header bar (NP-PG-06): labelled actions stay one quiet row. */
 .tabbar-labelled {
   position: relative; display: inline-flex; align-items: center; gap: 6px;
-  height: var(--control-h-sm); padding: 0 10px; border-radius: 8px; flex-shrink: 0;
-  font-size: 12.5px; font-weight: 500; color: var(--text-secondary);
+  height: var(--control-h-sm); padding: 0 10px; border-radius: var(--control-radius); flex-shrink: 0;
+  font-size: var(--text-sm); font-weight: 500; color: var(--text-secondary);
 }
 .tabbar-labelled:hover { color: var(--text-primary); }
 .tabbar-activity-dot {
@@ -97,7 +97,7 @@
 }
 
 /* The breadcrumb in the bar (NP-PG-06): the active tab leads with its ancestors. */
-.tabbar-crumbs { flex: 0 0 auto; gap: 2px; font-size: 12.5px; }
+.tabbar-crumbs { flex: 0 0 auto; gap: 2px; font-size: var(--text-sm); }
 .tabbar-crumbs .page-crumb { max-width: 132px; }
 .tabbar-crumbs[data-room="narrow"] .page-crumb { max-width: 96px; }
 /* The phone bar: two equal sides around the title, so the title is centred in the bar whatever
@@ -118,7 +118,7 @@
   display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 100%;
   font-size: var(--text-sm); font-weight: 550; color: var(--text-primary); text-align: center;
 }
-button.tabbar-phone-title { min-height: 44px; padding: 0 6px; border-radius: 8px; }
+button.tabbar-phone-title { min-height: 44px; padding: 0 6px; border-radius: var(--control-radius); }
 
 /* Collapsed-sidebar peek (NP-SB-12): a thin hover strip on the left edge
    reveals the sidebar as a floating overlay; it leaves on mouse-out or Esc. */
@@ -128,7 +128,7 @@ button.tabbar-phone-title { min-height: 44px; padding: 0 6px; border-radius: 8px
 /* Keyboard entry to the peek: invisible until focused. */
 .sidebar-peek-trigger {
   position: absolute; top: 8px; left: 8px; z-index: 42; white-space: nowrap;
-  padding: 6px 10px; border-radius: 6px; font-size: 12px;
+  padding: 6px 10px; border-radius: var(--radius-sm); font-size: var(--text-caption);
   background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--glass-border);
   opacity: 0; pointer-events: none;
 }
@@ -176,9 +176,9 @@ html[data-page-width="wide"] #workspace-document:not([data-page-full="true"]) { 
 
 /* One-action New page with the type chooser beside it (NP-SB-13). */
 .workspace-new-page-row { display: flex; gap: 1px; }
-.workspace-new-page-row .workspace-new-page { flex: 1; min-width: 0; border-radius: 7px 0 0 7px; }
+.workspace-new-page-row .workspace-new-page { flex: 1; min-width: 0; border-radius: var(--control-radius) 0 0 var(--control-radius); }
 .workspace-new-page-more {
-  display: grid; place-items: center; width: 34px; min-height: var(--control-h-lg); border: 0; border-radius: 0 7px 7px 0;
+  display: grid; place-items: center; width: 34px; min-height: var(--control-h-lg); border: 0; border-radius: 0 var(--control-radius) var(--control-radius) 0;
   background: var(--action-bg); color: var(--action-fg);
 }
 .workspace-new-page-more:hover { background: var(--action-hover); }
@@ -188,7 +188,7 @@ html[data-page-width="wide"] #workspace-document:not([data-page-full="true"]) { 
 
 /* NP-OF-05: a newer version arrived while the reader was in the page. */
 .remote-update-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 6px 16px; font-size: var(--text-xs); color: var(--text-secondary); background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); }
-.remote-update-bar button { min-height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--glass-border); color: var(--text-secondary); }
+.remote-update-bar button { min-height: var(--control-h-sm); padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--glass-border); color: var(--text-secondary); }
 .remote-update-bar .remote-update-primary { background: var(--action-bg, var(--color-accent)); border-color: var(--action-bg, var(--color-accent)); color: #fff; font-weight: 600; }
 @media (max-width: 767px) { .remote-update-bar button { min-height: 44px; } }
 
@@ -213,7 +213,8 @@ html[data-page-width="wide"] #workspace-document:not([data-page-full="true"]) { 
    one — a caption, not a band that pushes the page down. */
 .offline-copy-notice { padding: 6px 16px 0; background: transparent; border-bottom: 0; color: var(--text-muted); }
 
-.workspace-trash-target { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; padding:8px 10px; border-radius:8px; color:var(--text-secondary); font-size:var(--text-base); text-align:left; transition:background var(--motion-fast,120ms),color var(--motion-fast,120ms); }
+.workspace-trash-target { display:flex; align-items:center; gap:10px; width:100%; min-height:var(--workspace-control-height); padding:0 10px; border-radius:var(--control-radius); color:var(--text-secondary); font-size:var(--text-base); text-align:left; transition:background var(--motion-fast,var(--motion-fast)),color var(--motion-fast,var(--motion-fast)); }
+.workspace-trash-target > svg { color:var(--text-muted); flex-shrink:0; }
 .workspace-trash-target:hover { background:var(--glass-hover); }
 .workspace-trash-target[data-drop-over] { background:var(--glass-active); color:var(--text-primary); outline:2px solid var(--color-accent); outline-offset:-2px; }
 @media (prefers-reduced-motion:reduce) { .workspace-trash-target { transition:none; } }
@@ -228,7 +229,7 @@ html[data-pointer-focus="true"] .prism-workspace-shell button:focus-visible {
 @media screen and (max-width: 767px), screen and (hover: none) and (pointer: coarse) {
   /* Paint a compact pill inside the full 44px native select hit area. */
   html .prism-compact-select { display: inline-flex; position: relative; align-items: center; isolation: isolate; }
-  html .prism-compact-select::before { content: ""; position: absolute; inset: 6px 0; border: 1px solid var(--control-border); border-radius: 9px; background: var(--bg-surface); z-index: -1; pointer-events: none; }
+  html .prism-compact-select::before { content: ""; position: absolute; inset: 6px 0; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-surface); z-index: -1; pointer-events: none; }
   html .prism-compact-select::after { content: ""; position: absolute; right: 10px; width: 5px; height: 5px; border-right: 1.5px solid var(--text-secondary); border-bottom: 1.5px solid var(--text-secondary); transform: translateY(-2px) rotate(45deg); pointer-events: none; }
   html .prism-compact-select select { appearance: none; -webkit-appearance: none; min-height: 44px !important; height: 44px; padding: 0 26px 0 10px !important; background: transparent !important; border: 0 !important; margin: 0; line-height: normal; }
 }
@@ -247,10 +248,11 @@ html[data-pointer-focus="true"] .prism-workspace-shell button:focus-visible {
 .workspace-startup {
   position: fixed; inset: 0; z-index: 10000;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 20px; padding: 32px; text-align: center;
+  /* The boot screen in index.html, continued: same mark, gap and line, so the hand-over does not move. */
+  gap: 14px; padding: 32px; text-align: center; font-size: 13px;
   color: var(--text-secondary); background: var(--bg-base);
 }
-.workspace-startup > svg { width: 48px; height: 48px; }
+.workspace-startup > svg { width: 44px; height: 47px; }
 /* The mark forming and unforming, for a moment of waiting: the outline is drawn, then the two
    golden-ratio cuts, then the three inside them; it rests whole, and each line runs on out the
    way it came. One 3.6 s cycle that starts and ends on nothing, so it loops without a seam.
@@ -267,9 +269,60 @@ html[data-pointer-focus="true"] .prism-workspace-shell button:focus-visible {
 :root.reduce-motion .prism-mark-loop path { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
 .workspace-startup-actions button { min-height: 44px; padding: 8px 16px; color: var(--text-accent); }
 
-/* The full tree stays in memory. Only offscreen row painting is culled; data
-   and expansion are complete before startup releases the workspace. */
+/* The full tree stays in memory; a long one mounts only the rows near the screen
+   (useRowWindow), and painting of those still offscreen is culled. */
 .workspace-mobile-drawer .page-tree-row {
   content-visibility: auto;
   contain-intrinsic-size: auto 44px;
 }
+
+/* ── Loading ──
+   Placeholders stand where the content will be, and wait 180 ms before they show: a quick answer has
+   no loading state to flash. The pulse is opacity only; with reduced motion the bars hold still. */
+.prism-skeleton { border-radius: var(--radius-xs); background: var(--skeleton); animation: prism-skeleton-pulse 1.6s ease-in-out infinite; }
+@keyframes prism-skeleton-pulse { 50% { opacity: .5; } }
+.prism-loading { animation: prism-fade-in var(--motion-slow) ease-out 180ms both; }
+.prism-loading-row { display: flex; align-items: center; gap: 10px; min-height: var(--control-h-md); }
+.prism-page-skeleton { padding: 64px clamp(24px, 4vw, 60px) 0; }
+.prism-page-skeleton > div { display: flex; flex-direction: column; gap: 14px; max-width: var(--content-measure); margin: 0 auto; }
+.prism-page-skeleton .prism-page-skeleton-title { margin-bottom: 18px; border-radius: var(--radius-sm); }
+@media (max-width: 767px) { .prism-page-skeleton { padding: 48px 20px 0; } }
+@media (prefers-reduced-motion: reduce) { .prism-skeleton { animation: none; } }
+:root.reduce-motion .prism-skeleton { animation: none; }
+
+/* A tab: the title is centred in it at rest. The close button lies over its right edge and shows on
+   hover or focus with the tab's own background under it, so no empty slot is kept and nothing moves. */
+.tabbar-tab { position: relative; }
+.tabbar-tab-close {
+  position: absolute; right: 4px; top: 50%; width: 20px; height: 20px; margin-top: -10px;
+  border-radius: var(--radius-xs); color: var(--text-secondary); opacity: 0;
+  background: var(--surface-active); box-shadow: -8px 0 6px -2px var(--surface-active);
+}
+.tabbar-tab:hover .tabbar-tab-close, .tabbar-tab:focus-within .tabbar-tab-close { opacity: 1; }
+.tabbar-tab-close:hover { color: var(--text-primary); background: var(--glass-border-strong); }
+@media (hover: none) { .tabbar-tab { padding-right: 28px !important; } .tabbar-tab-close { opacity: 1; box-shadow: none; background: transparent; } }
+
+/* A tab: the title is centred in it at rest. The close button lies over its right edge and shows on
+   hover or focus with the tab's own background under it, so no empty slot is kept and nothing moves. */
+.tabbar-tab { position: relative; }
+.tabbar-tab-close {
+  position: absolute; right: 4px; top: 50%; width: 20px; height: 20px; margin-top: -10px;
+  color: var(--text-secondary); opacity: 0;
+}
+.tabbar-tab { --tab-fill: #252629; }
+.tabbar-tab:has([aria-current="page"]) { --tab-fill: #2e2f32; }
+html.light .tabbar-tab { --tab-fill: var(--surface-hover); }
+html.light .tabbar-tab:has([aria-current="page"]) { --tab-fill: var(--surface-active); }
+.interactive.tabbar-tab-close { border-radius: var(--radius-xs); background: var(--tab-fill); box-shadow: -8px 0 6px -2px var(--tab-fill); }
+.tabbar-tab:hover .tabbar-tab-close, .tabbar-tab-close:focus-visible { opacity: 1; }
+.interactive.tabbar-tab-close:hover { color: var(--text-primary); background: var(--glass-border-strong); }
+@media (hover: none) { .tabbar-tab { padding-right: 28px !important; } .tabbar-tab-close { opacity: 1; } }
+
+/* The lists under a project page. Titles start on the text column; a row's hover reaches 8 px past it. */
+.project-section-list { list-style: none; margin: 0 -8px; padding: 0; }
+.project-section-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--control-h-lg); padding: 4px 8px; text-align: left; color: var(--text-primary); font-size: var(--text-base); }
+.project-section-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-section-meta { flex-shrink: 0; color: var(--text-secondary); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.project-section-empty { color: var(--text-secondary); font-size: var(--text-base); }
+@media (pointer: coarse) { .project-section-row { min-height: var(--touch-target); } }
+.db-loading { padding: 8px 10px; }

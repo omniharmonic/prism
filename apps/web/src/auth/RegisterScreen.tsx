@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchInvite, register } from "../config";
+import { AuthCard, AuthSubmit } from "./AuthCard";
 
 /**
  * Accept-invite / create-account screen, reached via the emailed invite link
@@ -45,79 +46,49 @@ export function RegisterScreen({ token }: { token: string }) {
     }
   }
 
-  const field: React.CSSProperties = {
-    width: "100%",
-    padding: "10px 12px",
-    borderRadius: 8,
-    border: "1px solid var(--glass-border, rgba(255,255,255,0.12))",
-    background: "var(--glass, rgba(255,255,255,0.04))",
-    color: "var(--text-primary, rgba(255,255,255,0.92))",
-    fontSize: 14,
-    outline: "none",
-    boxSizing: "border-box",
-  };
-
   return (
-    <div role="main" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <form
-        onSubmit={submit}
-        className="glass-elevated"
-        style={{ width: "100%", maxWidth: 400, padding: 28, borderRadius: 16, display: "flex", flexDirection: "column", gap: 14 }}
-      >
+    <AuthCard onSubmit={submit}>
         {loading ? (
-          <p style={{ fontSize: 14, color: "var(--text-muted)" }}>Checking your invite…</p>
+          <p role="status" className="auth-note prism-loading">Checking your invite…</p>
         ) : !email ? (
           <div>
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>This invite isn't valid</h1>
-            <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--text-muted, #888)" }}>
+            <h1>This invite isn't valid</h1>
+            <p className="auth-lede">
               It may have expired or already been used. Ask for a fresh invite.
             </p>
           </div>
         ) : (
           <>
             <div>
-              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>Create your Prism account</h1>
-              <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-muted, #888)" }}>
+              <h1>Create your Prism account</h1>
+              <p className="auth-lede">
                 for <strong>{email}</strong>
               </p>
             </div>
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+            <label className="auth-label">
               Your name
-              <input style={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" autoComplete="name" required />
+              <input className="auth-field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" autoComplete="name" required />
             </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+            <label className="auth-label">
               Password (10+ characters)
-              <input style={field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+              <input className="auth-field" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
             </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+            <label className="auth-label">
               Confirm password
-              <input style={field} type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
+              <input className="auth-field" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
             </label>
 
-            {status === "error" && <div style={{ fontSize: 13, color: "var(--color-danger, #EB5757)" }}>{error}</div>}
+            {status === "error" && <p role="alert" className="auth-error">{error}</p>}
 
-            <button
-              type="submit"
+            <AuthSubmit
+              busy={status === "working"}
               disabled={status === "working" || !name.trim() || password.length < 10}
-              style={{
-                marginTop: 4,
-                padding: "11px 16px",
-                borderRadius: 8,
-                border: "none",
-                background: "var(--color-accent, #6366f1)",
-                color: "white",
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: "pointer",
-                opacity: status === "working" || !name.trim() || password.length < 10 ? 0.6 : 1,
-              }}
             >
               {status === "working" ? "Creating…" : "Create account"}
-            </button>
+            </AuthSubmit>
           </>
         )}
-      </form>
-    </div>
+    </AuthCard>
   );
 }

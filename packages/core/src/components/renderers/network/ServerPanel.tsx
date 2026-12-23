@@ -415,7 +415,7 @@ function IntegrationRow({
           display: "flex",
           alignItems: "center",
           gap: 8,
-          fontSize: 12.5,
+          fontSize: "var(--text-sm)",
         }}
       >
         <input
@@ -455,9 +455,9 @@ function IntegrationRow({
                 flex: 1,
                 minWidth: 0,
                 height: 32,
-                borderRadius: 6,
+                borderRadius: "var(--radius-sm)",
                 padding: "0 8px",
-                fontSize: 13,
+                fontSize: "var(--text-sm)",
                 background: "var(--glass)",
                 border: "1px solid var(--glass-border)",
                 color: "var(--text-primary)",
@@ -503,7 +503,7 @@ function IntegrationRow({
               disabled={busy !== null || !available}
               title="Read the certificate the local Bridge presents (no password is sent)"
             >
-              <Search size={13} /> {busy === "detect" ? "Detecting…" : "Detect"}
+              <Search size={14} /> {busy === "detect" ? "Detecting…" : "Detect"}
             </Button>
           )}
         </div>
@@ -511,7 +511,7 @@ function IntegrationRow({
           <p
             style={{
               color: "var(--text-secondary)",
-              fontSize: 11.5,
+              fontSize: "var(--text-caption)",
               margin: "3px 0 0",
             }}
           >
@@ -523,9 +523,9 @@ function IntegrationRow({
             style={{
               marginTop: 6,
               padding: "8px 10px",
-              borderRadius: 6,
+              borderRadius: "var(--radius-sm)",
               border: "1px solid var(--color-warning)",
-              fontSize: 11.5,
+              fontSize: "var(--text-caption)",
               color: "var(--text-primary)",
             }}
           >
@@ -538,7 +538,7 @@ function IntegrationRow({
                 marginBottom: 4,
               }}
             >
-              <AlertTriangle size={13} color="var(--color-warning)" /> Confirm
+              <AlertTriangle size={14} color="var(--color-warning)" /> Confirm
               this is your Bridge
             </div>
             <div
@@ -704,7 +704,7 @@ function IntegrationRow({
                     padding: 0,
                     cursor: "pointer",
                     color: "var(--text-secondary)",
-                    fontSize: 12,
+                    fontSize: "var(--text-caption)",
                   }}
                 >
                   {showAdvanced ? (
@@ -723,7 +723,7 @@ function IntegrationRow({
               onClick={() => void save()}
               disabled={!canSave || busy !== null}
             >
-              <Save size={13} />{" "}
+              <Save size={14} />{" "}
               {busy === "save" ? "Saving…" : "Save credentials"}
             </Button>
             {configured && SYNCABLE.has(kind) && !!sharing.syncIntegration && (
@@ -732,7 +732,7 @@ function IntegrationRow({
                 onClick={() => void sync()}
                 disabled={busy !== null || !available}
               >
-                <RefreshCw size={13} />{" "}
+                <RefreshCw size={14} />{" "}
                 {busy === "sync" ? "Syncing…" : "Sync now"}
               </Button>
             )}
@@ -742,14 +742,14 @@ function IntegrationRow({
                 onClick={() => void remove()}
                 disabled={busy !== null || !available}
               >
-                <Trash2 size={13} /> Remove
+                <Trash2 size={14} /> Remove
               </Button>
             )}
           </div>
           <p
             style={{
               color: "var(--text-secondary)",
-              fontSize: 11.5,
+              fontSize: "var(--text-caption)",
               margin: "8px 0 0",
             }}
           >
@@ -1054,21 +1054,21 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
 
   if (!sharing?.getServerInfo && !sharing?.getIntegrationStatus) {
     return (
-      <p style={{ color: "var(--text-secondary)", fontSize: 13 }}>
+      <p style={{ color: "var(--text-secondary)", fontSize: "var(--text-sm)" }}>
         Server settings aren't available here (server owner only).
       </p>
     );
   }
 
   const labelStyle = {
-    fontSize: 12,
+    fontSize: "var(--text-caption)",
     fontWeight: 600,
     color: "var(--text-secondary)",
     marginBottom: 6,
   } as const;
   const cardStyle = {
     border: "1px solid var(--glass-border)",
-    borderRadius: 12,
+    borderRadius: "var(--radius-lg)",
     padding: 20,
     marginBottom: 20,
     background: "var(--bg-surface)",
@@ -1078,7 +1078,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
     justifyContent: "space-between",
     gap: 12,
     padding: "5px 0",
-    fontSize: 13,
+    fontSize: "var(--text-sm)",
     borderBottom: "1px solid var(--glass-border)",
   } as const;
 
@@ -1103,7 +1103,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
             gap: 8,
             alignItems: "center",
             color: "var(--text-primary)",
-            fontSize: 13,
+            fontSize: "var(--text-sm)",
           }}
         >
           <CheckCircle2 size={14} /> {notice}
@@ -1235,7 +1235,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
               <p
                 style={{
                   color: "var(--text-primary)",
-                  fontSize: 12,
+                  fontSize: "var(--text-caption)",
                   marginTop: 8,
                 }}
               >
@@ -1284,7 +1284,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                       <span>
                         {w.name}{" "}
                         <span
-                          style={{ color: "var(--text-muted)", fontSize: 11 }}
+                          style={{ color: "var(--text-muted)", fontSize: "var(--text-xs)" }}
                         >
                           ({w.kind})
                         </span>
@@ -1297,7 +1297,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                         }}
                       >
                         <span
-                          style={{ color: "var(--text-muted)", fontSize: 12 }}
+                          style={{ color: "var(--text-muted)", fontSize: "var(--text-caption)" }}
                         >
                           {ago(w.lastSuccessAt)}
                         </span>
@@ -1316,7 +1316,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                     </div>
                     {w.lastError && w.failureStreak > 0 && (
                       <span
-                        style={{ color: "var(--text-primary)", fontSize: 12 }}
+                        style={{ color: "var(--text-primary)", fontSize: "var(--text-caption)" }}
                       >
                         {w.failureStreak} failure(s) in a row: {w.lastError}
                       </span>
@@ -1327,7 +1327,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                 <p
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 12,
+                    fontSize: "var(--text-caption)",
                     margin: 0,
                   }}
                 >
@@ -1463,7 +1463,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
               <p
                 style={{
                   color: "var(--text-secondary)",
-                  fontSize: 12,
+                  fontSize: "var(--text-caption)",
                   margin: "0 0 8px",
                 }}
               >
@@ -1482,14 +1482,14 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                 >
                   <span>
                     {t.email}{" "}
-                    <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                    <span style={{ color: "var(--text-muted)", fontSize: "var(--text-xs)" }}>
                       · {t.vaultLabel} · {t.scope}
                     </span>
                   </span>
                   <span
                     style={{ display: "flex", gap: 8, alignItems: "center" }}
                   >
-                    <span style={{ color: "var(--text-muted)", fontSize: 12 }}>
+                    <span style={{ color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
                       created {fmtDate(new Date(t.createdAt))} ·
                       expires {fmtDate(new Date(t.expiresAt))}
                     </span>
@@ -1553,12 +1553,12 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                           display: "inline-flex",
                         }}
                       >
-                        <KeyRound size={13} />
+                        <KeyRound size={14} />
                       </button>
                     )}
                     {tk.expiresAt && (
                       <span
-                        style={{ color: "var(--text-muted)", fontSize: 12 }}
+                        style={{ color: "var(--text-muted)", fontSize: "var(--text-caption)" }}
                       >
                         {fmtDate(new Date(tk.expiresAt))}
                       </span>
@@ -1597,7 +1597,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                         onClick={() => void rotateToken(tk.id, tk.vault)}
                         disabled={!newToken.trim() || busy === `token:${tk.id}`}
                       >
-                        <Save size={13} />{" "}
+                        <Save size={14} />{" "}
                         {busy === `token:${tk.id}` ? "Checking…" : "Replace"}
                       </Button>
                     </div>
@@ -1610,7 +1610,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                 <p
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 12,
+                    fontSize: "var(--text-caption)",
                     marginTop: 8,
                   }}
                 >
@@ -1636,7 +1636,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                 marginBottom: 10,
               }}
             >
-              <Radio size={15} />
+              <Radio size={16} />
               <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>
                 Cloudflare tunnel
               </h2>
@@ -1650,7 +1650,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                 ))}
             </div>
             {t?.hostname && (
-              <div style={{ fontSize: 13, marginBottom: 4 }}>
+              <div style={{ fontSize: "var(--text-sm)", marginBottom: 4 }}>
                 <Globe
                   size={12}
                   style={{ marginRight: 6, verticalAlign: "middle" }}
@@ -1659,7 +1659,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                   href={`https://${t.hostname}`}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ color: "var(--accent)" }}
+                  style={{ color: "var(--color-accent)" }}
                 >
                   {t.hostname}
                 </a>
@@ -1669,7 +1669,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
               <p
                 style={{
                   color: "var(--text-secondary)",
-                  fontSize: 12,
+                  fontSize: "var(--text-caption)",
                   margin: "4px 0",
                 }}
               >
@@ -1681,7 +1681,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                 <p
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 12,
+                    fontSize: "var(--text-caption)",
                     margin: "4px 0 10px",
                   }}
                 >
@@ -1692,7 +1692,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                     onClick={() => void tunnel("restart")}
                     disabled={busy === "tunnel:restart"}
                   >
-                    <RefreshCw size={13} /> Restart
+                    <RefreshCw size={14} /> Restart
                   </Button>
                   {tunnelOnline ? (
                     <Button
@@ -1700,14 +1700,14 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                       onClick={() => void tunnel("stop")}
                       disabled={busy === "tunnel:stop"}
                     >
-                      <Square size={13} /> Stop
+                      <Square size={14} /> Stop
                     </Button>
                   ) : (
                     <Button
                       onClick={() => void tunnel("start")}
                       disabled={busy === "tunnel:start"}
                     >
-                      <Play size={13} /> Start
+                      <Play size={14} /> Start
                     </Button>
                   )}
                 </div>
@@ -1717,11 +1717,11 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                     gap: 6,
                     alignItems: "center",
                     color: "var(--text-primary)",
-                    fontSize: 11.5,
+                    fontSize: "var(--text-caption)",
                     margin: "10px 0 0",
                   }}
                 >
-                  <AlertTriangle size={13} /> Stopping the tunnel takes the
+                  <AlertTriangle size={14} /> Stopping the tunnel takes the
                   public site offline for everyone.
                 </p>
               </>
@@ -1736,7 +1736,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                 <p
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 12,
+                    fontSize: "var(--text-caption)",
                     margin: 0,
                   }}
                 >
@@ -1749,7 +1749,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                   <p
                     style={{
                       color: "var(--text-secondary)",
-                      fontSize: 12,
+                      fontSize: "var(--text-caption)",
                       margin: "0 0 10px",
                     }}
                   >
@@ -1762,7 +1762,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                     <div style={{ marginBottom: 10 }}>
                       <div
                         style={{
-                          fontSize: 11.5,
+                          fontSize: "var(--text-caption)",
                           color: "var(--text-muted)",
                           marginBottom: 4,
                         }}
@@ -1771,9 +1771,9 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                       </div>
                       <pre
                         style={{
-                          fontSize: 11.5,
+                          fontSize: "var(--text-caption)",
                           background: "var(--glass-active)",
-                          borderRadius: 6,
+                          borderRadius: "var(--radius-sm)",
                           padding: "8px 10px",
                           overflowX: "auto",
                           margin: 0,
@@ -1787,7 +1787,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                     onClick={() => void applyIngress()}
                     disabled={busy === "ingress"}
                   >
-                    <Radio size={13} /> 2. Add ingress rules &amp; restart
+                    <Radio size={14} /> 2. Add ingress rules &amp; restart
                     tunnel
                   </Button>
                   <p
@@ -1796,11 +1796,11 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                       gap: 6,
                       alignItems: "center",
                       color: "var(--text-primary)",
-                      fontSize: 11.5,
+                      fontSize: "var(--text-caption)",
                       margin: "10px 0 0",
                     }}
                   >
-                    <AlertTriangle size={13} /> Restarts the tunnel (brief
+                    <AlertTriangle size={14} /> Restarts the tunnel (brief
                     blip). Auto-rolls-back if it doesn't come back online.
                   </p>
                 </>
@@ -1814,7 +1814,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
             <p
               style={{
                 color: "var(--text-secondary)",
-                fontSize: 12,
+                fontSize: "var(--text-caption)",
                 margin: "0 0 12px",
               }}
             >
@@ -1844,7 +1844,7 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                         marginBottom: 4,
                       }}
                     >
-                      <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      <span style={{ fontSize: "var(--text-sm)", fontWeight: 600 }}>
                         {f.label}
                       </span>
                     </div>
@@ -1866,13 +1866,13 @@ function ScopedServerPanel({ sharing }: { sharing: CollabSharing | null }) {
                         onClick={() => void saveConfig(f.key)}
                         disabled={!dirty || busy === f.key}
                       >
-                        <Save size={13} /> Save
+                        <Save size={14} /> Save
                       </Button>
                     </div>
                     <p
                       style={{
                         color: "var(--text-secondary)",
-                        fontSize: 11.5,
+                        fontSize: "var(--text-caption)",
                         margin: "4px 0 0",
                       }}
                     >

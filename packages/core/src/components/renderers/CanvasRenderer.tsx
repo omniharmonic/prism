@@ -238,23 +238,23 @@ export default function CanvasRenderer({ note, readOnly }: RendererProps) {
 
           <button
             onClick={() => { setShowDrawer(!showDrawer);closeCardList(); }}
-            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
+            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: showDrawer ? "var(--color-accent)" : "var(--text-secondary)" }}
             title="Note drawer"
             aria-expanded={showDrawer}
             data-canvas-primary="true"
           >
-            {showDrawer ? <PanelLeftClose size={13} /> : <PanelLeftOpen size={13} />}
+            {showDrawer ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
             Add notes
           </button>
           <button
             onClick={toggleLinks}
-            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
+            className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
             style={{ color: showLinks ? "var(--color-accent)" : "var(--text-secondary)" }}
             title={showLinks ? "Hide existing links" : "Show existing links"}
             aria-pressed={showLinks}
           >
-            {showLinks ? <Link2Off size={13} /> : <Link2 size={13} />}
+            {showLinks ? <Link2Off size={14} /> : <Link2 size={14} />}
             {showLinks ? "Hide links" : "Show links"}
           </button>
           <label className="prism-canvas-copy flex min-h-control items-center gap-2 px-3 py-1.5 cursor-pointer" style={{ color: "var(--text-muted)" }}>
@@ -270,7 +270,7 @@ export default function CanvasRenderer({ note, readOnly }: RendererProps) {
           {selectedNoteId && (
             <button
               onClick={handleOpenSelected}
-              className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-lg transition-colors"
+              className="focus-ring flex min-h-control items-center gap-2 px-3 py-1.5 rounded-control transition-colors"
               style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
             >
               <ExternalLink size={11} />
@@ -287,7 +287,7 @@ export default function CanvasRenderer({ note, readOnly }: RendererProps) {
         </span>
       </div>
 
-      {saveError && <p role="alert" className="px-3 py-2 text-xs">{saveError} <button type="button" className="focus-ring min-h-control rounded-lg border border-[var(--glass-border)] px-3" onClick={saveNow}>Retry canvas save</button></p>}
+      {saveError && <p role="alert" className="px-3 py-2 text-xs">{saveError} <button type="button" className="focus-ring min-h-control rounded-control border border-[var(--glass-border)] px-3" onClick={saveNow}>Retry canvas save</button></p>}
       {relations.status}
       {access.error && <p role="alert" className="px-4 py-2 text-sm">{access.error}</p>}
       <div className="prism-canvas-body relative flex-1 flex min-h-0">

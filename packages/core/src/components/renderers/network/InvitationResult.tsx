@@ -70,7 +70,7 @@ export function InvitationResult({
             readOnly
             value={result.inviteUrl}
             onFocus={(event) => event.currentTarget.select()}
-            className="focus-ring min-h-control w-full min-w-0 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
+            className="focus-ring min-h-control w-full min-w-0 rounded-control border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm"
           />
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button

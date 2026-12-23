@@ -1,18 +1,17 @@
-import { PrismMark } from "@prism/core/shell";
+import { AuthCard } from "./AuthCard";
 import { useEffect } from "react";
 import { startNativeSignIn, getHost, SESSION_ENDED_KEY } from "../transport";
 import { takeSignOutNotice, takeAccountDeletedNotice } from "../config";
 
 /** Keep native credential/network waits visible instead of a frozen boot label. */
 export function NativeStartupScreen({ phase }: { phase: "credentials" | "connecting" }) {
-  return <div role="main" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-    <div className="workspace-auth-card" style={{ width: "100%", maxWidth: 400, padding: 28, borderRadius: 16 }}>
-      <PrismMark width={72} height={48} decorative />
-      <h1 style={{ margin: "16px 0 8px", fontSize: 22, fontWeight: 600 }}>Opening your workspace</h1>
-      <p role="status" style={{ fontSize: 14, color: "var(--text-secondary)" }}>{phase === "credentials" ? "Checking your saved sign-in…" : "Connecting to your Prism server…"}</p>
-      {phase === "credentials" && <p style={{ marginTop: 12, fontSize: 13, color: "var(--text-muted)", lineHeight: 1.6 }}>If your device shows a security prompt for Prism, respond there to continue.</p>}
+  return <AuthCard>
+    <div>
+      <h1>Opening your workspace</h1>
+      <p role="status" className="auth-lede">{phase === "credentials" ? "Checking your saved sign-in…" : "Connecting to your Prism server…"}</p>
+      {phase === "credentials" && <p className="auth-note" style={{ marginTop: 12 }}>If your device shows a security prompt for Prism, respond there to continue.</p>}
     </div>
-  </div>;
+  </AuthCard>;
 }
 
 /**
@@ -46,41 +45,25 @@ export function NativeSignInScreen({ notice }: { notice?: string }) {
 
   const hasHost = !!getHost();
   return (
-    <div role="main" style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <div
-        className="workspace-auth-card"
-        style={{ width: "100%", maxWidth: 400, padding: 28, borderRadius: 16, display: "flex", flexDirection: "column", gap: 14 }}
-      >
-        <PrismMark width={72} height={48} decorative />
+    <AuthCard>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>Sign in to Prism</h1>
-          <p style={{ margin: "6px 0 0", fontSize: 13, opacity: 0.65 }}>
+          <h1>Sign in to Prism</h1>
+          <p className="auth-lede">
             {accountDeleted ? "Your account was deleted." : signedOutUnreached ? "Signed out on this device. The server could not be reached, so this session may still be listed there until it expires — sign in and check Settings → Account when you are back online." : notice ?? (sessionEnded ? "This device was signed out by the server. Sign in again to continue." : "You'll sign in with your browser, then come straight back.")}
           </p>
         </div>
         <button
           onClick={() => startNativeSignIn()}
           disabled={!hasHost}
-          style={{
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "none",
-            cursor: hasHost ? "pointer" : "default",
-            fontSize: 14,
-            fontWeight: 600,
-            background: "var(--action-bg)",
-            color: "var(--action-fg)",
-            opacity: hasHost ? 1 : 0.6,
-          }}
+          className="auth-submit"
         >
           Sign in
         </button>
         {!hasHost && (
-          <p style={{ margin: 0, fontSize: 12, opacity: 0.6 }}>
+          <p className="auth-note">
             This build expects to run inside the Prism app (no native host was found).
           </p>
         )}
-      </div>
-    </div>
+    </AuthCard>
   );
 }

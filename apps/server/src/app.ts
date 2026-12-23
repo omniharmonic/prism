@@ -16,6 +16,7 @@ import { vault } from "./parachute";
 import { auth } from "./routes/auth";
 import { api } from "./routes/api";
 import { vaults } from "./routes/vaults";
+import { cleanup } from "./routes/cleanup";
 import { acl } from "./routes/acl";
 import { rag } from "./routes/rag";
 import { publish } from "./routes/publish";
@@ -233,6 +234,8 @@ export function createApp(): Hono {
   // Owner-only vault registry — mounted BEFORE the gateway so /api/vaults is not
   // proxied to the vault by the owner short-circuit inside `api`.
   app.route("/api", vaults);
+  // Vault clean-up settings — server owner only; before the gateway for the same reason.
+  app.route("/api/cleanup", cleanup);
   // Commons governance (note-native) — mounted BEFORE the gateway so
   // /api/governance/* is handled here, not proxied to the vault. Member-authed
   // in-handler; inert until an owner enables governance.

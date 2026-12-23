@@ -98,7 +98,42 @@ def all_people(include_links=False):
         if len(notes) < 200:
             break
         offset += 200
+    if include_links:
+        for n in out:
+            complete_links(n)
     return out
+
+
+def complete_links(n):
+    """Give a note its links flat and complete ([{sourceId, targetId, relationship}]).
+
+    Parachute 0.7 answers that way. 0.9 groups them and cuts them to a few, so they are
+    read again in slices: a merge must never drop the links it was not shown.
+    """
+    if not isinstance(n.get("links"), dict):
+        return n
+    seen, nid = {}, n["id"]
+    for direction in ("out", "in"):
+        offset = 0
+        while True:
+            q = {"include_content": "false", "include_metadata": "false",
+                 "include_links": json.dumps({"direction": direction, "limit": 100, "offset": offset})}
+            page = req("GET", f"/notes/{urllib.parse.quote(nid, safe='')}?{urllib.parse.urlencode(q)}")["links"]
+            for i in page["items"]:
+                if "id" not in i:
+                    continue  # a link out of the vault
+                s, t = (nid, i["id"]) if direction == "out" else (i["id"], nid)
+                seen.setdefault((s, t, i["relationship"]), {"sourceId": s, "targetId": t, "relationship": i["relationship"]})
+            nxt = page.get("next_offset")
+            if nxt is None:
+                if page.get("more"):
+                    sys.exit(f"links of {nid}: the vault did not list them all")
+                break
+            if nxt <= offset:
+                sys.exit(f"links of {nid}: the vault's paging did not advance")
+            offset = nxt
+    n["links"] = list(seen.values())
+    return n
 
 
 def norm_name(s):
@@ -213,7 +248,7 @@ def fetch_note(nid):
 
 def fetch_full(nid):
     """Full note including links — used when applying swarm verdicts."""
-    return req("GET", f"/notes/{urllib.parse.quote(nid, safe='')}?include_links=true")
+    return complete_links(req("GET", f"/notes/{urllib.parse.quote(nid, safe='')}?include_links=true"))
 
 
 def apply_fuzzy(path, min_conf):

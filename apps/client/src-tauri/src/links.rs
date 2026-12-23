@@ -33,6 +33,14 @@
 //! sign-in reload; past that it is dropped. Delivery is a DOM handoff
 //! (`__PRISM_SHELL__.openLink`), never a navigation and never a new IPC command.
 //!
+//! The link stays here until the hook in a LIVE page says it has it (the handoff
+//! evaluates to `true`). Handing it over is not proof of that: the document may be
+//! on its way out, its web process may be restarting, the hook may not be there.
+//! A link the page did not acknowledge is offered again when the next page has
+//! loaded. (Forgetting it at the handoff lost it for good: Prism came forward on
+//! the workspace it restored — the previous note — and only a second click opened
+//! the link.)
+//!
 //! iOS (WP5) adds two rules; macOS behaves exactly as before:
 //!  - **no server yet** (first run, or after "Sign out & change server"): there
 //!    is no origin to validate against and nobody is signed in, so every link is
@@ -302,10 +310,18 @@ pub fn accept<S: AsRef<str>>(
 }
 
 /// JS that hands a validated path to the page (host.js `openLink`). A DOM
-/// handoff, never a navigation; the path is a JSON string literal.
+/// handoff, never a navigation; the path is a JSON string literal. It evaluates
+/// to `true` only when the hook of the page it ran in took the path.
 pub fn deliver_js(path: &str) -> String {
     let lit = serde_json::to_string(path).expect("a string serializes");
-    format!("window.__PRISM_SHELL__ && window.__PRISM_SHELL__.openLink({lit});")
+    format!("!!(window.__PRISM_SHELL__ && window.__PRISM_SHELL__.openLink({lit}));")
+}
+
+/// Did the handoff reach a page that took the link? `result` is the JSON of what
+/// [`deliver_js`] evaluated to; an error, a missing hook or a page that went away
+/// leaves it empty or anything else.
+pub fn handed_over(result: &str) -> bool {
+    result.trim() == "true"
 }
 
 const REFUSED_JS: &str =
@@ -313,6 +329,9 @@ const REFUSED_JS: &str =
 
 struct Inner {
     pending: Option<(String, Instant)>,
+    /// The pending link has been handed to the current page and the answer is
+    /// not in yet: it is not handed over a second time meanwhile.
+    offered: bool,
     /// The main window's document has finished loading (host.js is there).
     page_ready: bool,
     /// The app-lock state has been established for this launch. Always true
@@ -326,6 +345,7 @@ impl Default for Inner {
     fn default() -> Self {
         Self {
             pending: None,
+            offered: false,
             page_ready: false,
             lock_ready: !cfg!(target_os = "ios"),
         }
@@ -339,10 +359,16 @@ pub struct LinkState(Mutex<Inner>);
 impl LinkState {
     /// Remember a validated path; a newer link replaces an older one.
     pub fn set(&self, path: String, now: Instant) {
-        self.0.lock().unwrap().pending = Some((path, now));
+        let mut inner = self.0.lock().unwrap();
+        inner.pending = Some((path, now));
+        inner.offered = false;
     }
+    /// A page started (`false`) or finished (`true`) loading. A link handed to the
+    /// document before it, and not acknowledged, is offered to the new one.
     pub fn set_page_ready(&self, ready: bool) {
-        self.0.lock().unwrap().page_ready = ready;
+        let mut inner = self.0.lock().unwrap();
+        inner.page_ready = ready;
+        inner.offered = false;
     }
     /// iOS: the saved app lock has been applied (or there is none to apply).
     #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
@@ -356,7 +382,9 @@ impl LinkState {
     /// Drop the waiting link (the server it was validated against is gone).
     #[cfg_attr(not(mobile), allow(dead_code))]
     pub fn clear(&self) {
-        self.0.lock().unwrap().pending = None;
+        let mut inner = self.0.lock().unwrap();
+        inner.pending = None;
+        inner.offered = false;
     }
     /// Is there a link that could be handed over once the account and the lock
     /// allow it? (Unexpired, page loaded, lock state known.) Lets `deliver` skip
@@ -371,23 +399,39 @@ impl LinkState {
             inner.pending = None;
             return false;
         }
-        inner.page_ready && inner.lock_ready
+        inner.page_ready && inner.lock_ready && !inner.offered
     }
-    /// The pending path if it may be delivered NOW: the page is ready, someone
-    /// is signed in, the app is unlocked (always true without an app lock) and
-    /// the link has not expired. Taking it clears it. An expired link is dropped
-    /// whatever the other conditions.
+    /// The pending path if it may be handed over NOW: the page is ready, someone
+    /// is signed in, the app is unlocked (always true without an app lock), the
+    /// link has not expired and is not already with the page awaiting its answer.
+    /// It stays pending until [`LinkState::acknowledged`]. An expired link is
+    /// dropped whatever the other conditions.
     pub fn take_deliverable(&self, signed_in: bool, unlocked: bool, now: Instant) -> Option<String> {
         let mut inner = self.0.lock().unwrap();
         let (_, at) = inner.pending.as_ref()?;
         if now.duration_since(*at) > PENDING_TTL {
             inner.pending = None;
+            inner.offered = false;
             return None;
         }
-        if !inner.page_ready || !inner.lock_ready || !signed_in || !unlocked {
+        if inner.offered || !inner.page_ready || !inner.lock_ready || !signed_in || !unlocked {
             return None;
         }
-        inner.pending.take().map(|(p, _)| p)
+        inner.offered = true;
+        inner.pending.as_ref().map(|(p, _)| p.clone())
+    }
+    /// The page's answer to handing over `path`. Taken: it is done, and forgotten.
+    /// Not taken: it stays, for the next loaded page. An answer about a link that
+    /// has since been replaced changes nothing.
+    pub fn acknowledged(&self, path: &str, taken: bool) {
+        let mut inner = self.0.lock().unwrap();
+        if inner.pending.as_ref().map(|(p, _)| p.as_str()) != Some(path) {
+            return;
+        }
+        if taken {
+            inner.pending = None;
+        }
+        inner.offered = false;
     }
     #[cfg(test)]
     fn with_lock_ready(ready: bool) -> Self {
@@ -467,8 +511,16 @@ pub(crate) fn deliver<R: Runtime>(app: &AppHandle<R>) {
         else {
             return;
         };
-        if let Some(w) = app.get_webview_window(MAIN_WINDOW) {
-            let _ = w.eval(deliver_js(&path));
+        // Forgotten only once the page's hook says it has it (see the module docs).
+        let answer = {
+            let (app, path) = (app.clone(), path.clone());
+            move |result: String| app.state::<LinkState>().acknowledged(&path, handed_over(&result))
+        };
+        let sent = app
+            .get_webview_window(MAIN_WINDOW)
+            .is_some_and(|w| w.eval_with_callback(deliver_js(&path), answer).is_ok());
+        if !sent {
+            app.state::<LinkState>().acknowledged(&path, false);
         }
     });
 }
@@ -686,7 +738,13 @@ mod tests {
     #[test]
     fn the_handoff_is_a_dom_call_with_an_escaped_path_never_a_navigation() {
         let js = deliver_js("/page/abc");
-        assert_eq!(js, r#"window.__PRISM_SHELL__ && window.__PRISM_SHELL__.openLink("/page/abc");"#);
+        assert_eq!(js, r#"!!(window.__PRISM_SHELL__ && window.__PRISM_SHELL__.openLink("/page/abc"));"#);
+        // Only the hook's own `true` counts as handed over (wry passes the result as JSON,
+        // and "" for an error, a page that went away or a hook that was not there).
+        assert!(handed_over("true"));
+        for other in ["", "false", "null", "\"true\"", "1", "undefined"] {
+            assert!(!handed_over(other), "{other}");
+        }
         assert!(deliver_js("a\"b").contains(r#"openLink("a\"b")"#));
         for js in [deliver_js("/page/abc"), REFUSED_JS.to_string()] {
             assert!(!js.contains("location") && !js.contains("href") && !js.contains("open("), "{js}");
@@ -797,9 +855,59 @@ mod tests {
         assert_eq!(s.take_deliverable(true, true, t0), None);
         s.set_page_ready(true);
         assert_eq!(s.take_deliverable(true, true, t0 + Duration::from_secs(60)).as_deref(), Some("/page/abc"));
-        // Once.
+        // Not handed over twice while the page's answer is on its way.
         assert_eq!(s.take_deliverable(true, true, t0 + Duration::from_secs(61)), None);
+        assert!(!s.awaiting_delivery(t0 + Duration::from_secs(61)));
+        // The page took it: once, and forgotten.
+        s.acknowledged("/page/abc", true);
         assert!(!s.has_pending());
+        assert_eq!(s.take_deliverable(true, true, t0 + Duration::from_secs(62)), None);
+    }
+
+    #[test]
+    fn an_answer_that_the_page_did_not_take_it_keeps_the_link_and_a_stale_answer_changes_nothing() {
+        let s = LinkState::default();
+        let t0 = Instant::now();
+        s.set("/page/one".into(), t0);
+        s.set_page_ready(true);
+        assert_eq!(s.take_deliverable(true, true, t0).as_deref(), Some("/page/one"));
+        // No hook, an error, a page on its way out: kept, and handed over again.
+        s.acknowledged("/page/one", false);
+        assert!(s.has_pending());
+        assert_eq!(s.take_deliverable(true, true, t0).as_deref(), Some("/page/one"));
+        // A newer link arrives before the answer about the older one: that answer
+        // neither forgets nor blocks the newer link.
+        s.set("/page/two".into(), t0 + Duration::from_secs(1));
+        s.acknowledged("/page/one", true);
+        assert!(s.has_pending());
+        assert_eq!(s.take_deliverable(true, true, t0 + Duration::from_secs(1)).as_deref(), Some("/page/two"));
+        s.acknowledged("/page/two", true);
+        assert!(!s.has_pending());
+        // A link in flight still expires.
+        s.set("/page/three".into(), t0);
+        assert_eq!(s.take_deliverable(true, true, t0).as_deref(), Some("/page/three"));
+        assert_eq!(s.take_deliverable(true, true, t0 + PENDING_TTL + Duration::from_secs(1)), None);
+        assert!(!s.has_pending());
+    }
+
+    #[test]
+    fn a_link_handed_to_a_page_that_never_took_it_is_offered_again_on_the_next_load() {
+        // The bug: Prism opened on the previous note, and only a second click opened the link.
+        // The shell forgot a link the moment it posted the handoff, whether or not a live page
+        // with the hook received it (the document was being replaced, its web process was
+        // being restarted, the hook was not there yet). The page then restored its last
+        // workspace, and the link was gone for good.
+        let s = LinkState::default();
+        let t0 = Instant::now();
+        s.set("/page/abc".into(), t0);
+        s.set_page_ready(true);
+        assert_eq!(s.take_deliverable(true, true, t0).as_deref(), Some("/page/abc"));
+        // Nothing acknowledged it, and the document is replaced: the link is still ours…
+        s.set_page_ready(false);
+        assert!(s.has_pending(), "kept until a page acknowledges it");
+        s.set_page_ready(true);
+        // …and the next loaded page is offered it.
+        assert_eq!(s.take_deliverable(true, true, t0 + Duration::from_secs(1)).as_deref(), Some("/page/abc"));
     }
 
     #[test]
@@ -859,6 +967,8 @@ mod tests {
         // Unlocked: handed over once.
         assert_eq!(s.take_deliverable(true, true, t0 + Duration::from_secs(60)).as_deref(), Some("/page/abc"));
         assert_eq!(s.take_deliverable(true, true, t0 + Duration::from_secs(61)), None);
+        s.acknowledged("/page/abc", true);
+        assert!(!s.has_pending());
     }
 
     #[test]
@@ -897,6 +1007,9 @@ mod tests {
         let ask = body.find("app_unlocked(&app).await").unwrap();
         let take = body.find(".take_deliverable(signed_in, unlocked,").unwrap();
         assert!(ask < take);
+        // Handed over with a callback; forgotten only on the page's answer.
+        assert!(body.contains("eval_with_callback(deliver_js(&path), answer)"));
+        assert!(!body.contains(".eval(deliver_js"));
         // On iOS a failure to reach the lock is "locked", never "unlocked".
         assert!(body.contains("Err(_) => false"));
     }

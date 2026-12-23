@@ -434,7 +434,7 @@ test("setting the forum's status writes every topic note; one Undo reverts them 
 
 // ── archive (controller ruling 2026-11-23) ─────────────────────────────────────
 
-test("an archived forum stays archived when a topic gets a new message, and never pushes; a plain group still comes back", async () => {
+test("an archived forum stays archived when a topic gets a new message, and never pushes; with Keep chats archived off a plain group still comes back", async () => {
   await rebuildProjection(deps(NOTES()));
   const GT = `th_${conversationIdFor(GROUP)}`;
   await post(`/api/comms/threads/${FT}/archive`, { archived: true });
@@ -452,7 +452,8 @@ test("an archived forum stays archived when a topic gets a new message, and neve
   const prevNotify = process.env.COMMS_NOTIFY_ENABLED;
   process.env.COMMS_NOTIFY_ENABLED = "true";
   _resetNotifySettingsForTests();
-  updateNotifySettings({ statuses: { unclassified: true } } as never);
+  // Keep chats archived OFF: the plain group follows the Messages rule; the forum stays archived anyway.
+  updateNotifySettings({ statuses: { unclassified: true }, keepArchived: false } as never);
   const sent: unknown[] = [];
   setNotifyDepsForTests({
     devices: () => [{ token: "ab".repeat(32), environment: "production", application: "comms" }],

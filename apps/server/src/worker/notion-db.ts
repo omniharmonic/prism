@@ -84,7 +84,8 @@ export function shouldOverwrite(strategy: string, pageEdited: string | null | un
 
 export function metadataUnchanged(mapped: Record<string, unknown>, existing: Record<string, unknown> | null | undefined): boolean {
   if (!existing || typeof existing !== "object") return false;
-  return Object.entries(mapped).every(([k, v]) => JSON.stringify(existing[k]) === JSON.stringify(v) && k in existing);
+  // null and absent are the same: the vault drops a field that is set to null.
+  return Object.entries(mapped).every(([k, v]) => JSON.stringify(existing[k] ?? null) === JSON.stringify(v ?? null));
 }
 
 export function extractPropertyValue(property: any, propType: string): string {

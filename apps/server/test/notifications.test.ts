@@ -220,8 +220,8 @@ test("settings: push off for a category skips delivery; email digest respects se
 // ── reminders ────────────────────────────────────────────────────────────────
 
 test("reminders: date-only is 09:00 in the caller's zone (DST-correct); instants need an offset", () => {
-  assert.equal(new Date(zonedTimeToUtc(2026, 10, 3, 9, 0, "America/Edmonton")).toISOString(), "2026-10-03T15:00:00.000Z");
-  assert.equal(new Date(zonedTimeToUtc(2026, 12, 3, 9, 0, "America/Edmonton")).toISOString(), "2026-12-03T16:00:00.000Z");
+  assert.equal(new Date(zonedTimeToUtc(2026, 10, 3, 9, 0, "America/Boise")).toISOString(), "2026-10-03T15:00:00.000Z");
+  assert.equal(new Date(zonedTimeToUtc(2026, 12, 3, 9, 0, "America/Boise")).toISOString(), "2026-12-03T16:00:00.000Z");
   assert.equal(new Date(parseReminderAt("2026-10-03", "Europe/Berlin", true)!).toISOString(), "2026-10-03T07:00:00.000Z");
   assert.equal(parseReminderAt("2026-10-03T09:00", "UTC", false), null, "no offset → refused");
   assert.equal(parseReminderAt("2026-10-03T09:00:00-06:00", "UTC", false), Date.parse("2026-10-03T15:00:00Z"));
@@ -229,7 +229,7 @@ test("reminders: date-only is 09:00 in the caller's zone (DST-correct); instants
 
 test("reminders: view required, own only, fire once at time, cancelled never fires, lost access drops it", async () => {
   const at = new Date(Date.now() + 60_000).toISOString();
-  const tz = "America/Edmonton";
+  const tz = "America/Boise";
   assert.equal((await req("/reminders", ADA, { method: "POST", body: JSON.stringify({ noteId: "secret", at, tz }) })).status, 404, "unviewable = missing");
   assert.equal((await req("/reminders", ADA, { method: "POST", body: JSON.stringify({ noteId: "nope", at, tz }) })).status, 404);
   assert.equal((await req("/reminders", ADA, { method: "POST", body: JSON.stringify({ noteId: "doc", at, tz: "Mars/Base" }) })).status, 400);

@@ -526,10 +526,10 @@ test("pass: two recordings carrying the exact event id are BOTH linked (plural, 
 
 test("pass: a recurring occurrence only takes its own recording; a timezone-offset start still matches; cancelled events take nothing", async () => {
   fresh();
-  const monday = ev({ id: "series_20261005T160000Z", recurringEventId: "series", originalStartTime: { dateTime: "2026-10-05T10:00:00-06:00" }, start: { dateTime: "2026-10-05T10:00:00-06:00", timeZone: "America/Edmonton" } });
-  const tuesday = ev({ id: "series_20261006T160000Z", recurringEventId: "series", originalStartTime: { dateTime: "2026-10-06T10:00:00-06:00" }, start: { dateTime: "2026-10-06T10:00:00-06:00", timeZone: "America/Edmonton" }, summary: "Roadmap review" });
+  const monday = ev({ id: "series_20261005T160000Z", recurringEventId: "series", originalStartTime: { dateTime: "2026-10-05T10:00:00-06:00" }, start: { dateTime: "2026-10-05T10:00:00-06:00", timeZone: "America/Boise" } });
+  const tuesday = ev({ id: "series_20261006T160000Z", recurringEventId: "series", originalStartTime: { dateTime: "2026-10-06T10:00:00-06:00" }, start: { dateTime: "2026-10-06T10:00:00-06:00", timeZone: "America/Boise" }, summary: "Roadmap review" });
   const cancelled = ev({ id: "ev-cancelled", summary: "Budget chat", status: "cancelled", start: { dateTime: "2026-10-07T10:00:00Z" } });
-  const planning = ev({ id: "ev-planning", summary: "Quarterly planning workshop", start: { dateTime: "2026-10-08T09:00:00-06:00", timeZone: "America/Edmonton" } });
+  const planning = ev({ id: "ev-planning", summary: "Quarterly planning workshop", start: { dateTime: "2026-10-08T09:00:00-06:00", timeZone: "America/Boise" } });
   synced("MON", monday);
   synced("TUE", tuesday);
   synced("CAN", cancelled);
@@ -537,7 +537,7 @@ test("pass: a recurring occurrence only takes its own recording; a timezone-offs
   transcript("R-MON", { calendarEventId: "series_20261005T160000Z" });
   transcript("R-TUE", { calendarEventId: "series_20261006T160000Z", date: "2026-10-06" });
   transcript("R-CAN", { calendarEventId: "ev-cancelled", title: "Budget chat", date: "2026-10-07" });
-  // Recorded 15:05Z = 09:05 Edmonton: same instant family, different offset notation.
+  // Recorded 15:05Z = 09:05 Denver: same instant family, different offset notation.
   transcript("R-TZ", { title: "Quarterly planning workshop", date: "2026-10-08", start: "2026-10-08T15:05:00Z", attendees: [] });
   await pass([monday, tuesday, cancelled, planning]);
   assert.equal(meta("R-MON").meetingNoteId, "MON");

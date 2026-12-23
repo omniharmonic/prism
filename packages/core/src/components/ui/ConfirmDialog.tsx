@@ -64,11 +64,11 @@ export function ConfirmDialog({ title, body, confirm = "Confirm", cancel = "Canc
         {body && <p id={bodyId} className="mt-2 mb-0 text-[13px] leading-snug" style={{ color: "var(--text-secondary)", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{body}</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           {cancel !== null && (
-            <button ref={no} type="button" onClick={onCancel} className="focus-ring min-h-control rounded-[var(--control-radius)] px-3 text-[13px] hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
+            <button ref={no} type="button" onClick={onCancel} className="focus-ring min-h-control rounded-control px-3 text-[13px] hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--glass-border)" }}>
               {cancel}
             </button>
           )}
-          <button ref={yes} type="button" onClick={onConfirm} className="focus-ring min-h-control rounded-[var(--control-radius)] px-3 text-[13px] font-semibold"
+          <button ref={yes} type="button" onClick={onConfirm} className="focus-ring min-h-control rounded-control px-3 text-[13px] font-semibold"
             style={{ background: danger ? "var(--danger-bg, var(--color-danger))" : "var(--action-bg, var(--color-accent))", color: danger ? "#fff" : "var(--action-fg, #fff)" }}>
             {confirm}
           </button>

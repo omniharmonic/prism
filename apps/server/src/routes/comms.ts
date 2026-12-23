@@ -15,7 +15,7 @@ import { commsOmniApi } from "./comms-omni";
 import { deleteReaction, getCapabilities, postAttachment, postConversation, postMessage, postReaction } from "./comms-send";
 import { resolveVaultEntry } from "../db";
 import type { MatrixCreds } from "../worker/matrix";
-import { ATTENTION_STATUSES, getThread, listThreads, statusCounts, unreadSummary, personMemberIds, threadMembers, threadsOfPerson, InvalidCursorError, type Folder } from "../comms/store";
+import { ATTENTION_STATUSES, getThread, listThreads, statusCounts, unreadSummary, personMemberSources, threadMembers, threadMemberSources, threadsOfPerson, InvalidCursorError, type Folder } from "../comms/store";
 import { isCommsStatus, type CommsStatus } from "../comms/triage";
 import { folderExists } from "../comms/folders";
 import { contactFor, loadPerson, personAvatar, personName } from "../comms/people";
@@ -32,6 +32,7 @@ import {
   putFolderOrder, removeFolder,
 } from "./comms-thread-actions";
 import { withReadState } from "../comms/receipts";
+import { getLinkPreview, withLinkPreviews } from "../comms/link-previews";
 import { emailReplyPlan, emailThreadSource, readEmailOriginal, readEmailTimeline } from "../comms/email";
 import { vaultClient, type Note } from "../parachute";
 import { getSearch, getSearchMedia, getTidy, getTidyActions, getTidyThread, tidyWrite } from "./comms-search";
@@ -170,6 +171,18 @@ commsApi.get("/threads/status-counts", (c) => {
   return c.json({ folder, counts, attention: ATTENTION_STATUSES.reduce((n, s) => n + (counts[s] ?? 0), 0), unread: unreadSummary(folder) });
 });
 
+/**
+ * A DM's contact. With a person: the person note + this thread's own members that no other person
+ * owns + every DM id of that person (what the person page shows, so the toolbar, Details and the
+ * person card offer the same calls). Without one: this thread's members alone.
+ */
+function dmContact(note: Parameters<typeof contactFor>[0], personId: string | null, threadId: string): ReturnType<typeof contactFor> {
+  const own = threadMemberSources(threadId);
+  if (!personId) return contactFor(note, own);
+  // This thread's own ids first: a client lists the number / handle the open chat is with first.
+  return contactFor(note, [...own.filter((m) => !m.personId || m.personId === personId), ...personMemberSources(personId)]);
+}
+
 // GET /api/comms/threads/:id → {thread, capabilities, members, contact?}
 // members: live room members, each with personId when the people index maps them to a person note.
 // contact: DMs only — the counterpart's phones / emails / handles (person note + bridge ghosts).
@@ -186,7 +199,7 @@ commsApi.get("/threads/:id", async (c) => {
     let contact: ReturnType<typeof contactFor> | undefined;
     if (thread.kind === "dm") {
       const note = thread.personId ? await loadPerson(g.vaultId, thread.personId).catch(() => null) : null;
-      contact = contactFor(note, known.map((m) => m.memberId));
+      contact = dmContact(note, thread.personId ?? null, id);
     }
     if (!sameActor(c, g.actor)) return c.json({ error: "access_changed" }, 403);
     const out = threadOut(thread, g.actor);
@@ -215,7 +228,7 @@ commsApi.get("/threads/:id", async (c) => {
             return null;
           })
         : null;
-      contact = contactFor(note, known.map((m) => m.memberId));
+      contact = dmContact(note, thread.personId ?? null, id);
     }
     if (!sameActor(c, g.actor)) return c.json({ error: "access_changed" }, 403);
     const out = threadOut(thread, g.actor);
@@ -249,7 +262,7 @@ commsApi.get("/threads/:id", async (c) => {
           return null;
         })
       : null;
-    contact = contactFor(note, known.map((m) => m.memberId));
+    contact = dmContact(note, thread.personId ?? null, id);
   }
   const out = threadOut(thread, g.actor);
   return c.json({
@@ -280,7 +293,7 @@ commsApi.get("/people/:personId", async (c) => {
   if (md.merged_into || md.mergedInto || md.superseded_by) return c.json({ error: "person_unavailable" }, 404);
   // The vault resolves a path as well as an id: every lookup below uses the note's own id.
   const threads = threadsOfPerson(note.id);
-  const dmGhosts = personMemberIds(note.id);
+  const dmGhosts = personMemberSources(note.id);
   const avatar = avatarOut(personAvatar(note), g.actor);
   if (!sameActor(c, g.actor)) return c.json({ error: "access_changed" }, 403);
   return c.json(wellFormedDeep({
@@ -330,7 +343,7 @@ commsApi.get("/threads/:id/messages", async (c) => {
     }
     if (!page) return c.json({ error: "invalid_cursor" }, 400);
     if (!sameActor(c, g.actor)) return c.json({ error: "access_changed" }, 403);
-    return c.json({ messages: page.messages.map((m) => messageOut(m, g.actor)), before: page.before, hasMore: page.hasMore });
+    return c.json({ messages: withLinkPreviews(thread, page.messages).map((m) => messageOut(m, g.actor)), before: page.before, hasMore: page.hasMore });
   }
   // A Telegram forum (comms/forums.ts): `topic=<id>` = that topic's timeline; none / `all` = every
   // topic merged, each message tagged with its topic.
@@ -352,7 +365,7 @@ commsApi.get("/threads/:id/messages", async (c) => {
     try {
       const page = one ? await readTopicTimeline(id, one, req) : await readAllTopics({ threadId: id, ...req });
       if (!sameActor(c, g.actor)) return c.json({ error: "access_changed" }, 403);
-      const messages = withForumReadState(page.messages);
+      const messages = withLinkPreviews(thread, withForumReadState(page.messages));
       return c.json({ messages: messages.map((m) => messageOut(m, g.actor)), before: page.before, hasMore: page.hasMore });
     } catch (e) {
       if (e instanceof CursorNotFoundError) return c.json({ error: "invalid_cursor" }, 400);
@@ -376,7 +389,7 @@ commsApi.get("/threads/:id/messages", async (c) => {
     });
     if (!sameActor(c, g.actor)) return c.json({ error: "access_changed" }, 403);
     // Read receipts (Task 8): one SQLite read for the page, no Matrix call.
-    const messages = withReadState(page.messages, source.roomId);
+    const messages = withLinkPreviews(thread, withReadState(page.messages, source.roomId));
     return c.json({ messages: messages.map((m) => messageOut(m, g.actor)), before: page.before, hasMore: page.hasMore });
   } catch (e) {
     if (e instanceof CursorNotFoundError) return c.json({ error: "invalid_cursor" }, 400);
@@ -456,6 +469,8 @@ commsApi.post("/tidy/undo", tidyWrite("undo"));
 
 // Sending (Phase 2a): comms/send.ts documents the gates; routes/comms-send.ts the wire.
 commsApi.get("/capabilities", getCapabilities);
+// Link previews (comms/link-previews.ts): fetch one message's link preview (known sender, or a tap).
+commsApi.get("/threads/:id/messages/:messageId/link-preview", getLinkPreview);
 // Omni in Comms (Phase 4): /threads/:id/omni, /assist, /catch-up (routes/comms-omni.ts).
 commsApi.route("/", commsOmniApi);
 commsApi.post("/conversations", postConversation);
@@ -490,6 +505,9 @@ commsApi.delete("/folders/:id", removeFolder);
 commsApi.post("/folders/:id/threads", postFolderThreads);
 commsApi.post("/folders/:id/threads/remove", postFolderThreadsRemove);
 
+// `thread.updated {threadId, reason:"omni"}` also says "a Comms reply draft of this conversation
+// appeared or changed state" (comms/omni.ts announceCommsDraftChange; docs/omni-module.md): the
+// thread id and the reason only, never the draft.
 // GET /api/comms/stream — live comms_events as SSE (owner only; Last-Event-ID resume, reset,
 // 25 s heartbeat). Frame format and the payload schema of every event: comms/stream.ts header.
 commsApi.get("/stream", (c) => {

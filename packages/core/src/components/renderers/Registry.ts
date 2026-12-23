@@ -23,6 +23,7 @@ const NetworkRenderer = lazy(() => import("./NetworkRenderer"));
 const BioregionEntityRenderer = lazy(() => import("./BioregionEntityRenderer"));
 const MapRenderer = lazy(() => import("./MapRenderer"));
 const PeopleRenderer = lazy(() => import("../people/PeopleWorkspace"));
+const PeopleReviewRenderer = lazy(() => import("../people/PeopleReview"));
 const AgentChatRenderer = lazy(() => import("../agent/AgentChat"));
 const DatabaseRenderer = lazy(() => import("../database/DatabaseRenderer"));
 const HomeRenderer = lazy(() => import("../home/Home"));
@@ -58,6 +59,7 @@ const RENDERER_MAP: Partial<Record<ContentType, React.LazyExoticComponent<Compon
 (RENDERER_MAP as any)["agent-activity"] = AgentActivityRenderer;
 (RENDERER_MAP as any)["map"] = MapRenderer;
 (RENDERER_MAP as any)["people"] = PeopleRenderer;
+(RENDERER_MAP as any)["people-review"] = PeopleReviewRenderer;
 (RENDERER_MAP as any)["agent-chat"] = AgentChatRenderer;
 (RENDERER_MAP as any)["home"] = HomeRenderer;
 (RENDERER_MAP as any)["notifications"] = NotificationsRenderer;

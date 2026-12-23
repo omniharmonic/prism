@@ -407,7 +407,7 @@ function CreateContent({
           ? "auto 8px max(8px, env(safe-area-inset-bottom))"
           : "auto",
         border: "1px solid var(--glass-border)",
-        borderRadius: 18,
+        borderRadius: "var(--radius-xl)",
         background: "var(--bg-base)",
         color: "var(--text-primary)",
         boxShadow: "0 24px 80px rgba(0,0,0,.16)",
@@ -433,7 +433,7 @@ function CreateContent({
             aria-label="Close new page"
             disabled={pending}
             onClick={close}
-            className="focus-ring flex size-control items-center justify-center rounded-lg hover:bg-[var(--glass-hover)]"
+            className="focus-ring flex size-control items-center justify-center rounded-control hover:bg-[var(--glass-hover)]"
           >
             <X size={18} />
           </button>
@@ -490,7 +490,7 @@ function CreateContent({
                 setShowTypes(!showTypes);
                 setShowFolders(false);
               }}
-              className="focus-ring flex min-h-control items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--glass-hover)]"
+              className="focus-ring flex min-h-control items-center gap-2 rounded-control px-3 text-sm hover:bg-[var(--glass-hover)]"
             >
               <Icon size={16} />
               {option.label}
@@ -513,13 +513,13 @@ function CreateContent({
                     setType(item.type);
                     setShowTypes(false);
                   }}
-                  className="focus-ring flex min-h-control items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
+                  className="focus-ring flex min-h-control items-center gap-2 rounded-control px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
                   aria-pressed={type === item.type}
                 >
                   <item.icon size={16} />
                   {item.label}
                   {type === item.type && (
-                    <Check size={13} className="ml-auto" />
+                    <Check size={14} className="ml-auto" />
                   )}
                 </button>
               ))}
@@ -540,7 +540,7 @@ function CreateContent({
                   setShowTypes(false);
                   setShowFolders(false);
                 }}
-                className="focus-ring flex min-h-control items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--glass-hover)]"
+                className="focus-ring flex min-h-control items-center gap-2 rounded-control px-3 text-sm hover:bg-[var(--glass-hover)]"
               >
                 <LayoutTemplate size={16} />
                 {template ? template.title : "Blank page"}
@@ -564,11 +564,11 @@ function CreateContent({
                   setTemplate(null);
                   setShowTemplates(false);
                 }}
-                className="focus-ring flex min-h-control items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
+                className="focus-ring flex min-h-control items-center gap-2 rounded-control px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
               >
                 <FileText size={16} />
                 Blank page
-                {!template && <Check size={13} className="ml-auto" />}
+                {!template && <Check size={14} className="ml-auto" />}
               </button>
               {(templates.data ?? []).map((t) => {
                 const title = typeof t.metadata?.title === "string" && t.metadata.title ? (t.metadata.title as string) : pageTitle(t.path);
@@ -582,11 +582,11 @@ function CreateContent({
                       setTemplate({ id: t.id, title });
                       setShowTemplates(false);
                     }}
-                    className="focus-ring flex min-h-control items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
+                    className="focus-ring flex min-h-control items-center gap-2 rounded-control px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
                   >
                     <LayoutTemplate size={16} />
                     <span className="truncate">{title}</span>
-                    {template?.id === t.id && <Check size={13} className="ml-auto shrink-0" />}
+                    {template?.id === t.id && <Check size={14} className="ml-auto shrink-0" />}
                   </button>
                 );
               })}
@@ -603,7 +603,7 @@ function CreateContent({
                   onClose();
                   usePagesUI.getState().openTemplates(true);
                 }}
-                className="focus-ring flex min-h-control items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--glass-hover)] sm:col-span-2"
+                className="focus-ring flex min-h-control items-center gap-2 rounded-control px-3 text-left text-sm hover:bg-[var(--glass-hover)] sm:col-span-2"
                 style={{ color: "var(--text-secondary)" }}
               >
                 <Settings2 size={16} />
@@ -654,7 +654,7 @@ function CreateContent({
                 setShowFolders(!showFolders);
                 setShowTypes(false);
               }}
-              className="focus-ring flex min-h-control min-w-0 items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
+              className="focus-ring flex min-h-control min-w-0 items-center gap-2 rounded-control px-3 text-left text-sm hover:bg-[var(--glass-hover)]"
             >
               <Folder size={16} className="shrink-0" />
               <span className="truncate">
@@ -699,9 +699,9 @@ function CreateContent({
                     setFolder("");
                     setShowFolders(false);
                   }}
-                  className="focus-ring flex min-h-control w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-[var(--glass-hover)]"
+                  className="focus-ring flex min-h-control w-full items-center gap-2 rounded-control px-2 text-left text-sm hover:bg-[var(--glass-hover)]"
                 >
-                  <Folder size={15} />
+                  <Folder size={16} />
                   Vault home
                   {!selectedFolder && <Check size={14} className="ml-auto" />}
                 </button>
@@ -714,9 +714,9 @@ function CreateContent({
                       setFolder(value);
                       setShowFolders(false);
                     }}
-                    className="focus-ring flex min-h-control w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-[var(--glass-hover)]"
+                    className="focus-ring flex min-h-control w-full items-center gap-2 rounded-control px-2 text-left text-sm hover:bg-[var(--glass-hover)]"
                   >
-                    <Folder size={15} className="shrink-0" />
+                    <Folder size={16} className="shrink-0" />
                     <span className="truncate">{folderLabel(value)}</span>
                     {selectedFolder === value && (
                       <Check size={14} className="ml-auto shrink-0" />
@@ -778,7 +778,7 @@ function CreateContent({
             disabled={
               pending || tree.isPending || (tree.isFetching && folder === null)
             }
-            className="focus-ring flex min-h-control shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-medium disabled:opacity-50"
+            className="focus-ring flex min-h-control shrink-0 items-center gap-2 rounded-control px-4 text-sm font-medium disabled:opacity-50"
             style={{
               background: "var(--action-bg)",
               color: "var(--action-fg)",

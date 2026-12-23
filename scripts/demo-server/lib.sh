@@ -35,7 +35,7 @@ load_demo_env() {
   # The stock Parachute CLIs start with `#!/usr/bin/env bun`. Bun's installer puts ~/.bun/bin on
   # the PATH only in ~/.zshrc, which a non-interactive shell (ssh host 'cmd') never reads.
   PATH="$(dirname "$PARACHUTE_BIN"):$PATH"
-  export PATH DEMO_REVIEWER_EMAIL DEMO_REVIEWER_NAME
+  export PATH DEMO_REVIEWER_EMAIL DEMO_REVIEWER_NAME DEMO_OWNER_EMAIL DEMO_COMMS_OWNER_LOGIN
 }
 
 # Stock hub 0.7.x snaps every first-party module back to its compiled-in "canonical" port

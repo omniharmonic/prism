@@ -60,7 +60,7 @@ export function TaskListWidget({ filter }: TaskListWidgetProps) {
           <button
             key={task.id}
             onClick={() => openTab(task.id, title, "task")}
-            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left hover:bg-[var(--glass-hover)] transition-colors"
+            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-control text-sm text-left hover:bg-[var(--glass-hover)] transition-colors"
           >
             {isDone ? (
               <CheckCircle2 size={14} style={{ color: "var(--color-success)" }} />

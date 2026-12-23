@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutTemplate, X } from "lucide-react";
@@ -222,7 +223,7 @@ export function TemplatesGallery({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div ref={list} className="page-dialog-list" role="list" aria-label="Templates" onKeyDown={onListKey}>
-          {templates.isLoading && <p className="page-dialog-empty">Loading templates…</p>}
+          {templates.isLoading && <LoadingRows label="Loading templates…" rows={4} icons className="px-2" />}
           {templates.isError && (
             <div role="alert" className="page-dialog-empty">
               <strong>Couldn’t load templates</strong>

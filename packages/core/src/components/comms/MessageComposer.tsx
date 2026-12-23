@@ -158,7 +158,7 @@ function ScopedMessageComposer({
           disabled={disabled || sending}
           placeholder={placeholder || "Write a message…"}
           rows={1}
-          className="flex-1 min-w-0 resize-none rounded-lg px-3 py-2 text-sm"
+          className="flex-1 min-w-0 resize-none rounded-control px-3 py-2 text-sm"
           style={{
             color: "var(--text-primary)",
             fontSize: 16,

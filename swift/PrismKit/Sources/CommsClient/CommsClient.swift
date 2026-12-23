@@ -519,6 +519,19 @@ public struct CommsClient: Sendable {
         return try await send(.get(path)).decode(CommsEmailOriginal.self)
     }
 
+    // MARK: Link previews
+
+    /// `GET /threads/:id/messages/:messageId/link-preview?tap=0|1` — the preview for a message's
+    /// `link`. `tap: false` only for an `auto` link (the server answers 403 otherwise: a stranger's
+    /// link is never fetched before the owner asks). `state` says why there is no preview.
+    public func linkPreview(threadID: String, messageID: String, tap: Bool) async throws -> CommsLinkPreviewResult {
+        guard !messageID.isEmpty, messageID.utf8.count <= 512 else { throw CommsError.threadUnavailable }
+        let path = "\(Self.base)/threads/\(try Self.segment(threadID))/messages/\(Self.percentEncodedSegment(messageID))/link-preview"
+        var request = PrismRequest(method: "GET", path: path, query: [URLQueryItem(name: "tap", value: tap ? "1" : "0")])
+        request.percentEncodedPath = true
+        return try await send(request).decode(CommsLinkPreviewResult.self)
+    }
+
     // MARK: Reactions
 
     /// `POST /threads/:id/messages/:messageId/reactions` `{clientId, key}`: react with `key`

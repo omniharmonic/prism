@@ -264,6 +264,7 @@ const desktopSpecs = (): DesktopSpec[] =>
   );
 
 interface VaultNoteLike {
+  tags?: string[] | null;
   path?: string | null;
   metadata?: Record<string, unknown> | null;
   updatedAt?: string | null;
@@ -283,7 +284,12 @@ export type Lister = (o: { tags: string[]; pathPrefix?: string; limit: number; o
  *  server-side (limit/order_by/path_prefix); results are re-filtered and re-maxed
  *  client-side so a vault that ignores them still yields a correct answer. */
 async function newestNoteAt(spec: DesktopSpec, list: Lister): Promise<number | null> {
-  const notes = await list({ tags: [spec.tag], pathPrefix: spec.pathPrefix, limit: spec.accept ? 10 : 1, orderBy: "updated_at" });
+  const ask = (limit: number) => list({ tags: [spec.tag], pathPrefix: spec.pathPrefix, limit, orderBy: "updated_at" });
+  // Moving an old note to the Trash (vault clean-up) is a write, not a sign of life: look past those.
+  const live = (rows: VaultNoteLike[]) => rows.filter((n) => !(n.tags ?? []).includes("prism-trashed"));
+  const first = await ask(spec.accept ? 10 : 1);
+  let notes = live(first);
+  if (!notes.length && first.length) notes = live(await ask(20_000));
   let newest: number | null = null;
   for (const n of notes) {
     if (spec.pathPrefix && !(n.path ?? "").startsWith(spec.pathPrefix)) continue;

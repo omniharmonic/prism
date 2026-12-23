@@ -23,12 +23,16 @@
 //!     index (string/integer/boolean/reference/date) and lose it otherwise.
 //!   - vault ≥0.7.1 gates schema writes behind `vault:<name>:admin`; the PUTs
 //!     use `admin_token` when given, and a 403 becomes an actionable error.
+//!   - Parachute 0.9 keeps every name with fields under `/types`: schemas are read
+//!     from `/tags` and `/types` (merged) and written to `/types/<tag>` (the
+//!     shared probe `clients::parachute::vault_has_types`; 0.7.x stays on `/tags`).
 
 use std::collections::HashMap;
 
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
+use crate::clients::parachute::{merge_tag_rows, schema_path, vault_has_types};
 use crate::error::PrismError;
 
 /// Canonical schema source, bundled at compile time. Path is relative to THIS
@@ -117,16 +121,23 @@ pub async fn seed_tag_schemas(
     let base = format!("{}/vault/{}/api", server_root.trim_end_matches('/'), vault);
     let client = reqwest::Client::new();
 
-    // 1. Read existing schemas (name → (description, fields)).
-    let resp = client
-        .get(format!("{base}/tags?include_schema=true"))
-        .header("Authorization", format!("Bearer {token}"))
-        .send()
-        .await?;
-    if !resp.status().is_success() {
-        return Err(schema_error(resp, "GET /tags", vault).await);
+    // 1. Read existing schemas (name → (description, fields)). On Parachute 0.9 the
+    //    names with fields are types, listed at /types only: read both and merge.
+    let has_types = vault_has_types(&client, &base, Some(token)).await;
+    let mut lists: Vec<Vec<Value>> = Vec::new();
+    for space in if has_types { &["tags", "types"][..] } else { &["tags"][..] } {
+        let resp = client
+            .get(format!("{base}/{space}?include_schema=true"))
+            .header("Authorization", format!("Bearer {token}"))
+            .send()
+            .await?;
+        if !resp.status().is_success() {
+            return Err(schema_error(resp, &format!("GET /{space}"), vault).await);
+        }
+        lists.push(resp.json().await?);
     }
-    let existing_list: Vec<Value> = resp.json().await?;
+    let types_list = if has_types { lists.pop().unwrap_or_default() } else { Vec::new() };
+    let existing_list = merge_tag_rows(lists.pop().unwrap_or_default(), types_list);
     let mut existing: HashMap<String, (String, Map<String, Value>, bool)> = HashMap::new();
     for t in existing_list {
         let name = t.get("name").and_then(Value::as_str).unwrap_or("").to_string();
@@ -204,14 +215,15 @@ pub async fn seed_tag_schemas(
         if send_parents {
             body["parent_names"] = json!(desired_parents);
         }
+        let path = schema_path(has_types, tag);
         let resp = client
-            .put(format!("{}/tags/{}", base, urlencoding::encode(tag)))
+            .put(format!("{base}{path}"))
             .header("Authorization", format!("Bearer {write_token}"))
             .json(&body)
             .send()
             .await?;
         if !resp.status().is_success() {
-            return Err(schema_error(resp, &format!("PUT /tags/{tag}"), vault).await);
+            return Err(schema_error(resp, &format!("PUT {path}"), vault).await);
         }
 
         if is_create {
@@ -222,4 +234,115 @@ pub async fn seed_tag_schemas(
     }
 
     Ok(summary)
+}
+
+#[cfg(test)]
+mod tests {
+    //! The seed against a fake vault on loopback, once shaped like 0.7.9 (no `/types`)
+    //! and once like 0.9.1 (`/types` holds every schema; `/tags/<name>` with fields 422s).
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    type Log = Arc<Mutex<Vec<(String, String)>>>;
+
+    /// Serve canned answers; records `(method, path-with-query)` of every request.
+    async fn fake_vault(v091: bool) -> (String, Log) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let root = format!("http://{}", listener.local_addr().unwrap());
+        let log: Log = Arc::new(Mutex::new(Vec::new()));
+        let seen = log.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { return };
+                let seen = seen.clone();
+                tokio::spawn(async move {
+                    let mut buf = Vec::new();
+                    let mut chunk = [0u8; 4096];
+                    // Read the head, then Content-Length bytes of body.
+                    let (head_end, len) = loop {
+                        let n = sock.read(&mut chunk).await.unwrap_or(0);
+                        if n == 0 {
+                            return;
+                        }
+                        buf.extend_from_slice(&chunk[..n]);
+                        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                            let head = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                            let len = head
+                                .lines()
+                                .find_map(|l| l.strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0)))
+                                .unwrap_or(0);
+                            break (i + 4, len);
+                        }
+                    };
+                    while buf.len() < head_end + len {
+                        let n = sock.read(&mut chunk).await.unwrap_or(0);
+                        if n == 0 {
+                            break;
+                        }
+                        buf.extend_from_slice(&chunk[..n]);
+                    }
+                    let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
+                    let mut parts = head.split_whitespace();
+                    let method = parts.next().unwrap_or("").to_string();
+                    let path = parts.next().unwrap_or("").to_string();
+                    seen.lock().unwrap().push((method.clone(), path.clone()));
+                    let api = "/vault/default/api";
+                    let (status, body) = match (method.as_str(), path.as_str()) {
+                        ("GET", p) if p == format!("{api}/tags?include_schema=true") => {
+                            if v091 {
+                                (200, r#"[{"name":"misc","count":1,"description":null}]"#)
+                            } else {
+                                (200, r#"[{"name":"person","count":2,"description":"A person","fields":{"email":{"type":"string"}}}]"#)
+                            }
+                        }
+                        ("GET", p) if v091 && p.starts_with(&format!("{api}/types")) => {
+                            (200, r#"[{"name":"person","count":2,"description":"A person","fields":{"email":{"type":"string"}},"parent_names":null}]"#)
+                        }
+                        ("PUT", p) if v091 && p.starts_with(&format!("{api}/tags/")) => {
+                            (422, r#"{"error":"use PUT /api/types","error_type":"use_types_endpoint"}"#)
+                        }
+                        ("PUT", _) => (200, "{}"),
+                        _ => (404, r#"{"error":"Not found"}"#),
+                    };
+                    let reply = format!(
+                        "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = sock.write_all(reply.as_bytes()).await;
+                });
+            }
+        });
+        (root, log)
+    }
+
+    fn puts(log: &Log) -> Vec<String> {
+        log.lock().unwrap().iter().filter(|(m, _)| m == "PUT").map(|(_, p)| p.clone()).collect()
+    }
+
+    #[tokio::test]
+    async fn seeds_through_tags_on_079() {
+        crate::clients::parachute::forget_vault_types();
+        let (root, log) = fake_vault(false).await;
+        let summary = seed_tag_schemas(&root, "default", "t", None).await.expect("seed on 0.7.9");
+        let puts = puts(&log);
+        assert!(!puts.is_empty());
+        assert!(puts.iter().all(|p| p.starts_with("/vault/default/api/tags/")), "{puts:?}");
+        // `person` already has a description and the field it shares; it is not re-created.
+        assert!(!summary.created.contains(&"person".to_string()));
+    }
+
+    #[tokio::test]
+    async fn seeds_through_types_on_091() {
+        crate::clients::parachute::forget_vault_types();
+        let (root, log) = fake_vault(true).await;
+        let summary = seed_tag_schemas(&root, "default", "t", None).await.expect("seed on 0.9.1");
+        let puts = puts(&log);
+        assert!(!puts.is_empty());
+        assert!(puts.iter().all(|p| p.starts_with("/vault/default/api/types/")), "{puts:?}");
+        // The schema read from /types counts: `person` is not created again.
+        assert!(!summary.created.contains(&"person".to_string()));
+        assert!(log.lock().unwrap().iter().any(|(m, p)| m == "GET" && p == "/vault/default/api/types?include_schema=true"));
+    }
 }

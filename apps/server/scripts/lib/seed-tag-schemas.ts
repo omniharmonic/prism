@@ -10,6 +10,11 @@
  *   - GET  /tags?include_schema=true     → [{ name, count, description, fields, ... }]
  *   - PUT  /tags/:tag  { description, fields }  → upsert (server MERGES fields)
  *
+ * Parachute 0.9 (schema 34) keeps every name with fields under `/types` instead: the
+ * schemas are read from `/tags` AND `/types` (merged) and written to `/types/:tag`
+ * (`/tags/:tag` answers 422 `use_types_endpoint` there). Whether the vault has `/types`
+ * is the shared probe in `@prism/core/vault-types`; vault 0.7.x (404) stays on `/tags`.
+ *
  * Auth: vault 0.7.x (≥0.7.1) gates tag-schema writes behind `vault:<name>:admin`
  * — a `:write` token gets 403 `insufficient_scope`. Pass `adminToken` (e.g. from
  * `mintEphemeralAdminToken`) for the PUTs; reads keep using `token`. On 0.6.x
@@ -29,6 +34,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { mergeTagRows, schemaPath, vaultHasTypes } from "@prism/core/vault-types";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -270,8 +276,14 @@ export async function seedTagSchemas(opts: SeedOptions): Promise<SeedResult> {
   const log = opts.log ?? (() => {});
   const desired = opts.schemas ?? loadCanonicalSchemas();
 
-  // 1. Read existing schemas.
-  const existingList = (await vaultFetch(opts, "/tags?include_schema=true").then((r) => r.json())) as VaultTag[];
+  // 1. Read existing schemas (on Parachute 0.9 the ones with fields are types: read both).
+  const hasTypes = await vaultHasTypes(`${opts.vaultUrl}/vault/${opts.vault}/api`, (u, i) => fetch(u, i), {
+    Authorization: `Bearer ${opts.token}`,
+  });
+  const existingList = mergeTagRows(
+    (await vaultFetch(opts, "/tags?include_schema=true").then((r) => r.json())) as VaultTag[],
+    hasTypes ? ((await vaultFetch(opts, "/types?include_schema=true").then((r) => r.json())) as VaultTag[]) : [],
+  );
   const existing = new Map<string, VaultTag>();
   for (const t of existingList) existing.set(t.name, t);
 
@@ -317,7 +329,7 @@ export async function seedTagSchemas(opts: SeedOptions): Promise<SeedResult> {
       result.created.push(tag);
       result.details[tag] = { addedFields, filledDescription };
       if (!opts.dryRun) {
-        await vaultFetch(opts, `/tags/${encodeURIComponent(tag)}`, {
+        await vaultFetch(opts, schemaPath(hasTypes, tag), {
           method: "PUT",
           body: JSON.stringify({
             description: desiredDescription,
@@ -359,7 +371,7 @@ export async function seedTagSchemas(opts: SeedOptions): Promise<SeedResult> {
     result.updated.push(tag);
     result.details[tag] = { addedFields, filledDescription };
     if (!opts.dryRun) {
-      await vaultFetch(opts, `/tags/${encodeURIComponent(tag)}`, {
+      await vaultFetch(opts, schemaPath(hasTypes, tag), {
         method: "PUT",
         body: JSON.stringify({
           description: finalDescription,

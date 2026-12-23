@@ -18,7 +18,6 @@ mod capture;
 mod capture_window;
 mod commands;
 mod confirm;
-mod dropfiles;
 mod export;
 mod export_archive;
 mod host;
@@ -240,24 +239,6 @@ fn on_window_event(w: &tauri::Window, event: &tauri::WindowEvent) {
             if let (Some(id), Some(win)) = (pending, app.get_webview_window(MAIN_WINDOW)) {
                 let _ = win.eval(notify::open_session_js(&id));
             }
-        }
-        // Files dropped on the window: the shell reads the text ones (caps in
-        // dropfiles.rs) and hands CONTENT to the page as a DOM event.
-        tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
-            let paths = paths.clone();
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                let outcome =
-                    tauri::async_runtime::spawn_blocking(move || dropfiles::process(&paths))
-                        .await
-                        .unwrap_or_default();
-                if outcome.notes.is_empty() && outcome.skipped.is_empty() {
-                    return;
-                }
-                if let Some(win) = app.get_webview_window(MAIN_WINDOW) {
-                    let _ = win.eval(dropfiles::deliver_js(&outcome));
-                }
-            });
         }
         _ => {}
     }

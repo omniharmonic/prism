@@ -39,6 +39,18 @@ final class SpeakerReviewsClientTests: XCTestCase {
         XCTAssertEqual(server.requests[1].query, ["status": "open"])
     }
 
+    /// 2026-12-08: a row's remembered-voice match and a candidate's source decode; a bad `voice` is
+    /// dropped instead of losing the review; older shapes still decode (see the list test).
+    func testVoiceMatchAndCandidateSourceDecode() throws {
+        let json = #"{"id":"sr_0123456789abcdef01234567","title":"Ops sync","status":"open","rows":[{"id":"c1","label":"Speaker 1","seconds":61,"kind":"ask","confidence":"medium","guess":{"name":"Alex Chen"},"voice":{"name":"Alex Chen","email":"alex@example.com","score":0.712},"hasClip":false},{"id":"c2","label":"Speaker 2","seconds":9,"kind":"ask","confidence":"low","guess":null,"voice":{"name":"Broken"}}],"candidates":[{"name":"Benjamin","source":"owner"},{"name":"Alex Chen","email":"alex@example.com","source":"attendee"},{"name":"Jo","source":"caption"},{"name":"Plain"}],"answers":{},"pending":2}"#
+        let r = try JSONDecoder().decode(SpeakerReview.self, from: Data(json.utf8))
+        XCTAssertEqual(r.rows[0].voice, .init(name: "Alex Chen", email: "alex@example.com", score: 0.712))
+        XCTAssertEqual(r.rows[0].voice?.line, "Voice matches Alex Chen (71%)")
+        XCTAssertNil(r.rows[1].voice, "a voice without a score is ignored, the row still decodes")
+        XCTAssertEqual(r.candidates.map(\.source), ["owner", "attendee", "caption", nil])
+        XCTAssertEqual(r.candidates.map(\.isInvited), [true, true, false, false])
+    }
+
     func testAnswerPostsTheBody() async throws {
         let (omni, server) = try make { _ in .json(200, #"{"review":\#(Self.review)}"#) }
         _ = try await omni.answerSpeaker("sr_0123456789abcdef01234567", rowID: "c1", choice: .other, name: "Jo Park", email: "jo@example.org")

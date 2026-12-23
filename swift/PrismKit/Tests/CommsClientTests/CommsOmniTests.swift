@@ -43,6 +43,52 @@ final class CommsOmniTests: XCTestCase {
         XCTAssertEqual(d.executor?.name, "comms-send")
     }
 
+    static let mediaPayload = """
+    {"commsThreadId":"th_1","roomId":"!r:x","media":{"attachmentId":"att_1","kind":"image","mime":"image/png","size":1234,"sha256":"abc","name":"Sunset","w":640,"h":480}}
+    """
+    static let mediaDigest = ApprovalDigest.digest(kind: "message", payload: try! PrismJSON.decoder().decode(JSONValue.self, from: Data(mediaPayload.utf8)))
+    static let mediaState = """
+    {"enabled":true,"drafting":false,"turn":null,
+     "reply":{"text":"Here you go.","at":"2026-11-22T10:00:05.000Z","media":[{"kind":"video","token":"tok_v","mime":"video/mp4","size":99,"durationMs":4200,"title":"Clip"}]},
+     "drafts":[{"id":"apr_m","threadId":"omni-comms-x","kind":"message","payload":\(mediaPayload),"digest":"\(mediaDigest)","summary":"Picture","status":"pending",
+       "createdAt":"2026-11-22T10:00:04.000Z","expiresAt":"2026-11-23T10:00:04.000Z","decidedAt":null,"decidedVia":null,"result":null,"supersededBy":null,"revises":null,
+       "executor":{"name":"comms-send","available":true,"enabled":true},"originalRecipients":null}],
+     "media":{"apr_m":{"kind":"image","token":"tok_i","mime":"image/png","w":640,"h":480,"size":1234,"title":"Sunset"}}}
+    """
+
+    func testStateDecodesMediaForDraftsAndTheReply() async throws {
+        let (comms, _) = try make { _ in .json(200, Self.mediaState) }
+        let s = try await comms.omni(threadID: "th_1")
+        let m = try XCTUnwrap(s.media["apr_m"])
+        XCTAssertEqual(m, CommsMedia(kind: "image", token: "tok_i", mime: "image/png", w: 640, h: 480, durationMs: nil, size: 1234, title: "Sunset"))
+        XCTAssertFalse(m.isVideo)
+        let r = try XCTUnwrap(s.reply?.media.first)
+        XCTAssertTrue(r.isVideo)
+        XCTAssertEqual(r.durationMs, 4200)
+        let d = try XCTUnwrap(s.pendingDrafts.first)
+        XCTAssertTrue(d.digestMatchesPayload, "a media draft's digest is the server's, recomputed here")
+        let draft = try XCTUnwrap(CommsDraft(d))
+        XCTAssertEqual(draft.body, "", "a media-only draft has no body")
+        XCTAssertTrue(draft.hasMedia)
+        XCTAssertEqual(draft.threadID, "th_1")
+    }
+
+    func testAnOldListingWithoutMediaStillDecodes() async throws {
+        let (comms, _) = try make { _ in .json(200, Self.state) }
+        let s = try await comms.omni(threadID: "th_1")
+        XCTAssertEqual(s.media, [:])
+        XCTAssertEqual(s.reply?.media, [])
+        XCTAssertFalse(try XCTUnwrap(CommsDraft(try XCTUnwrap(s.pendingDrafts.first))).hasMedia)
+    }
+
+    func testAMalformedMediaEntryIsDroppedNotFatal() async throws {
+        let body = #"{"enabled":true,"drafting":false,"reply":{"text":"x","media":[{"kind":"image"},{"kind":"image","token":"t","mime":"image/png","size":1}]},"drafts":[],"media":{"a":{"nope":1},"b":{"kind":"image","token":"t","mime":"image/png","size":1}}}"#
+        let (comms, _) = try make { _ in .json(200, body) }
+        let s = try await comms.omni(threadID: "th_1")
+        XCTAssertEqual(Array(s.media.keys), ["b"])
+        XCTAssertEqual(s.reply?.media.count, 1)
+    }
+
     func testAssistPostsInstructionAndPickedMessages() async throws {
         let (comms, server) = try make { _ in .json(202, #"{"omniThreadId":"omni-comms-x","turnId":"turn_2","kind":"draft"}"#) }
         let key = IdempotencyKey("press-0000001")!

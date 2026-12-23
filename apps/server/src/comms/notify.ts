@@ -8,7 +8,8 @@
 // DECISION, per incoming message (not the owner's own, not Omni, not deleted, not a system line).
 // Precedence: thread Mute > owner-folder "none" > owner-folder "all" > status / network rules.
 //   never  — COMMS_NOTIFY_ENABLED off · the owner's master switch off · thread muted (Hide alerts)
-//            · archived (incl. the message that un-archives it: Messages brings it back quietly)
+//            · archived (stays archived with "Keep chats archived"; with it off, the message that
+//            un-archives it does not push either: Messages brings it back quietly)
 //            · system folder spam · one of the thread's owner folders says "none" · (unless a
 //            folder says "all") system folder unknown (strangers) / low (unless "low" is on), or the network switched
 //            off · already read · already notified (comms_notify_log).
@@ -16,10 +17,12 @@
 //            the last verdict before ingest stripped the tags) is a status the owner notifies for
 //            (default urgent + action-required); OR it has no verdict and "Not yet sorted" is on;
 //            OR it has no verdict and is a DM with a known person (person note) and
-//            knownPeopleImmediately.
+//            knownPeopleImmediately; OR, with knownPeopleAlways (default on), it is a DM with a
+//            known person whatever its verdict (a "low" one too: the Low folder gate yields).
 //   wait   — everything else waits for the classifier: when the thread's status next CHANGES to a
 //            verdict, it notifies then if that verdict qualifies, else drops. Waiting expires after
-//            PENDING_TTL_MS. low / social never qualify (they are not settable).
+//            PENDING_TTL_MS, and a verdict pushes only messages under LATE_PUSH_MAX_AGE_MS old.
+//            low / social never qualify (they are not settable).
 // QUIET: the owner looking at the thread on any device (read-state.ts isViewing) → no push.
 // COALESCE: messages of one thread arriving within COALESCE_MS go out as ONE notification (the
 // newest message; with hidden previews "N new messages").
@@ -47,6 +50,13 @@ const NO_VERDICT = new Set<CommsStatus>(["unclassified", "triage-failed"]);
 const BODY_MAX = 180;
 /** A message older than this at arrival (a backfill, a catch-up after downtime) never notifies. */
 export const MAX_AGE_MS = 15 * 60_000;
+/** A message waiting for the classifier is pushed on a qualifying verdict only while it is this
+ *  fresh; older ones are dropped (owner, 2026-11-28: the first runs after the re-classify fix work
+ *  through a backlog, and a verdict an hour late is not news). */
+export const LATE_PUSH_MAX_AGE_MS = 60 * 60_000;
+
+/** "Always notify for people I know": a DM with a person note (owner settings knownPeopleAlways). */
+const knownAlways = (s: CommsNotifySettings, thread: Thread): boolean => s.knownPeopleAlways && thread.kind === "dm" && !!thread.personId;
 
 export type Decision = "never" | "now" | "wait";
 
@@ -62,13 +72,15 @@ const qualifies = (s: CommsNotifySettings, status: CommsStatus | null): boolean 
 
 /** The gates that hold whatever the verdict (pure, apart from the read marker). */
 export function blocked(s: CommsNotifySettings, thread: Thread, m: Pick<Message, "sentAt">): boolean {
-  // Archived never pushes (a message that brings a chat back is logged as handled by
-  // store.unarchiveOnArrival; this covers source archives and backfills that stay archived).
+  // Archived never pushes. With "Keep chats archived" (default) a chat stays archived; with it off,
+  // the message that brings a chat back is logged as handled by store.unarchiveOnArrival, and
+  // this covers source archives and backfills that stay archived.
   if (!s.enabled || thread.muted || thread.folder === "spam" || thread.folder === "archived") return true;
   const rule = folderRuleOf(s, thread.folderIds);
   if (rule === "none") return true;
   if (rule !== "all") {
-    if (quietFolder(s, thread.folder)) return true;
+    // A "low" tag files a thread in Low Priority; a known person's DM notifies whatever its tag.
+    if (quietFolder(s, thread.folder) && !(thread.folder === "low" && knownAlways(s, thread))) return true;
     const network = thread.networks[0];
     if (network && s.networks[network] === false) return true;
   }
@@ -87,6 +99,7 @@ export function blocked(s: CommsNotifySettings, thread: Thread, m: Pick<Message,
 export function decideOnArrival(s: CommsNotifySettings, thread: Thread, m: Pick<Message, "sentAt">): Decision {
   if (blocked(s, thread, m)) return "never";
   if (folderRuleOf(s, thread.folderIds) === "all") return "now";
+  if (knownAlways(s, thread)) return "now";
   const verdict = verdictOf(thread);
   if (qualifies(s, verdict)) return "now";
   if (!verdict && s.statuses.unclassified) return "now";
@@ -103,7 +116,8 @@ export function buildCommsNotification(thread: Thread, m: Message, count: number
     "thread-id": thread.id,
     badge,
     category: "COMMS_MESSAGE",
-    "interruption-level": status === "urgent" ? "time-sensitive" : status === "informational" ? "passive" : "active",
+    // A known person's DM is never passive (owner, 2026-11-28: "notifications from people I know").
+    "interruption-level": status === "urgent" ? "time-sensitive" : status === "informational" && !knownAlways(s, thread) ? "passive" : "active",
   };
   if (s.hidePreviews) {
     aps.alert = { body: count > 1 ? `${count} new messages` : "New message" };
@@ -264,7 +278,8 @@ function onThreadChanged(threadId: string): void {
   if (thread.status === w.statusAtArrival && !w.sawNoVerdict) return;
   waiting.delete(threadId);
   const s = getNotifySettings();
-  if (qualifies(s, thread.status)) queueNow(threadId, w.messages);
+  const fresh = w.messages.filter((m) => now() - Date.parse(m.sentAt) <= LATE_PUSH_MAX_AGE_MS);
+  if (qualifies(s, thread.status) && fresh.length) queueNow(threadId, fresh);
 }
 
 /**

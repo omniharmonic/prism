@@ -424,7 +424,8 @@ export function toCommsMessage(m: BbMessage, ctx: WireCtx, chat?: BbChat | null)
   // other side's read receipts on; iMessage gives groups none).
   if (msg.delivery === "read" && typeof m.dateRead === "number" && m.dateRead > 0) msg.readAt = iso(m.dateRead);
   if (typeof m.dateEdited === "number" && m.dateEdited > 0 && !retracted) msg.editedAt = iso(m.dateEdited);
-  const sys = systemOf(m, isSelf ? "You" : name);
+  // A system line names its actor itself; one BlueBubbles sent without a handle says "Someone".
+  const sys = systemOf(m, isSelf ? "You" : sender ? name : "Someone");
   if (sys) msg.system = sys;
   const reply = m.threadOriginatorGuid ? ctx.lookup?.(m.threadOriginatorGuid) : undefined;
   if (m.threadOriginatorGuid) {

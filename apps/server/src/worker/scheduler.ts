@@ -20,7 +20,8 @@
 import { getVaultRegistry, getWorkerCursor, setWorkerCursor, listVaultMirrors } from "../db";
 import { getSecret, secretsConfigured, otherSecretOwners } from "../secrets";
 import { config, type VaultEntry } from "../config";
-import { vault, vaultClient } from "../parachute";
+import { vault, vaultClient, VaultError } from "../parachute";
+import { lostTooMany } from "../partial-list";
 import { MatrixClient, ingestMatrix, reconcileMatrix, owedDue, agentSenderIds, type IngestVault, type MatrixCreds, type OwedRoom, type RoomReplay } from "./matrix";
 import { FathomClient, ingestFathom } from "./fathom";
 import { FirefliesClient, FirefliesError, ingestAndCleanupFireflies, type FirefliesBudget, type FirefliesVault } from "./fireflies";
@@ -46,6 +47,7 @@ import { runVaultLintOnce, vaultLintDue } from "./vault-lint";
 import { linkHealthDue, runLinkHealthOnce } from "./link-health";
 import { peopleLinkScheduleDue, runPeopleLinkScheduleOnce } from "./people-link-schedule";
 import { runTrashPurgeOnce, purgeEnabled as trashPurgeEnabled } from "../pages";
+import { cleanupDue, runCleanupNightly } from "../cleanup";
 import { noteSourceError, recordSourceOutcome, runHealthCheckOnce } from "./health";
 import { passSkipped, takePassSkipped } from "./pass-skip";
 import { defaultSkillsDeps, runSkillsOnce, type PassResult, type SkillsDeps } from "./skills";
@@ -68,6 +70,7 @@ let vaultLintInFlight = false;
 let linkHealthInFlight = false;
 let lastTrashPurgeAt = 0;
 let trashPurgeInFlight = false;
+let cleanupInFlight = false;
 let lastRoutineSweepAt = 0;
 let indexSweepInFlight = false;
 
@@ -1071,12 +1074,28 @@ async function indexSweep(opts: { force?: boolean }): Promise<number> {
   // models, not just the current one. A model-scoped scan cannot see rows left
   // by a PREVIOUS embedder for a note deleted since the switch, so those orphans
   // would survive forever (observed: 2 notes stuck after the nomic switch).
+  //
+  // A listing can be wrong (2026-12-21: a vault upgrade cut it to 1,000 notes and this loop
+  // dropped 31,311 vectors), so missing from it is a hint, never proof: a listing that lost more
+  // than a fifth of the index drops nothing, and any other note goes only once the vault itself
+  // answers 404 for it.
   const live = new Set(lean.map((n) => n.id));
+  const known = allIndexedNoteIds();
+  const missing = [...known].filter((id) => !live.has(id));
   let dropped = 0;
-  for (const id of allIndexedNoteIds()) {
-    if (!live.has(id)) {
-      deindexNote(id);
-      dropped++;
+  if (lostTooMany(missing.length, known.size)) {
+    const why = `${missing.length} of ${known.size} indexed notes are missing from the listing (${lean.length} notes): refusing to drop their vectors`;
+    console.warn(`[worker] index primary: ${why}`);
+    noteSourceError("primary", "index", new Error(why));
+  } else {
+    for (const id of missing) {
+      try {
+        await vault.getNote(id, { includeContent: false });
+      } catch (e) {
+        if (!(e instanceof VaultError) || e.status !== 404) continue; // not proven gone: the next pass asks again
+        deindexNote(id);
+        dropped++;
+      }
     }
   }
 
@@ -1289,6 +1308,17 @@ async function tickRest(): Promise<void> {
       .catch((e) => console.warn("[worker] trash-purge failed:", (e as Error).message))
       .finally(() => {
         trashPurgeInFlight = false;
+      });
+  }
+
+  // Vault clean-up (cleanup.ts): nothing at all until the owner turns a rule on in Settings and
+  // starts its first run by hand. Once a night; fire-and-forget; one clean-up at a time.
+  if (!vaultLintInFlight && !linkHealthInFlight && !cleanupInFlight && cleanupDue()) {
+    cleanupInFlight = true;
+    void runCleanupNightly()
+      .catch((e) => console.warn("[worker] cleanup failed:", (e as Error).message))
+      .finally(() => {
+        cleanupInFlight = false;
       });
   }
 

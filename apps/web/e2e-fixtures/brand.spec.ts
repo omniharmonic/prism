@@ -8,6 +8,9 @@ test('approved faceted brand has accessible names and compact optical sizing',as
  await expect(small.locator('g')).toHaveAttribute('stroke-width','1.6');
  await expect(small.locator('path')).toHaveCount(3);
  await expect(small).toHaveAttribute('viewBox','0 0 32 34');
+ // One colour in the whole mark: a second hue shows as blobs where the strokes overlap, and as a smudge in the centre at small sizes.
+ const strokes=await page.evaluate(()=>[...document.querySelectorAll('svg[viewBox="0 0 32 34"]')].map(svg=>new Set([...svg.querySelectorAll('path')].map(p=>getComputedStyle(p).stroke)).size));
+ expect(new Set(strokes)).toEqual(new Set([1]));
  await page.screenshot({path:testInfo.outputPath('brand-real-sizes.png'),fullPage:true});
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.evaluate(()=>document.documentElement.style.zoom='2');

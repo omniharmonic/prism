@@ -132,14 +132,14 @@ export function AccountSettings() {
 
   const fmt = (ms: number | null) => (ms ? fmtDateTime(new Date(ms), { dateStyle: "medium", timeStyle: "short" }) : "never");
 
-  const cardStyle = { border: "1px solid var(--glass-border)", borderRadius: 10, padding: 16, marginBottom: 16, background: "var(--glass-bg)" } as const;
-  const labelStyle = { fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 } as const;
+  const cardStyle = { border: "1px solid var(--glass-border)", borderRadius: "var(--radius-md)", padding: 16, marginBottom: 16, background: "var(--glass)" } as const;
+  const labelStyle = { fontSize: "var(--text-caption)", fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 } as const;
 
   return (
     <div style={{ maxWidth: 520 }}>
       {error && <Badge variant="error">{error}</Badge>}
       {notice && (
-        <div style={{ ...cardStyle, display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "var(--text-primary)" }}>
+        <div style={{ ...cardStyle, display: "flex", gap: 8, alignItems: "center", fontSize: "var(--text-sm)", color: "var(--text-primary)" }}>
           <Check size={14} /> {notice}
         </div>
       )}
@@ -171,16 +171,16 @@ export function AccountSettings() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={labelStyle}>Display name</div>
             <Input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} style={{ width: "100%" }} />
-            <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>
+            <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", marginTop: 6 }}>
               {profile?.email} <span>· your login (can't be changed here)</span>
             </div>
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <Button onClick={() => void saveProfile()} disabled={busy}><Save size={13} /> Save profile</Button>
+          <Button onClick={() => void saveProfile()} disabled={busy}><Save size={14} /> Save profile</Button>
           {avatar && <Button variant="ghost" onClick={() => setAvatar(null)} disabled={busy}>Remove photo</Button>}
         </div>
-        <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "10px 0 0" }}>
+        <p style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", margin: "10px 0 0" }}>
           Your name and photo identify your cursor, comments, and suggested edits to collaborators.
         </p>
       </div>
@@ -196,7 +196,7 @@ export function AccountSettings() {
         )}
         <Input type="password" placeholder="New password" value={newPw} onChange={(e) => setNewPw(e.target.value)} style={{ width: "100%", marginBottom: 10 }} />
         <Button onClick={() => void changePassword()} disabled={pwBusy || !newPw || (!!profile?.hasPassword && !curPw)}>
-          <KeyRound size={13} /> {profile?.hasPassword ? "Change password" : "Set password"}
+          <KeyRound size={14} /> {profile?.hasPassword ? "Change password" : "Set password"}
         </Button>
       </div>
 
@@ -208,33 +208,33 @@ export function AccountSettings() {
             <div style={labelStyle}>Signed-in devices</div>
           </div>
           {devices.length === 0 ? (
-            <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: 0 }}>
               No Prism apps are signed in to this account.
             </p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {devices.map((d) => (
-                <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: "1px solid var(--glass-border)", borderRadius: 8 }}>
+                <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: "1px solid var(--glass-border)", borderRadius: "var(--radius-md)" }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {d.label ?? "Prism app"}
-                      {d.current && <span style={{ fontSize: 11, color: "var(--text-muted)", marginLeft: 6 }}>(this device)</span>}
+                      {d.current && <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", marginLeft: 6 }}>(this device)</span>}
                     </div>
-                    <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                    <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
                       Last seen {fmt(d.lastSeenAt)} · signed in {fmt(d.createdAt)}
                     </div>
                   </div>
                   {/* One door: only a signed-in DEVICE may revoke devices (a browser session can't). */}
                   {devices.some((x) => x.current) && (
                     <Button variant="ghost" onClick={() => void revokeDevice(d)} title="Sign this device out">
-                      <X size={13} /> Revoke
+                      <X size={14} /> Revoke
                     </Button>
                   )}
                 </div>
               ))}
             </div>
           )}
-          <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "10px 0 0" }}>
+          <p style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", margin: "10px 0 0" }}>
             Each app signs in through your browser and gets its own key. Revoking signs that device out immediately.
             {!devices.some((x) => x.current) && devices.length > 0 && " Devices can be revoked only from the Omni or Prism app on a signed-in device, not from a browser session — to sign this browser out, use Sign out."}
           </p>
@@ -257,11 +257,11 @@ export function AccountSettings() {
             <LogOut size={14} />
             <div style={labelStyle}>Sign out</div>
           </div>
-          <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: "0 0 10px" }}>
             Ends your session on this device and removes the pages saved here for offline use.
           </p>
           <Button variant="ghost" onClick={() => { setSigningOut(true); void account.signOut!().finally(() => setSigningOut(false)); }} disabled={signingOut}>
-            <LogOut size={13} /> {signingOut ? "Signing out…" : "Sign out"}
+            <LogOut size={14} /> {signingOut ? "Signing out…" : "Sign out"}
           </Button>
         </div>
       )}
@@ -274,16 +274,16 @@ export function AccountSettings() {
             <h3 id="account-delete-heading" style={{ ...labelStyle, margin: 0 }}>Delete account</h3>
           </div>
           {profile.isServerOwner ? (
-            <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: 0 }}>
               This is the server owner's account{profile.serverName ? ` for ${profile.serverName}` : ""}. It can't be deleted from here, because the server would be left without its owner — the account goes when you remove the server.
             </p>
           ) : (
             <>
-              <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: "0 0 10px" }}>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: "0 0 10px" }}>
                 Permanently deletes your account{profile.serverName ? ` on ${profile.serverName}` : ""} and signs you out everywhere. Your private pages go to the server owner's Trash.
               </p>
               <Button ref={deleteButton} variant="ghost" onClick={() => setDeleting(true)} style={{ color: "var(--color-danger, #c0392b)" }}>
-                <Trash2 size={13} /> Delete account…
+                <Trash2 size={14} /> Delete account…
               </Button>
             </>
           )}

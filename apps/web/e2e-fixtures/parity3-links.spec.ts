@@ -9,7 +9,7 @@
  * (The iOS app half of the row, NP-NA-04, needs a device.)
  */
 import { test, expect, type Page } from "@playwright/test";
-import { connect, startRealServer, type RealServer } from "./real-server";
+import { connect, resetRetries, startRealServer, type RealServer } from "./real-server";
 
 let server: RealServer;
 test.describe.configure({ mode: "serial" });
@@ -80,7 +80,7 @@ test("page URL: signed out, the link shows the sign-in screen and nothing of the
   // No session: only the server routing, no cookie.
   await page.route((url) => /^\/(api|auth|acl)(\/|$)/.test(url.pathname), async (route) => {
     const url = new URL(route.request().url());
-    const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}` }).catch(() => null);
+    const response = await route.fetch({ url: `http://127.0.0.1:${server.port}${url.pathname}${url.search}`, maxRetries: resetRetries(route) }).catch(() => null);
     if (response) await route.fulfill({ response }); else await route.abort();
   });
   void info;

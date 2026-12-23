@@ -71,7 +71,7 @@ export function BacklinksPill({ noteId, title, inline = false }: { noteId: strin
       <button ref={button} type="button" className="backlinks-pill focus-ring" aria-expanded={open} aria-controls="backlinks-list"
         aria-label={inline ? label : undefined} title={inline ? label : undefined}
         onClick={() => setOpen((o) => !o)}>
-        <ArrowDownLeft size={13} aria-hidden /> {inline ? sources.length : label}
+        <ArrowDownLeft size={14} aria-hidden /> {inline ? sources.length : label}
       </button>
       {open && (
         <div ref={panel} id="backlinks-list" className="backlinks-list prism-menu-enter" role="region" aria-label="Pages that link here">
@@ -85,7 +85,7 @@ export function BacklinksPill({ noteId, title, inline = false }: { noteId: strin
                     setOpen(false);
                     useUIStore.getState().openTab(id, name, inferContentType({ ...row, content: "" } as never));
                   }}>
-                    <FileText size={15} aria-hidden />
+                    <FileText size={16} aria-hidden />
                     <span className="backlinks-item-text">
                       <span className="backlinks-item-title">{name}</span>
                       {row.path && <span className="backlinks-item-path">{row.path}</span>}

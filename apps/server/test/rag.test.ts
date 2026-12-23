@@ -22,7 +22,7 @@ import {
 import { chunkText, chunkNote, toPlainText } from "../src/rag/chunk";
 import { HashEmbedder, cosine, normalize } from "../src/rag/embedder";
 import { reciprocalRankFusion } from "../src/rag/fusion";
-import { upsertNoteChunks, queryTopK, indexedHash, removeNoteChunks } from "../src/rag/store";
+import { upsertNoteChunks, queryTopK, indexedHash, indexedNoteIds, removeNoteChunks } from "../src/rag/store";
 import { runIndexOnce, indexSweepEnabled } from "../src/worker/scheduler";
 import { getEmbedder } from "../src/rag/embedder";
 import { getWorkerCursor, addGrant, addVaultEntry } from "../src/db";
@@ -358,6 +358,42 @@ test("the sweep de-indexes a note that vanished from the vault", async () => {
   await runIndexOnce();
   assert.equal(indexedHash("gone", model), null, "orphan vectors dropped");
   assert.ok(indexedHash("n1", model), "the surviving note is untouched");
+});
+
+test("the sweep drops nothing when more than a fifth of the index is missing from the listing", async () => {
+  const model = getEmbedder().id;
+  for (let i = 0; i < 40; i++) fv.put({ id: `n${i}`, content: `note body ${i}`, path: `p${i}`, metadata: null, tags: [] });
+  await runIndexOnce();
+  // Even notes that are really gone stay indexed while the listing looks broken.
+  for (let i = 0; i < 9; i++) fv.notes.delete(`n${i}`);
+  await runIndexOnce();
+  assert.equal(indexedNoteIds(model).size, 40, "9 of 40 missing: refused");
+  fv.put({ id: "n0", content: "note body 0", path: "p0", metadata: null, tags: [] });
+  await runIndexOnce();
+  assert.equal(indexedNoteIds(model).size, 32, "8 of 40 missing, each one answered 404: dropped");
+});
+
+test("the sweep keeps the vectors of a note the listing left out but the vault still has", async () => {
+  const model = getEmbedder().id;
+  for (const id of ["n1", "hidden"]) fv.put({ id, content: `body of ${id}`, path: id, metadata: null, tags: [] });
+  await runIndexOnce();
+  const inner = globalThis.fetch;
+  let status = 0;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    if (status && url.pathname.endsWith("/notes/hidden")) return new Response("busy", { status });
+    const resp = await inner(input, init);
+    return url.pathname.endsWith("/api/notes") && (init?.method ?? "GET") === "GET" ? Response.json(((await resp.json()) as { id: string }[]).filter((n) => n.id !== "hidden")) : resp;
+  }) as typeof fetch;
+  try {
+    await runIndexOnce();
+    assert.ok(indexedHash("hidden", model), "still in the vault: kept");
+    status = 503;
+    await runIndexOnce();
+    assert.ok(indexedHash("hidden", model), "the vault could not say: kept");
+  } finally {
+    globalThis.fetch = inner;
+  }
 });
 
 test("INDEX_INTERVAL_MS=0 disables the sweep (this test env sets it)", () => {

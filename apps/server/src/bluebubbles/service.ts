@@ -84,6 +84,13 @@ let rowsCache: { at: number; rows: Promise<Map<string, Note>> } | null = null;
 let lastProjectAt = 0;
 let lastIdentityAt = 0;
 
+/** Forget the contacts book (and the people index it holds): a person note was created or given a
+ *  handle (comms tidy). Without this the next projection pass, using a book built before that
+ *  person existed, re-titles the chat back to its number for up to BOOK_TTL_MS. */
+export function dropBlueBubblesContext(): void {
+  ctxCache = null;
+}
+
 export function resetBlueBubblesCachesForTests(): void {
   ctxCache = null;
   lastIdentityAt = 0;

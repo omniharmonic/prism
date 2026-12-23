@@ -235,7 +235,7 @@ function SortableSlide({
         <button
           aria-label={`Delete slide ${index + 1}`}
           onClick={(e) => { e.stopPropagation(); onDelete(); }}
-          className="absolute top-1 right-1 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[var(--glass-hover)]"
+          className="absolute top-1 right-1 p-1 rounded-control opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[var(--glass-hover)]"
           style={{ color: "var(--text-muted)" }}
         >
           <Trash2 size={12} />
@@ -267,7 +267,7 @@ function SlideEditor({
           aria-label="Previous slide"
           onClick={() => onChangeSlide(Math.max(0, activeSlide - 1))}
           disabled={activeSlide === 0}
-          className="p-1 rounded disabled:opacity-30"
+          className="p-1 rounded-control disabled:opacity-30"
         >
           <ChevronLeft size={16} style={{ color: "var(--text-secondary)" }} />
         </button>
@@ -278,7 +278,7 @@ function SlideEditor({
           aria-label="Next slide"
           onClick={() => onChangeSlide(Math.min(slides.length - 1, activeSlide + 1))}
           disabled={activeSlide === slides.length - 1}
-          className="p-1 rounded disabled:opacity-30"
+          className="p-1 rounded-control disabled:opacity-30"
         >
           <ChevronRight size={16} style={{ color: "var(--text-secondary)" }} />
         </button>
@@ -309,7 +309,7 @@ function SlideEditor({
             readOnly={readOnly}
             value={slide}
             onChange={(e) => onUpdateContent(activeSlide, e.target.value)}
-            className="w-full rounded-lg p-3 text-sm resize-none outline-none"
+            className="w-full rounded-control p-3 text-sm resize-none outline-none"
             style={{
               background: "var(--glass)",
               border: "1px solid var(--glass-border)",

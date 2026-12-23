@@ -240,7 +240,7 @@ export function MentionMenu({ editor, state, notes }: { editor: Editor | null; s
                 onClick={() => choose(it)}
               >
                 <span className="prism-mention-option-icon" aria-hidden="true">
-                  {it.kind === "person" ? <User size={15} /> : it.kind === "page" ? <FileText size={15} /> : it.kind === "date" ? <CalendarDays size={15} /> : <Bell size={15} />}
+                  {it.kind === "person" ? <User size={16} /> : it.kind === "page" ? <FileText size={16} /> : it.kind === "date" ? <CalendarDays size={16} /> : <Bell size={16} />}
                 </span>
                 <span className="prism-mention-option-copy">
                   <span className="prism-mention-option-label">
@@ -254,7 +254,7 @@ export function MentionMenu({ editor, state, notes }: { editor: Editor | null; s
         );
       })}
       {((people.isFetching && !people.data) || waiting) && (
-        <div className="prism-mention-menu-status" role="status"><AtSign size={13} aria-hidden="true" /> Finding people…</div>
+        <div className="prism-mention-menu-status" role="status"><AtSign size={14} aria-hidden="true" /> Finding people…</div>
       )}
     </div>
   );

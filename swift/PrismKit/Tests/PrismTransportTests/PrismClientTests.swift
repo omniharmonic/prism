@@ -42,6 +42,27 @@ final class PrismClientTests: XCTestCase {
         XCTAssertNil(r.header("X-Prism-Action-Origin"), "this client never downgrades itself to an agent")
     }
 
+    func testDefaultHeadersAreSentOnEveryRequestAndARequestsOwnHeaderWins() async throws {
+        let server = StubServer { _ in .json(200, "{}") }
+        let store = InMemoryTokenStore()
+        try store.setToken(TestTokens.device, for: origin)
+        let client = PrismClient(origin: origin, tokenStore: store, session: server.session, defaultHeaders: ["X-Comms-Features": "omni-media", "X-Other": "d", "Authorization": "Bearer evil"])
+        _ = try await client.send(.get("/api/x"))
+        _ = try await client.send(PrismRequest(method: "POST", path: "/api/y", headers: ["X-Other": "own"]))
+        XCTAssertEqual(server.requests[0].header("X-Comms-Features"), "omni-media")
+        XCTAssertEqual(server.requests[0].header("X-Other"), "d")
+        XCTAssertEqual(server.requests[0].header("Authorization"), "Bearer \(TestTokens.device)", "defaults can never set the credential either")
+        XCTAssertEqual(server.requests[1].header("X-Comms-Features"), "omni-media")
+        XCTAssertEqual(server.requests[1].header("X-Other"), "own")
+    }
+
+    func testNoDefaultHeadersChangesNothing() async throws {
+        let server = StubServer { _ in .json(200, "{}") }
+        let (client, _) = try makeClient(server)
+        _ = try await client.send(.get("/api/x"))
+        XCTAssertNil(server.requests[0].header("X-Comms-Features"))
+    }
+
     func testPathsThatCouldLeaveTheOriginAreRefusedBeforeAnythingIsSent() async throws {
         let server = StubServer { _ in .json(200, "{}") }
         let (client, _) = try makeClient(server)
@@ -305,6 +326,39 @@ final class PrismClientTests: XCTestCase {
         } catch {
             XCTAssertEqual((error as? PrismError)?.serverCode, "too_many_streams")
         }
+    }
+
+    func testOpenByteStreamYieldsFixedSizeChunksAndMapsANon200() async throws {
+        let server = StubServer { r in
+            r.path == "/ok"
+                ? .response(status: 200, headers: ["Content-Type": "audio/pcm", "X-Audio-Sample-Rate": "24000"],
+                            chunks: [Data([1, 2, 3]), Data((0..<9600).map { UInt8(($0 + 3) % 251) }), Data([9, 9, 9, 9, 9])])
+                : .json(429, #"{"error":"voice_busy"}"#)
+        }
+        let (client, _) = try makeClient(server)
+        let opened = try await client.openByteStream(.get("/ok"), accept: "audio/pcm")
+        XCTAssertTrue(opened.head.body.isEmpty)
+        XCTAssertEqual(opened.head.header("X-Audio-Sample-Rate"), "24000")
+        var sizes: [Int] = []
+        var all = Data()
+        for try await chunk in opened.body { sizes.append(chunk.count); all.append(chunk) }
+        XCTAssertEqual(sizes, [4800, 4800, 8])
+        var expected = Data([1, 2, 3]); expected.append(Data((0..<9600).map { UInt8(($0 + 3) % 251) })); expected.append(Data([9, 9, 9, 9, 9]))
+        XCTAssertEqual(all, expected)
+        XCTAssertEqual(server.requests[0].header("Accept"), "audio/pcm")
+        do {
+            _ = try await client.openByteStream(.get("/busy"), accept: "audio/pcm")
+            XCTFail("expected 429")
+        } catch {
+            let e = error as? PrismError
+            XCTAssertEqual(e?.httpStatus, 429)
+            XCTAssertEqual(e?.serverCode, "voice_busy")
+        }
+        // An empty 2xx body yields no chunks.
+        let (emptyClient, _) = try makeClient(StubServer { _ in .response(status: 200, headers: ["Content-Type": "audio/pcm"], chunks: []) })
+        var count = 0
+        for try await _ in try await emptyClient.openByteStream(.get("/x"), accept: "audio/pcm").body { count += 1 }
+        XCTAssertEqual(count, 0)
     }
 
     // MARK: diagnostics (first-run fix): what the request observer is told — and never told

@@ -114,7 +114,7 @@ export function SetupChecklist({ load, origin = "", intervalMs = 5000, pairing }
   const pairButton = (step: SetupStep) =>
     pairing && step.id === "device" ? (
       <button type="button" className="focus-ring" onClick={(e) => { pairReturn.current = e.currentTarget; setPairOpen(true); }} disabled={!reachable} aria-describedby={reachable ? undefined : "prism-setup-pair-why"}>
-        <QrCode size={13} aria-hidden="true" /> {step.done ? "Pair another phone" : "Pair a phone"}
+        <QrCode size={14} aria-hidden="true" /> {step.done ? "Pair another phone" : "Pair a phone"}
       </button>
     ) : null;
   return (
@@ -152,7 +152,7 @@ export function SetupChecklist({ load, origin = "", intervalMs = 5000, pairing }
                 const hand = BY_HAND[step.id] ?? (step.id.startsWith("integration:") ? "Open Workspace settings → Server → Connections and add its details." : step.id.startsWith("send:") ? SEND_BY_HAND : "");
                 return (
                   <li key={step.id} data-done={step.done} data-step={step.id} data-next={step.id === next || undefined}>
-                    <span className="prism-setup-mark" aria-hidden="true">{step.done ? <Check size={13} /> : <Circle size={13} />}</span>
+                    <span className="prism-setup-mark" aria-hidden="true">{step.done ? <Check size={14} /> : <Circle size={14} />}</span>
                     <div className="prism-setup-body">
                       <strong>{name}<span className="sr-only">{step.done ? " — done" : " — not done"}</span></strong>
                       {!step.done && step.detail && <p>{step.detail}</p>}
@@ -162,7 +162,7 @@ export function SetupChecklist({ load, origin = "", intervalMs = 5000, pairing }
                         <div className="prism-setup-actions">
                           {pairButton(step)}
                           <button type="button" className="focus-ring" onClick={() => { void copyText(setupAgentPrompt(step, origin)).then((ok) => { if (ok && alive.current) setCopied(step.id); }); }}>
-                            <ClipboardCopy size={13} aria-hidden="true" /> {copied === step.id ? "Copied. Paste it to your agent" : "Have your agent do it"}
+                            <ClipboardCopy size={14} aria-hidden="true" /> {copied === step.id ? "Copied. Paste it to your agent" : "Have your agent do it"}
                           </button>
                           {hand && <button type="button" className="focus-ring" aria-expanded={open === step.id} onClick={() => setOpen(open === step.id ? null : step.id)}>Do it myself</button>}
                         </div>

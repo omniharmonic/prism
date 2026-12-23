@@ -381,7 +381,7 @@ function Editor({ label, value, personTarget, opener, onClose, save: saveRoot, a
             <button type="button" className="db-icon-btn focus-ring db-sv-link" disabled={busy} aria-expanded={open} data-linked={linked || undefined} data-sv-pick={`${row.id}:${key}`}
               aria-label={`Link a page for ${name}`} title={linked ? `Linked to ${linkLabel(text)} — choose another page` : "Link a page"}
               onClick={() => (open ? closePicker() : (setFieldPanel(null), setPicking({ rowId: row.id, key })))}>
-              <Link2 size={13} aria-hidden="true" />
+              <Link2 size={14} aria-hidden="true" />
             </button>
           );
         })()}
@@ -471,9 +471,9 @@ function Editor({ label, value, personTarget, opener, onClose, save: saveRoot, a
                     )}
                     {isList && (
                       <td className="db-sv-actions">
-                        <button type="button" className="db-icon-btn focus-ring" aria-label={`Move item ${i + 1} up`} disabled={busy || i === 0} onClick={() => move(i, -1)}><ArrowUp size={13} aria-hidden="true" /></button>
-                        <button type="button" className="db-icon-btn focus-ring" aria-label={`Move item ${i + 1} down`} disabled={busy || i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} aria-hidden="true" /></button>
-                        <button type="button" className="db-icon-btn focus-ring" data-sv-remove aria-label={`Remove item ${i + 1}`} disabled={busy} onClick={() => remove(i)}><Trash2 size={13} aria-hidden="true" /></button>
+                        <button type="button" className="db-icon-btn focus-ring" aria-label={`Move item ${i + 1} up`} disabled={busy || i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} aria-hidden="true" /></button>
+                        <button type="button" className="db-icon-btn focus-ring" aria-label={`Move item ${i + 1} down`} disabled={busy || i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} aria-hidden="true" /></button>
+                        <button type="button" className="db-icon-btn focus-ring" data-sv-remove aria-label={`Remove item ${i + 1}`} disabled={busy} onClick={() => remove(i)}><Trash2 size={14} aria-hidden="true" /></button>
                       </td>
                     )}
                   </tr>
@@ -499,7 +499,7 @@ function Editor({ label, value, personTarget, opener, onClose, save: saveRoot, a
           <div>
             <button type="button" className="db-ghost focus-ring" data-sv-add disabled={busy || !canAdd} onClick={add}
               title={!canAdd ? (rows.length >= MAX_EDIT_ROWS ? "This list is at the size that can be edited here." : "There is no item to shape a new one by.") : undefined}>
-              <Plus size={13} aria-hidden="true" /> Add item
+              <Plus size={14} aria-hidden="true" /> Add item
             </button>
           </div>
         )}
@@ -575,7 +575,7 @@ function FieldPanel({ mode, name, existing, used, itemWord, onAdd, onRename, onR
     <section className="db-sv-picker db-sv-fieldpanel" role="group" aria-label={title} data-sv-fieldpanel>
       <div className="db-sv-picker-head">
         <span>{title}</span>
-        <button type="button" className="db-icon-btn focus-ring" aria-label="Close the field form" onClick={onClose}><X size={13} aria-hidden="true" /></button>
+        <button type="button" className="db-icon-btn focus-ring" aria-label="Close the field form" onClick={onClose}><X size={14} aria-hidden="true" /></button>
       </div>
       {removing ? (
         <div className="db-sv-confirm" role="alertdialog" aria-label="Remove this field?">
@@ -595,7 +595,7 @@ function FieldPanel({ mode, name, existing, used, itemWord, onAdd, onRename, onR
           {mode === "add" && <p className="db-sv-note">A new field is saved on the items you fill it in on.</p>}
           <span className="db-sv-conflict-actions">
             <button type="submit" className="db-primary focus-ring">{mode === "add" ? "Add field" : "Rename"}</button>
-            {mode === "edit" && <button type="button" className="db-ghost db-danger focus-ring" onClick={() => setRemoving(true)}><Trash2 size={13} aria-hidden="true" /> Remove field…</button>}
+            {mode === "edit" && <button type="button" className="db-ghost db-danger focus-ring" onClick={() => setRemoving(true)}><Trash2 size={14} aria-hidden="true" /> Remove field…</button>}
           </span>
         </form>
       )}
@@ -647,7 +647,7 @@ function PagePicker({ label, target, onPick, onClose }: { label: string; target:
     <section className="db-sv-picker" role="group" aria-label={`Link a page for ${label}`}>
       <div className="db-sv-picker-head">
         <span>Link a page for {label}</span>
-        <button type="button" className="db-icon-btn focus-ring" aria-label="Close the page list" onClick={onClose}><X size={13} aria-hidden="true" /></button>
+        <button type="button" className="db-icon-btn focus-ring" aria-label="Close the page list" onClick={onClose}><X size={14} aria-hidden="true" /></button>
       </div>
       <div className="db-pop-search">
         <Search size={14} aria-hidden="true" />

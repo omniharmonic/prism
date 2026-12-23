@@ -43,6 +43,7 @@ import { ensureTree, treeUpsertNote, treeRemoveNote, rowRef, TREE_META_KEYS, typ
 import type { VaultEntry } from "./config";
 import { purgeAttachmentsForNote } from "./attachments";
 import { tellPagesChanged } from "./page-notice";
+import { cleanedIds, dropLedger as dropCleanupLedger, keepNote } from "./cleanup-store";
 import {
   TRASH_TAG,
   TRASH_META,
@@ -894,7 +895,10 @@ export function createPagesApi(opts: PagesApiOptions = {}) {
     }
     const q = (c.req.query("q") ?? "").trim().toLowerCase().slice(0, 200);
     const admin = isAdmin(actor);
-    const visible = rows.filter((x) => x.tags.includes(TRASH_TAG) && canView(actor, rowRef(x)));
+    // What a clean-up rule moved here has its own list (Settings → Clean-up): thousands of old
+    // receipts must not bury the pages people deleted.
+    const cleaned = cleanedIds(entry.id);
+    const visible = rows.filter((x) => x.tags.includes(TRASH_TAG) && !cleaned.has(x.id) && canView(actor, rowRef(x)));
     const ids = new Set(visible.map((x) => x.id));
     const childCount = new Map<string, number>();
     for (const x of visible) if (x.trashedRoot && x.trashedRoot !== x.id && ids.has(x.trashedRoot)) childCount.set(x.trashedRoot, (childCount.get(x.trashedRoot) ?? 0) + 1);
@@ -959,6 +963,7 @@ export function createPagesApi(opts: PagesApiOptions = {}) {
       for (const it of [{ id: root.id, path: root.path, stamp: root.updatedAt }, ...group.map((g) => ({ id: g.id, path: g.path, stamp: g.updatedAt }))]) {
         try {
           await casWrite(entry, it.id, it.path, it.stamp, { metadata: clear, tags: { remove: [TRASH_TAG] } });
+          keepNote(entry.id, it.id); // a cleaned-up note taken back here is not picked up again
           ledgerDelete(entry.id, it.id);
           done.push(it.id);
         } catch (e) {
@@ -1133,6 +1138,7 @@ export function recordTrashedNote(vaultId: string, noteId: string, at: string, b
 }
 function ledgerDelete(vaultId: string, noteId: string): void {
   db.prepare("DELETE FROM page_trash_ledger WHERE vault_id = ? AND note_id = ?").run(vaultId, noteId);
+  dropCleanupLedger(vaultId, noteId);
 }
 
 /**

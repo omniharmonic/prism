@@ -1,12 +1,12 @@
 .sync-state-region { display: inline-flex; min-width: 0; }
 .sync-state {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0;
-  font-size: 12px; line-height: 1; white-space: nowrap; color: var(--text-muted);
-  border-radius: 6px; background: transparent;
+  font-size: var(--text-caption); line-height: 1; white-space: nowrap; color: var(--text-muted);
+  border-radius: var(--radius-sm); background: transparent;
 }
 .sync-state-header { height: var(--control-h-sm); padding: 0 8px; }
-.sync-state-phone { height: 30px; padding: 0 4px; font-size: 11px; }
-.sync-state-footer { min-height: 32px; padding: 0 8px; font-size: 12px; }
+.sync-state-phone { height: var(--control-h-md); padding: 0 4px; font-size: var(--text-xs); }
+.sync-state-footer { min-height: var(--control-h-md); padding: 0 8px; font-size: var(--text-caption); }
 button.sync-state { cursor: pointer; }
 button.sync-state:hover { background: var(--glass-hover); color: var(--text-secondary); }
 button.sync-state:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }

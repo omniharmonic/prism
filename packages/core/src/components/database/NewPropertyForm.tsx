@@ -196,7 +196,7 @@ export function NewPropertyForm({ tags, schemaBacked, knownTags, existing, headi
           <span className="db-new-option-add">
             <input aria-label="New option" value={newOpt} maxLength={80} placeholder="Add an option…" onChange={(e) => setNewOpt(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addOption(); } }} />
-            <button type="button" className="db-ghost" onClick={addOption} disabled={!newOpt.trim()}><Plus size={13} aria-hidden="true" /> Add option</button>
+            <button type="button" className="db-ghost" onClick={addOption} disabled={!newOpt.trim()}><Plus size={14} aria-hidden="true" /> Add option</button>
           </span>
         </fieldset>
       )}

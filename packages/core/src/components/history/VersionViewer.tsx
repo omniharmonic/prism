@@ -344,7 +344,7 @@ function DiffView({ rows }: { rows: DiffRow[] }) {
               key={i}
               type="button"
               onClick={() => setOpen(new Set(open).add(i))}
-              className="w-full text-left text-xs my-1 px-2 py-1 rounded"
+              className="w-full text-left text-xs my-1 px-2 py-1 rounded-control"
               style={{ color: "var(--text-muted)", background: "var(--glass)" }}
             >
               ⋯ {r.lines.length} unchanged line{r.lines.length === 1 ? "" : "s"}

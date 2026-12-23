@@ -9,6 +9,7 @@
  * database underneath is never unmounted, so its scroll position is kept and
  * focus returns to the row that opened it.
  */
+import { PageSkeleton } from "../ui/Skeleton";
 import { Suspense, useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Maximize2, PanelRight, Square, X } from "lucide-react";
@@ -85,20 +86,20 @@ export function RowPeek({ noteId, mode, onMode, onClose, canSetMode, steps }: {
             </div>
           )}
           <div className="db-peek-modes" role="group" aria-label="Open pages in">
-            <button type="button" className="db-icon-btn" aria-pressed={mode === "side"} title="Side peek" aria-label="Side peek" onClick={() => onMode("side")}><PanelRight size={15} /></button>
-            <button type="button" className="db-icon-btn" aria-pressed={mode === "center"} title="Center peek" aria-label="Center peek" onClick={() => onMode("center")}><Square size={15} /></button>
-            <button type="button" className="db-icon-btn" title="Full page" aria-label="Full page" onClick={() => { if (canSetMode) onMode("page"); openFull(); }}><Maximize2 size={15} /></button>
+            <button type="button" className="db-icon-btn" aria-pressed={mode === "side"} title="Side peek" aria-label="Side peek" onClick={() => onMode("side")}><PanelRight size={16} /></button>
+            <button type="button" className="db-icon-btn" aria-pressed={mode === "center"} title="Center peek" aria-label="Center peek" onClick={() => onMode("center")}><Square size={16} /></button>
+            <button type="button" className="db-icon-btn" title="Full page" aria-label="Full page" onClick={() => { if (canSetMode) onMode("page"); openFull(); }}><Maximize2 size={16} /></button>
           </div>
           <button type="button" className="db-ghost" onClick={openFull}>Open as page</button>
         </div>
         <div className="db-peek-body">
-          {isLoading ? <p className="db-state" role="status">Loading page…</p>
+          {isLoading ? <PageSkeleton />
             : isError || !note ? <div className="db-state" role="alert"><h2>This page can’t be opened</h2><p>It may have been moved, removed, or your access changed.</p></div>
             : live ? (
               <RendererBoundary key={note.id}><collab.CollabDocument noteId={note.id} note={note} /></RendererBoundary>
             ) : Renderer ? (
               <RendererBoundary key={note.id}>
-                <Suspense fallback={<p className="db-state" role="status">Loading page…</p>}>
+                <Suspense fallback={<PageSkeleton />}>
                   <Renderer note={note} onSave={locked ? undefined : onSave} onMetadataChange={locked ? undefined : onMeta} readOnly={locked || undefined} />
                 </Suspense>
               </RendererBoundary>

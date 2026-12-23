@@ -127,7 +127,7 @@ function WorkspaceSetup({
     "focus-ring min-h-control w-full min-w-0 rounded-lg border border-[var(--glass-border)] bg-[var(--bg-base)] px-3 text-sm text-[var(--text-primary)]";
   const actionError = (key: string) =>
     errors[key] ? (
-      <p role="alert" className="mt-2 text-sm text-[var(--color-error)]">
+      <p role="alert" className="mt-2 text-sm text-[var(--color-danger)]">
         {errors[key]}
       </p>
     ) : null;
@@ -292,7 +292,7 @@ function WorkspaceSetup({
                     key={vault.id}
                     className="flex min-w-0 items-center gap-2 rounded-lg bg-[var(--glass)] px-3 py-2 text-sm"
                   >
-                    <Database size={15} className="shrink-0" />
+                    <Database size={16} className="shrink-0" />
                     <span
                       className="break-words"
                       style={{ overflowWrap: "anywhere" }}
@@ -353,7 +353,7 @@ function WorkspaceSetup({
                         );
                     }}
                   >
-                    <ArrowRightLeft size={15} /> Move vault
+                    <ArrowRightLeft size={16} /> Move vault
                   </Button>
                 </div>
                 {selected && (

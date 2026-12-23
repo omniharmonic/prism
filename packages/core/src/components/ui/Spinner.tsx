@@ -2,10 +2,12 @@ import { cn } from "../../lib/cn";
 
 interface SpinnerProps {
   size?: number;
+  /** The colour of the arc; inside a filled button that is the label's ("currentColor"). */
+  color?: string;
   className?: string;
 }
 
-export function Spinner({ size = 20, className }: SpinnerProps) {
+export function Spinner({ size = 20, color = "var(--text-secondary)", className }: SpinnerProps) {
   return (
     <svg
       width={size}
@@ -13,7 +15,8 @@ export function Spinner({ size = 20, className }: SpinnerProps) {
       viewBox="0 0 24 24"
       fill="none"
       className={cn("animate-spin", className)}
-      style={{ color: "var(--text-secondary)" }}
+      style={{ color }}
+      aria-hidden="true"
     >
       <circle
         cx="12"

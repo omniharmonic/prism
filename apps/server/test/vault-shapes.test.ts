@@ -152,6 +152,8 @@ test("lint: rates, threshold, rise and persistence (injected listing)", async ()
   // Two tags that define one field differently (a spec that is also a report): about the tag pair, not this note's data.
   assert.equal(lintRows([{ metadata: {}, validation_status: { warnings: [{ field: "status", reason: "schema_conflict" }] } }], "spec").warned, 0);
   assert.equal(lintRows([{ metadata: {}, validation_status: { warnings: [{ field: "status", reason: "schema_conflict" }, { field: "status", reason: "enum_mismatch" }] } }], "spec").warned, 1);
+  // Vault 0.9.1's "did you mean" hint about a field's name.
+  assert.equal(lintRows([{ metadata: {}, validation_status: { warnings: [{ field: "projects", reason: "near_name" }] } }], "spec").warned, 0);
   const broken = await runVaultLintOnce("primary", { ...deps, list: async () => { throw new Error("GET /notes: 503"); } });
   assert.equal(broken.status, "error");
   assert.match(broken.error!, /503/);

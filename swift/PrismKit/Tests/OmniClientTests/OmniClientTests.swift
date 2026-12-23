@@ -137,6 +137,88 @@ final class OmniClientTests: XCTestCase {
         XCTAssertEqual(server.requests[2].header("Content-Type"), "application/json")
     }
 
+    // MARK: models (one conversation's model)
+
+    func testModelsDecodesTheAllowlistedMenu() async throws {
+        let (omni, server) = try make { r in
+            r.path == "/api/omni/models"
+                ? .json(200, #"{"enabled":true,"models":[{"provider":"anthropic","providerName":"Anthropic","model":"claude-opus-5-5","available":true,"isHermesDefault":false},{"provider":"lmstudio","providerName":"LM Studio","model":"qwen3-14b","available":false,"isHermesDefault":false}],"hermesDefault":{"provider":"openai-codex","model":"gpt-5.6-sol"}}"#)
+                : .json(404, "{}")
+        }
+        let menu = try await omni.models()
+        XCTAssertEqual(server.requests[0].method, "GET")
+        XCTAssertTrue(menu.enabled)
+        XCTAssertEqual(menu.models.map(\.choice), [ModelChoice(provider: "anthropic", model: "claude-opus-5-5"), ModelChoice(provider: "lmstudio", model: "qwen3-14b")])
+        XCTAssertEqual(menu.models.map(\.available), [true, false])
+        XCTAssertEqual(menu.hermesDefault, ModelChoice(provider: "openai-codex", model: "gpt-5.6-sol"))
+    }
+
+    func testAnOffMenuDecodes() async throws {
+        let (omni, _) = try make { _ in .json(200, #"{"enabled":false,"models":[],"hermesDefault":null}"#) }
+        let menu = try await omni.models()
+        XCTAssertFalse(menu.enabled)
+        XCTAssertTrue(menu.models.isEmpty)
+        XCTAssertNil(menu.hermesDefault)
+    }
+
+    func testTheMenuSaysWhetherTheDefaultCanBeChangedAndOlderServersSayNo() async throws {
+        let (omni, _) = try make { _ in .json(200, #"{"enabled":true,"models":[],"hermesDefault":null,"defaultEditable":true}"#) }
+        let menu = try await omni.models()
+        XCTAssertTrue(menu.defaultEditable)
+        XCTAssertNil(menu.defaultReadOnlyReason)
+        let (readOnly, _) = try make { _ in .json(200, #"{"enabled":true,"models":[],"hermesDefault":null,"defaultEditable":false,"defaultReadOnlyReason":"hermes_route_missing"}"#) }
+        let ro = try await readOnly.models()
+        XCTAssertFalse(ro.defaultEditable)
+        XCTAssertEqual(ro.defaultReadOnlyReason, "hermes_route_missing")
+        let (older, _) = try make { _ in .json(200, #"{"enabled":true,"models":[],"hermesDefault":null}"#) }
+        let old = try await older.models()
+        XCTAssertFalse(old.defaultEditable)
+    }
+
+    func testSetDefaultModelPutsTheChoiceAndDecodesWhatTheAgentReports() async throws {
+        let (omni, server) = try make { _ in
+            .json(200, #"{"changed":true,"hermesDefault":{"provider":"anthropic","model":"claude-opus-5-5"},"models":[{"provider":"anthropic","providerName":"Anthropic","model":"claude-opus-5-5","available":true,"isHermesDefault":true}]}"#)
+        }
+        let claude = ModelChoice(provider: "anthropic", model: "claude-opus-5-5")
+        let change = try await omni.setDefaultModel(claude)
+        XCTAssertEqual(server.requests[0].method, "PUT")
+        XCTAssertEqual(server.requests[0].path, "/api/omni/models/default")
+        XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: server.requests[0].body), ["provider": "anthropic", "model": "claude-opus-5-5"])
+        XCTAssertTrue(change.changed)
+        XCTAssertEqual(change.hermesDefault, claude)
+        XCTAssertEqual(change.models.map(\.isHermesDefault), [true])
+    }
+
+    func testAFailedDefaultChangeCarriesTheServersReason() async throws {
+        let (omni, _) = try make { _ in
+            .json(409, #"{"error":"hermes_refused","detail":"Hermes refused: no such model","hermesDefault":{"provider":"openai-codex","model":"gpt-5.6-sol"}}"#)
+        }
+        do {
+            _ = try await omni.setDefaultModel(ModelChoice(provider: "anthropic", model: "claude-opus-5-5"))
+            XCTFail("expected a refusal")
+        } catch let error as PrismError {
+            guard case .conflict(let f) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(f.code, "hermes_refused")
+            XCTAssertEqual(f.detail, "Hermes refused: no such model")
+        }
+    }
+
+    func testSetThreadModelSendsTheChoiceAndClearingSendsAnExplicitNull() async throws {
+        let chosen = threadJSON.replacingOccurrences(of: #""source":"text"}"#, with: #""source":"text","modelChoice":{"provider":"anthropic","model":"claude-opus-5-5"}}"#)
+        let json = threadJSON
+        let (omni, server) = try make { r in
+            r.bodyString.contains("anthropic") ? .json(200, #"{"thread":\#(chosen)}"#) : .json(200, #"{"thread":\#(json)}"#)
+        }
+        let t = try await omni.setThreadModel("omni_abc", ModelChoice(provider: "anthropic", model: "claude-opus-5-5"))
+        XCTAssertEqual(t.modelChoice, ModelChoice(provider: "anthropic", model: "claude-opus-5-5"))
+        XCTAssertEqual(server.requests[0].method, "PATCH")
+        XCTAssertEqual(server.requests[0].path, "/api/omni/threads/omni_abc")
+        XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: server.requests[0].body), ["model": ["provider": "anthropic", "model": "claude-opus-5-5"]])
+        let cleared = try await omni.setThreadModel("omni_abc", nil)
+        XCTAssertNil(cleared.modelChoice)
+        XCTAssertEqual(server.requests[1].bodyString, #"{"model":null}"#)
+    }
+
     func testExplicitReadAcknowledgementBindsTheDisplayedSequence() async throws {
         let (omni, server) = try make { _ in .json(200, "{\"acknowledged\":true}") }
         let read = try await omni.acknowledgeThreadRead("omni_abc", through: 12)
@@ -177,6 +259,14 @@ final class OmniClientTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: server.requests[0].body), ["text": "and email her", "noteIds": ["01J"]])
         XCTAssertEqual(server.requests[1].bodyString, #"{"text":"and email her"}"#)
         XCTAssertNil(server.requests[2].header("Idempotency-Key"))
+    }
+
+    func testStartTurnSpokenFlag() async throws {
+        let (omni, server) = try make { _ in .json(202, #"{"turnId":"turn_1","status":"running"}"#) }
+        _ = try await omni.startTurn(threadID: "omni_abc", text: "hi", spoken: true)
+        _ = try await omni.startTurn(threadID: "omni_abc", text: "hi")
+        XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: server.requests[0].body), ["text": "hi", "spoken": true])
+        XCTAssertEqual(server.requests[1].bodyString, #"{"text":"hi"}"#, "an unspoken turn's body is unchanged")
     }
 
     func testCancelTurn() async throws {

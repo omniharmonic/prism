@@ -98,15 +98,15 @@ export function TableControls({ editor }: { editor: Editor }) {
   const run = (fn: () => boolean) => { fn(); editor.commands.focus(); };
   const can = editor.can();
   const actions = [
-    { label: "Add row above", icon: <BetweenHorizontalStart size={15} />, ok: can.addRowBefore(), run: () => editor.chain().focus().addRowBefore().run() },
-    { label: "Add row below", icon: <BetweenHorizontalEnd size={15} />, ok: can.addRowAfter(), run: () => editor.chain().focus().addRowAfter().run() },
-    { label: "Delete row", icon: <Rows3 size={15} />, ok: can.deleteRow(), run: () => editor.chain().focus().deleteRow().run() },
-    { label: "Add column left", icon: <BetweenVerticalStart size={15} />, ok: can.addColumnBefore(), run: () => editor.chain().focus().addColumnBefore().run() },
-    { label: "Add column right", icon: <BetweenVerticalEnd size={15} />, ok: can.addColumnAfter(), run: () => editor.chain().focus().addColumnAfter().run() },
-    { label: "Delete column", icon: <Columns3 size={15} />, ok: can.deleteColumn(), run: () => editor.chain().focus().deleteColumn().run() },
-    { label: "Toggle header row", icon: <PanelTop size={15} />, ok: can.toggleHeaderRow(), run: () => editor.chain().focus().toggleHeaderRow().run() },
-    { label: "Toggle header column", icon: <PanelLeft size={15} />, ok: can.toggleHeaderColumn(), run: () => editor.chain().focus().toggleHeaderColumn().run() },
-    { label: "Delete table", icon: <Grid2x2X size={15} />, ok: can.deleteTable(), run: () => editor.chain().focus().deleteTable().run(), danger: true },
+    { label: "Add row above", icon: <BetweenHorizontalStart size={16} />, ok: can.addRowBefore(), run: () => editor.chain().focus().addRowBefore().run() },
+    { label: "Add row below", icon: <BetweenHorizontalEnd size={16} />, ok: can.addRowAfter(), run: () => editor.chain().focus().addRowAfter().run() },
+    { label: "Delete row", icon: <Rows3 size={16} />, ok: can.deleteRow(), run: () => editor.chain().focus().deleteRow().run() },
+    { label: "Add column left", icon: <BetweenVerticalStart size={16} />, ok: can.addColumnBefore(), run: () => editor.chain().focus().addColumnBefore().run() },
+    { label: "Add column right", icon: <BetweenVerticalEnd size={16} />, ok: can.addColumnAfter(), run: () => editor.chain().focus().addColumnAfter().run() },
+    { label: "Delete column", icon: <Columns3 size={16} />, ok: can.deleteColumn(), run: () => editor.chain().focus().deleteColumn().run() },
+    { label: "Toggle header row", icon: <PanelTop size={16} />, ok: can.toggleHeaderRow(), run: () => editor.chain().focus().toggleHeaderRow().run() },
+    { label: "Toggle header column", icon: <PanelLeft size={16} />, ok: can.toggleHeaderColumn(), run: () => editor.chain().focus().toggleHeaderColumn().run() },
+    { label: "Delete table", icon: <Grid2x2X size={16} />, ok: can.deleteTable(), run: () => editor.chain().focus().deleteTable().run(), danger: true },
   ];
   const cellAttrs = editor.isActive("tableHeader") ? editor.getAttributes("tableHeader") : editor.getAttributes("tableCell");
   const cellColor = (cellAttrs.cellColor as string | null | undefined) ?? null;
@@ -124,7 +124,7 @@ export function TableControls({ editor }: { editor: Editor }) {
           {a.danger && (
             <span className="selection-dropdown">
               <button ref={colorRef} type="button" data-editor-menu-anchor aria-label="Cell background color" title="Cell background color" aria-haspopup="menu" aria-expanded={colorOpen}
-                onClick={() => setColorOpen((v) => !v)}><PaintBucket size={15} /></button>
+                onClick={() => setColorOpen((v) => !v)}><PaintBucket size={16} /></button>
               {colorOpen && (() => {
                 // Fixed: the toolbar scrolls sideways on phones and would clip an absolutely placed menu.
                 const r = colorRef.current?.getBoundingClientRect();

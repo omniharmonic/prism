@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../ui/Skeleton";
 import { ProjectSections } from "../ProjectSections";
 import { leafTitle } from "../../lib/pages/containerTitle";
 import { useAgentDocumentSnapshot } from "../../lib/agent/documentSnapshots";
@@ -469,11 +470,7 @@ export default function DocumentRenderer({ note, onMetadataChange, readOnly }: R
   }, [initialHtml]);
 
   if (initialHtml === null) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-sm" style={{ color: "var(--text-muted)" }}>Loading editor...</div>
-      </div>
-    );
+    return <PageSkeleton label="Loading editor…" />;
   }
 
   return (
@@ -672,14 +669,14 @@ function GhostTextOverlay({
         <div className="flex items-center gap-1.5">
           {canAdopt && <button
             onClick={handleAccept}
-            className="px-3 py-1 rounded text-xs font-medium"
+            className="px-3 min-h-control py-1 rounded-control text-xs font-medium"
             style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
           >
             {hosted ? "Show latest" : "Accept"}
           </button>}
           <button
             onClick={hosted ? remoteHost!.keepMine : rejectGhostText}
-            className="px-3 py-1 rounded text-xs"
+            className="px-3 min-h-control py-1 rounded-control text-xs"
             style={{ color: "var(--text-secondary)", background: "var(--glass)" }}
           >
             {hosted ? (canAdopt ? "Keep mine" : "Dismiss") : "Reject"}

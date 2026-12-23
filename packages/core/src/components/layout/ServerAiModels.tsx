@@ -116,7 +116,7 @@ export function ServerAiModels({ host }: { host: HostServices }) {
                     else if (localModels[0]) void save(skill, { provider, model: localModels[0].id });
                     else setError("No local model is available on the server yet.");
                   }}
-                  className="h-6 rounded px-1 text-[10px] outline-none"
+                  className="h-6 rounded-control px-1 text-[10px] outline-none"
                   style={selectStyle}
                   aria-label={`${skill} provider`}
                 >
@@ -126,7 +126,7 @@ export function ServerAiModels({ host }: { host: HostServices }) {
                 <select
                   value={current.model}
                   onChange={(e) => void save(skill, { provider: current.provider, model: e.target.value })}
-                  className="h-6 rounded px-1 text-[10px] outline-none"
+                  className="h-6 rounded-control px-1 text-[10px] outline-none"
                   style={selectStyle}
                   aria-label={`${skill} model`}
                 >
@@ -140,7 +140,7 @@ export function ServerAiModels({ host }: { host: HostServices }) {
                 <button
                   onClick={() => void test(skill, current)}
                   disabled={t === "running"}
-                  className="h-6 rounded text-[10px] disabled:opacity-50 hover:bg-[var(--glass-hover)]"
+                  className="h-6 rounded-control text-[10px] disabled:opacity-50 hover:bg-[var(--glass-hover)]"
                   style={{ border: "1px solid var(--glass-border)", color: "var(--text-secondary)" }}
                   title="Run a tiny test on the server with this route"
                 >

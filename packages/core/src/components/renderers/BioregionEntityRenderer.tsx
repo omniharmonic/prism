@@ -6,6 +6,7 @@
  * fields, and — for signals — the affects/response links that close the
  * sense→respond loop.
  */
+import { PageSkeleton } from "../ui/Skeleton";
 import { scalarText } from "../../lib/database/structured";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
@@ -64,7 +65,7 @@ const BODY_CSS = `
 
 const smallBtn: React.CSSProperties = {
   padding: "4px 12px",
-  borderRadius: 7,
+  borderRadius: "var(--radius-md)",
   border: "1px solid rgba(128,128,128,0.4)",
   background: "transparent",
   color: "inherit",
@@ -168,13 +169,13 @@ export default function BioregionEntityRenderer({ note, onSave, onMetadataChange
     return (
       <div style={{ height: "100%", display: "flex", flexDirection: "column" }} data-testid="bioregion-entity">
         <div style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 20px 0" }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color, textTransform: "uppercase", letterSpacing: 0.4 }}>{tag}</span>
+          <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color, textTransform: "uppercase", letterSpacing: 0.4 }}>{tag}</span>
           <button style={{ ...smallBtn, marginLeft: "auto" }} onClick={() => setEditing(false)} data-testid="bioregion-done" title="Back to the map view">
             Done
           </button>
         </div>
         <div style={{ flex: 1, minHeight: 0 }}>
-          <Suspense fallback={<div style={{ padding: 24, opacity: 0.6, font: "14px system-ui" }}>Loading editor…</div>}>
+          <Suspense fallback={<PageSkeleton label="Loading editor…" />}>
             <DocumentEditor note={note} onSave={stableOnSave} onMetadataChange={stableOnMetadataChange} readOnly={readOnly} />
           </Suspense>
         </div>
@@ -185,8 +186,8 @@ export default function BioregionEntityRenderer({ note, onSave, onMetadataChange
   return (
     <div style={{ maxWidth: 820, margin: "0 auto", padding: 20, fontFamily: "system-ui, sans-serif" }} data-testid="bioregion-entity">
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={{ fontSize: 11, fontWeight: 700, color, textTransform: "uppercase", letterSpacing: 0.4 }}>{tag}</span>
-        {sensing && <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 12, opacity: 0.7 }}>{sensing}</span>}
+        <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color, textTransform: "uppercase", letterSpacing: 0.4 }}>{tag}</span>
+        {sensing && <span style={{ fontFamily: "ui-monospace, monospace", fontSize: "var(--text-caption)", opacity: 0.7 }}>{sensing}</span>}
         {canEditBody && (
           <button style={{ ...smallBtn, marginLeft: "auto" }} onClick={() => setEditing(true)} data-testid="bioregion-edit" title="Edit this note in the document editor">
             Edit
@@ -197,7 +198,7 @@ export default function BioregionEntityRenderer({ note, onSave, onMetadataChange
       {(hasGeo || editable) && (
         <div style={{ margin: "12px 0" }}>
           {editable && !hasGeo && (
-            <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 6 }}>
+            <div style={{ fontSize: "var(--text-caption)", opacity: 0.7, marginBottom: 6 }}>
               No location yet — use the draw tools (top-left of the map) to add a point, line, or polygon. It saves as GeoJSON on this note.
             </div>
           )}
@@ -220,7 +221,7 @@ export default function BioregionEntityRenderer({ note, onSave, onMetadataChange
             if (v == null || v === "" || (Array.isArray(v) && v.length === 0)) return null;
             return (
               <tr key={f}>
-                <td style={{ padding: "3px 12px 3px 0", opacity: 0.6, verticalAlign: "top", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>{f}</td>
+                <td style={{ padding: "3px 12px 3px 0", opacity: 0.6, verticalAlign: "top", fontFamily: "ui-monospace, monospace", fontSize: "var(--text-caption)" }}>{f}</td>
                 <td style={{ padding: "3px 0" }}>{scalarText(v)}</td>
               </tr>
             );

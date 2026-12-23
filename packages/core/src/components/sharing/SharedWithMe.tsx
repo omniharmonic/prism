@@ -1,3 +1,4 @@
+import { LoadingRows } from "../ui/Skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Hash, Users } from "lucide-react";
 import { useVaultClient } from "../../data/VaultClientContext";
@@ -101,7 +102,7 @@ export function SharedWithMe({
         Shared with me
       </h3>
       {query.isLoading ? (
-        <p role="status">Loading shared pages…</p>
+        <LoadingRows label="Loading shared pages…" icons />
       ) : query.isError ? (
         <p role="alert">
           Shared pages couldn’t be loaded.{" "}
@@ -122,7 +123,7 @@ export function SharedWithMe({
                 title={`${item.title} · ${LEVEL[item.level] ?? item.level} · shared by ${item.sharedBy.name}`}
                 onClick={() => onOpen(item)}
               >
-                <FileText size={15} aria-hidden style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                <FileText size={16} aria-hidden style={{ color: "var(--text-muted)", flexShrink: 0 }} />
                 <span className="prism-shared-title">{item.title}</span>
                 {!collapsed && <span className="prism-shared-meta">{item.scope === "page" ? "with sub-pages" : ""}</span>}
               </button>
@@ -130,8 +131,8 @@ export function SharedWithMe({
           ))}
           {tags.map((t, ti) => (
             <li key={`#${t.tag}`}>
-              <div id={`prism-shared-tag-${ti}`} className="prism-shared-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 32, padding: "4px 10px", fontSize: 13.5, color: "var(--text-secondary)" }}>
-                <Hash size={15} aria-hidden style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+              <div id={`prism-shared-tag-${ti}`} className="prism-shared-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 32, padding: "4px 10px", fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>
+                <Hash size={16} aria-hidden style={{ color: "var(--text-muted)", flexShrink: 0 }} />
                 <span className="prism-shared-title">Everything tagged #{t.tag}</span>
               </div>
               {/* The pages behind a tag share: a guest has no page tree, so this is their only way in. */}
@@ -146,7 +147,7 @@ export function SharedWithMe({
                         title={`${p.title} · tagged #${t.tag} · ${LEVEL[t.level] ?? t.level}`}
                         onClick={() => onOpen(p)}
                       >
-                        <FileText size={15} aria-hidden style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                        <FileText size={16} aria-hidden style={{ color: "var(--text-muted)", flexShrink: 0 }} />
                         <span className="prism-shared-title">{p.title}</span>
                       </button>
                     </li>

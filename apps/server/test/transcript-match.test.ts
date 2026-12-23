@@ -57,10 +57,10 @@ test("claimed recordings, invalid dates and cancelled occurrences are not reassi
 });
 
 test("recurring occurrence identity, timezone and participant emails survive ingestion", () => {
-  const m = buildMeetingNote({ id: "series_20261005", recurringEventId: "series", originalStartTime: { dateTime: "2026-10-05T10:00:00-06:00" }, start: { dateTime: "2026-10-05T11:00:00-06:00", timeZone: "America/Edmonton" }, attendees: [{ displayName: "Ada", email: "ADA@example.test" }] });
+  const m = buildMeetingNote({ id: "series_20261005", recurringEventId: "series", originalStartTime: { dateTime: "2026-10-05T10:00:00-06:00" }, start: { dateTime: "2026-10-05T11:00:00-06:00", timeZone: "America/Boise" }, attendees: [{ displayName: "Ada", email: "ADA@example.test" }] });
   assert.equal(m.metadata.calendarSeriesId, "series");
   assert.equal(m.metadata.occurrenceStart, "2026-10-05T10:00:00-06:00");
-  assert.equal(m.metadata.timeZone, "America/Edmonton");
+  assert.equal(m.metadata.timeZone, "America/Boise");
   assert.deepEqual(m.metadata.attendeeEmails, ["ada@example.test"]);
 });
 
@@ -92,7 +92,7 @@ test("recurring occurrences keep their own recordings; a sibling occurrence's id
 });
 
 test("fuzzy matching compares instants, not offset notation, and stays single-winner", () => {
-  const m = buildMeetingNote({ id: "tz", summary: "Roadmap review", start: { dateTime: "2026-10-05T10:00:00-06:00", timeZone: "America/Edmonton" }, attendees: [{ displayName: "Ada Example", email: "ada@example.test" }] });
+  const m = buildMeetingNote({ id: "tz", summary: "Roadmap review", start: { dateTime: "2026-10-05T10:00:00-06:00", timeZone: "America/Boise" }, attendees: [{ displayName: "Ada Example", email: "ada@example.test" }] });
   const utc = transcript("utc", { start: "2026-10-05T16:04:00Z" });
   const r = matchTranscripts(m, [utc], [m]);
   assert.equal(r.fuzzy.status, "matched");

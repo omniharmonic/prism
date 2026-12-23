@@ -22,6 +22,7 @@ import * as projectPages from "../../../scripts/vault-hygiene/project-pages";
 import * as undo from "../../../scripts/vault-hygiene/undo";
 import * as subpageLinks from "../../../scripts/vault-hygiene/backfill-subpage-links";
 import * as renames from "../../../scripts/vault-hygiene/migrate-field-renames";
+import * as people from "../../../scripts/vault-hygiene/normalise-people";
 import { extractChildPageIds } from "@prism/core/mentions";
 
 const READ = "read-tok-SECRET";
@@ -1091,4 +1092,98 @@ test("schema: a widened fix (alsoFrom) upgrades a vault that holds its earlier v
   const undo = schema.reverseFixes(schema.loadFixes()).find((r) => r.id === "thread-platform-reverse")!;
   assert.deepEqual(undo.to.enum, fix.from!.enum);
   assert.equal(undo.alsoFrom, undefined);
+});
+
+
+// ------------------------------------------------------------------ normalise-people (2026-12-01)
+
+const P = (id: string, metadata: Record<string, unknown>, tags = ["person"]): VaultNote => ({ id, path: `vault/people/${id}`, tags, metadata, updatedAt: "2026-11-01T00:00:00.000Z" });
+
+test("people: last-contact — the later date wins, a lone last_contact moves, disagreeing unparseable dates are left", () => {
+  const ctx = people.buildContext([]);
+  const later = people.planPerson(P("a", { "last-contact": "2026-07-01", last_contact: "2026-09-01" }), ctx, ["last-contact"]);
+  assert.deepEqual(later.patch, { "last-contact": "2026-09-01", last_contact: null });
+  assert.deepEqual(later.before, { "last-contact": "2026-07-01", last_contact: "2026-09-01" });
+  assert.deepEqual(people.planPerson(P("b", { "last-contact": "2026-11-30", last_contact: "2026-09-01" }), ctx, ["last-contact"]).patch, { last_contact: null }, "the canonical is newer: only the duplicate goes");
+  assert.deepEqual(people.planPerson(P("c", { last_contact: "2026-05-02T10:00:00Z" }), ctx, ["last-contact"]).patch, { "last-contact": "2026-05-02T10:00:00Z", last_contact: null });
+  const odd = people.planPerson(P("d", { "last-contact": "last spring", last_contact: "2026-05-02" }), ctx, ["last-contact"]);
+  assert.deepEqual(odd.patch, {});
+  assert.deepEqual(odd.left, ["last-contact:unparseable"]);
+});
+
+test("people: emails — every address in one list (primary first, lowercased), contact_emails and channels.email removed, other channels kept", () => {
+  const ctx = people.buildContext([]);
+  const p = people.planPerson(P("a", { email: "Ann@Example.test", contact_emails: ["ann@work.example.test", "ann@example.test"], channels: { email: ["ann.old@example.test"], matrix: ["@telegram_1:hs.test"] }, contact: "+1 555 0100" }), ctx, ["emails"]);
+  assert.deepEqual(p.patch, { emails: ["ann@example.test", "ann@work.example.test", "ann.old@example.test"], contact_emails: null, channels: { matrix: ["@telegram_1:hs.test"] } });
+  assert.equal((p.patch as Record<string, unknown>).email, undefined, "an existing primary is kept as written");
+  assert.equal((p.patch as Record<string, unknown>).contact, undefined, "contact (email OR phone) is never touched");
+  assert.deepEqual(people.planPerson(P("b", { channels: { email: ["bo@example.test"] } }), ctx, ["emails"]).patch, { emails: ["bo@example.test"], email: "bo@example.test", channels: null }, "an empty primary is filled; an emptied channels object is removed");
+  const weird = people.planPerson(P("c", { email: "cy@example.test", emails: [1, "x@example.test"] }), ctx, ["emails"]);
+  assert.deepEqual(weird.patch, {});
+  assert.deepEqual(weird.left, ["emails:unexpected-shape"]);
+  assert.deepEqual(people.planPerson(P("d", { email: "dee@example.test", emails: ["dee@example.test"] }), ctx, ["emails"]).patch, {}, "already canonical: nothing to write");
+});
+
+test("people: ids — chat ids become lists, a merged_into path becomes the note id; stubs get only this rewrite", () => {
+  const all = [P("canon", { name: "Cara Example" }), P("stub", { merged_into: "vault/people/canon", status: "merged_into_canonical", channels: { matrix: "@whatsapp_lid-9:hs.test", whatsapp: "@whatsapp_lid-9:hs.test" }, last_contact: "2026-01-01" }, ["person", "merged-stub"])];
+  const ctx = people.buildContext(all);
+  const s = people.planPerson(all[1]!, ctx);
+  assert.deepEqual(s.patch, { merged_into: "canon", channels: { matrix: ["@whatsapp_lid-9:hs.test"], whatsapp: ["@whatsapp_lid-9:hs.test"] } });
+  assert.deepEqual(s.ops, ["ids"]);
+  const lost = people.planPerson(P("x", { merged_into: "vault/people/nobody", status: "merged_into_canonical" }, ["person", "merged-stub"]), ctx);
+  assert.deepEqual(lost.left, ["ids:merged_into-unresolved"]);
+  assert.deepEqual(people.planPerson(P("y", { channels: "@x:hs.test" }), ctx, ["ids"]).left, ["ids:channels-not-an-object"]);
+});
+
+test("people: empty-merge strips \"\" leftovers on live people only", () => {
+  const ctx = people.buildContext([]);
+  assert.deepEqual(people.planPerson(P("a", { status: "", merged_into: "", merged_at: "", role: "" }), ctx, ["empty-merge"]).patch, { status: null, merged_into: null, merged_at: null });
+  assert.deepEqual(people.planPerson(P("b", { status: "active", merged_into: "" }), ctx, ["empty-merge"]).patch, { merged_into: null }, "a real status stays");
+});
+
+test("people: alias-emails — a unique human address moves; one another person holds, a role address, or a string aliases field is listed instead", () => {
+  const all = [
+    P("nia", { name: "Nia Example", email: "nia@work.example.test", aliases: ["Nia E", "nia.home@example.test", "info@example.test", "shared@example.test"] }),
+    P("ola", { name: "Ola Example", emails: ["shared@example.test"] }),
+    P("pat", { name: "Pat Example", aliases: "Pat, pat@example.test" }),
+  ];
+  const ctx = people.buildContext(all);
+  const n = people.planPerson(all[0]!, ctx, ["alias-emails"]);
+  assert.deepEqual(n.patch, { emails: ["nia@work.example.test", "nia.home@example.test"], aliases: ["Nia E", "info@example.test", "shared@example.test"] });
+  assert.deepEqual(n.ambiguousAliases.map((a) => a.alias), ["info@example.test", "shared@example.test"]);
+  assert.match(n.ambiguousAliases[1]!.reason, /another person \(ola\)/);
+  assert.deepEqual(people.planPerson(all[2]!, ctx, ["alias-emails"]).left, ["alias-emails:aliases-is-a-string"]);
+});
+
+test("people: dry run writes nothing; apply is compare-and-set, idempotent, never touches trashed notes, and undo restores every value", async () => {
+  const v = new FakeVault();
+  v.add({ id: "nia", path: "vault/people/Nia Example", tags: ["person"], metadata: { name: "Nia Example", email: "nia@example.test", contact_emails: ["nia@work.example.test"], channels: { email: ["nia@example.test"], matrix: "@telegram_7:hs.test" }, "last-contact": "2026-03-01", last_contact: "2026-04-02", status: "", merged_into: "" } });
+  v.add({ id: "old", path: "vault/people/nia-old", tags: ["person", "merged-stub"], metadata: { merged_into: "vault/people/Nia Example", status: "merged_into_canonical" } });
+  v.add({ id: "gone", path: "vault/people/Gone", tags: ["person", "prism-trashed"], metadata: { last_contact: "2026-01-01", prism_trashed_at: "2026-11-01" } });
+  const dry = ctxFor(v);
+  assert.equal(await people.main([...VAULT], dry), 0);
+  assert.equal(v.writes().length, 0, "a dry run writes nothing");
+  assert.match(out(dry), /2 would change/);
+  noSecrets(dry);
+
+  await assert.rejects(people.main([...VAULT, "--apply"], ctxFor(v)), /backup-confirmed/);
+  const c = ctxFor(v);
+  assert.equal(await people.main([...VAULT, "--apply", "--backup-confirmed"], c), 0);
+  for (const w of v.writes()) assert.ok(w.body.if_updated_at && w.body.force === undefined && w.body.content === undefined);
+  assert.deepEqual(v.notes.get("nia")!.metadata, { name: "Nia Example", email: "nia@example.test", emails: ["nia@example.test", "nia@work.example.test"], channels: { matrix: ["@telegram_7:hs.test"] }, "last-contact": "2026-04-02" });
+  assert.equal(v.notes.get("old")!.metadata!.merged_into, "nia");
+  assert.equal(v.notes.get("gone")!.metadata!.last_contact, "2026-01-01", "trashed notes are never touched");
+  const n = v.writes().length;
+  await people.main([...VAULT, "--apply", "--backup-confirmed"], ctxFor(v));
+  assert.equal(v.writes().length, n, "idempotent");
+
+  const recs = c.undo.map((l) => JSON.parse(l) as UndoRecord);
+  assert.equal(await undo.main([...VAULT, "--apply"], ctxFor(v), recs), 0);
+  assert.deepEqual(v.notes.get("nia")!.metadata, { name: "Nia Example", email: "nia@example.test", contact_emails: ["nia@work.example.test"], channels: { email: ["nia@example.test"], matrix: "@telegram_7:hs.test" }, "last-contact": "2026-03-01", last_contact: "2026-04-02", status: "", merged_into: "" });
+  assert.equal(v.notes.get("old")!.metadata!.merged_into, "vault/people/Nia Example");
+});
+
+test("people: the script refuses a production URL without --production and an unknown --only", async () => {
+  await assert.rejects(people.main(["--vault-url", "http://127.0.0.1:1940"], ctxFor(new FakeVault())), /PRODUCTION/);
+  await assert.rejects(people.main([...VAULT, "--only", "everything"], ctxFor(new FakeVault())), /--only must be one of/);
 });

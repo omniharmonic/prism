@@ -26,6 +26,8 @@ export { installImeKeyGuard, isImeKey } from "./lib/ime/keyGuard";
 export { copyText } from "./lib/clipboard";
 
 export { PrismMark, PrismAppIcon } from "./components/brand/PrismMark";
+export { Spinner } from "./components/ui/Spinner";
+export { LoadingRows, PageSkeleton } from "./components/ui/Skeleton";
 
 // App shell
 export { default as App, type InitialTab } from "./App";

@@ -48,7 +48,7 @@ export function DashboardWidgetWrapper({
               {onRemove && (
                 <button
                   onClick={onRemove}
-                  className="p-1 rounded hover:bg-[var(--glass-hover)] transition-colors"
+                  className="p-1 rounded-control hover:bg-[var(--glass-hover)] transition-colors"
                   style={{ color: "var(--text-muted)" }}
                   title="Remove widget"
                 >

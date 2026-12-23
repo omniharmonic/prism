@@ -143,6 +143,10 @@ test("history: incremental, bounded batches; resumable; unchanged notes are neve
   notes.delete("a0");
   assert.equal((await syncSources(src)).dropped, 1);
   assert.equal((await texts("aardvark")).length, 0);
+  // A listing that lost more than a fifth of them at once is not believed.
+  for (let i = 1; i < 7; i++) notes.delete(`n${i}`);
+  assert.equal((await syncSources(src)).dropped, 0);
+  assert.equal(historyStatus().pending, 0);
 });
 
 test("history: a tree change marks one note pending without a read; a failing vault stops the batch and retries", async () => {

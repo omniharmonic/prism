@@ -270,10 +270,10 @@ export function TabBar() {
 
       {/* Back / forward through visited notes */}
       <IconButton onClick={navBack} title="Back" disabled={!canBack}>
-        <ChevronLeft size={17} />
+        <ChevronLeft size={18} />
       </IconButton>
       <IconButton onClick={navForward} title="Forward" disabled={!canForward}>
-        <ChevronRight size={17} />
+        <ChevronRight size={18} />
       </IconButton>
 
       {/* Tabs */}
@@ -315,14 +315,14 @@ export function TabBar() {
                 setDragId(null);
                 setOverId(null);
               }}
-              className="interactive group flex items-center gap-1.5"
+              className="tabbar-tab interactive group flex items-center gap-1.5"
               style={{
                 height: "var(--control-h-sm)",
                 // Once the breadcrumb has given way, the active tab shortens its title rather than
                 // sliding under the controls beside the strip.
                 flexShrink: active && (!crumbsHere || room === "menu") ? 1 : 0,
                 minWidth: 64,
-                padding: "0 6px 0 10px",
+                padding: "0 10px",
                 fontSize: "var(--text-sm)",
                 color: active ? "var(--text-primary)" : "var(--text-secondary)",
                 fontWeight: active ? 550 : 400,
@@ -394,8 +394,7 @@ export function TabBar() {
                 }}
                 title="Close tab"
                 aria-label={`Close ${tab.title}`}
-                className="interactive focus-ring flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
-                style={{ width: 18, height: 18, color: "var(--text-muted)" }}
+                className="tabbar-tab-close interactive focus-ring flex items-center justify-center"
               >
                 <X size={12} />
               </button>
@@ -456,7 +455,7 @@ export function TabBar() {
           aria-label={agentActive ? "AI Agent (working)" : "AI Agent"}
           className="tabbar-labelled interactive focus-ring"
         >
-          <Bot size={15} aria-hidden />
+          <Bot size={16} aria-hidden />
           <span>Agent</span>
           {agentActive && <span className="tabbar-activity-dot" aria-hidden />}
         </button>

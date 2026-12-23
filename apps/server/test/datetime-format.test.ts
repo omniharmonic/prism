@@ -70,10 +70,10 @@ test("date format: the preference writes day, month and year; the options choose
 });
 
 test("date format: the calendar day is taken in the option's time zone", () => {
-  const late = new Date("2026-10-05T03:30:00Z"); // still the 4th in Edmonton, already the 5th in Tokyo
-  assert.equal(formatDate(late, { year: "numeric", month: "short", day: "numeric", timeZone: "America/Edmonton" }, ctx({ dateFormat: "iso" })), "2026-10-04");
+  const late = new Date("2026-10-05T03:30:00Z"); // still the 4th in Denver, already the 5th in Tokyo
+  assert.equal(formatDate(late, { year: "numeric", month: "short", day: "numeric", timeZone: "America/Boise" }, ctx({ dateFormat: "iso" })), "2026-10-04");
   assert.equal(formatDate(late, { year: "numeric", month: "short", day: "numeric", timeZone: "Asia/Tokyo" }, ctx({ dateFormat: "iso" })), "2026-10-05");
-  assert.equal(formatDate(late, { year: "numeric", month: "short", day: "numeric", timeZone: "America/Edmonton" }, ctx({ dateFormat: "long" })), "Oct 4, 2026");
+  assert.equal(formatDate(late, { year: "numeric", month: "short", day: "numeric", timeZone: "America/Boise" }, ctx({ dateFormat: "long" })), "Oct 4, 2026");
 });
 
 test("time format: 12-hour and 24-hour in every locale, midnight and noon included", () => {
@@ -93,7 +93,7 @@ test("time format: 12-hour and 24-hour in every locale, midnight and noon includ
 });
 
 test("time format across DST: the wall clock of the zone, both sides of each change", () => {
-  const opts = { hour: "numeric", minute: "2-digit", timeZone: "America/Edmonton" } as const;
+  const opts = { hour: "numeric", minute: "2-digit", timeZone: "America/Boise" } as const;
   const c = ctx({ timeFormat: "24" }, { locale: "en-US" });
   assert.equal(formatTime(new Date("2026-03-08T08:30:00Z"), opts, c), "01:30"); // MST, before the jump
   assert.equal(formatTime(new Date("2026-03-08T09:30:00Z"), opts, c), "03:30"); // MDT, 02:xx does not exist
@@ -132,8 +132,8 @@ test("week start: the choice, else the locale", () => {
 });
 
 test("relative days are calendar days — also across a DST change and near midnight", () => {
-  const zone = "America/Edmonton";
-  // 2026-03-08 has 23 hours in Edmonton: 00:30 the next day is "Tomorrow" though only 22.5 h away.
+  const zone = "America/Boise";
+  // 2026-03-08 has 23 hours in Denver: 00:30 the next day is "Tomorrow" though only 22.5 h away.
   const now = new Date("2026-03-08T09:00:00Z"); // 03:00 MDT on the 8th
   assert.equal(relativeDay(new Date("2026-03-09T06:30:00Z"), { now, timeZone: zone }), "Tomorrow");
   assert.equal(relativeDay(new Date("2026-03-08T06:59:00Z"), { now, timeZone: zone }), "Yesterday"); // 23:59 MST on the 7th

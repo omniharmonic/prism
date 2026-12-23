@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 export const card: CSSProperties = {
   border: "1px solid var(--glass-border)",
-  borderRadius: 10,
+  borderRadius: "var(--radius-md)",
   padding: 16,
   marginBottom: 18,
   background: "var(--bg-surface)",
@@ -14,33 +14,33 @@ export const card: CSSProperties = {
 
 export const subCard: CSSProperties = {
   border: "1px solid var(--glass-border)",
-  borderRadius: 8,
+  borderRadius: "var(--radius-md)",
   padding: 12,
   background: "var(--glass)",
 };
 
 export const label: CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--text-caption)",
   fontWeight: 600,
   color: "var(--text-secondary)",
   marginBottom: 6,
 };
 
-export const hint: CSSProperties = { fontSize: 12, color: "var(--text-secondary)", margin: "0 0 10px" };
+export const hint: CSSProperties = { fontSize: "var(--text-caption)", color: "var(--text-secondary)", margin: "0 0 10px" };
 
 export const row: CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" };
 
 export const selectStyle: CSSProperties = {
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
   padding: "6px 8px",
-  borderRadius: 6,
+  borderRadius: "var(--radius-sm)",
   background: "var(--bg-surface)",
   color: "var(--text-primary)",
   border: "1px solid var(--glass-border)",
 };
 
 export const sentence: CSSProperties = {
-  fontSize: 13.5,
+  fontSize: "var(--text-sm)",
   lineHeight: 1.5,
   color: "var(--text-primary)",
 };
@@ -78,7 +78,7 @@ export function Section({
 export function Field({ text, children, width }: { text: string; children: ReactNode; width?: number }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, ...(width ? { width } : {}) }}>
-      <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted, var(--text-secondary))" }}>{text}</span>
+      <span style={{ fontSize: "var(--text-xs)", fontWeight: 600, color: "var(--text-muted, var(--text-secondary))" }}>{text}</span>
       {children}
     </div>
   );
@@ -103,7 +103,7 @@ export function Chip({
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        fontSize: 12,
+        fontSize: "var(--text-caption)",
         padding: "3px 8px",
         borderRadius: 999,
         border: `1px solid ${tone === "accent" ? "var(--color-accent)" : "var(--glass-border)"}`,
@@ -142,7 +142,7 @@ export function Progress({ value, needed, testId }: { value: number; needed: num
           }}
         />
       </div>
-      <span style={{ fontSize: 12, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
+      <span style={{ fontSize: "var(--text-caption)", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
         {value} of {needed} approvals
       </span>
     </div>
@@ -170,7 +170,7 @@ export function Check({
         display: "inline-flex",
         alignItems: "center",
         gap: 5,
-        fontSize: 12.5,
+        fontSize: "var(--text-sm)",
         color: disabled ? "var(--text-muted, var(--text-secondary))" : "var(--text-primary)",
         cursor: disabled ? "default" : "pointer",
       }}

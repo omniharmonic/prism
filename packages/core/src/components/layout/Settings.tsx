@@ -13,6 +13,7 @@ import { useHostServices } from "../../data/HostServicesContext";
 import { useVaultClient } from "../../data/VaultClientContext";
 import { ServerAiModels } from "./ServerAiModels";
 import { SearchIndexSettings } from "./SearchIndexSettings";
+import { CleanupSettings } from "./CleanupSettings";
 import { ServiceHealth } from "./ServiceHealth";
 import { ClientErrorLog } from "./ClientErrorLog";
 import { AboutPrism } from "./AboutPrism";
@@ -32,7 +33,7 @@ const EDITOR_FONT_OPTIONS = ["Newsreader", "Georgia", "Merriweather", "Lora", "S
 const MONO_FONT_OPTIONS = ["JetBrains Mono", "SF Mono", "Fira Code", "Source Code Pro", "IBM Plex Mono", "Cascadia Code", "Menlo"];
 
 
-type SectionId = "account" | "appearance" | "inputs" | "ai" | "notifications" | "search" | "advanced";
+type SectionId = "account" | "appearance" | "inputs" | "ai" | "notifications" | "search" | "cleanup" | "advanced";
 const SECTION_INTRO: Record<SectionId, string> = {
   account: "Your sign-in and personal account preferences.",
   appearance: "A comfortable place to read and write. Changes apply immediately on this device.",
@@ -40,6 +41,7 @@ const SECTION_INTRO: Record<SectionId, string> = {
   ai: "Which models answer, and what every agent knows about you.",
   notifications: "What reaches you outside the Inbox.",
   search: "Keep search up to date for this vault.",
+  cleanup: "Clear out old, unimportant notes on their own. Everything here is off until you turn it on.",
   advanced: "Start-up and details of this install.",
 };
 const selectStyle = { background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" } as const;
@@ -182,6 +184,7 @@ export function Settings({ open, onClose }: SettingsProps) {
     // Notifications are delivered by the Prism Server to a signed-in account.
     ...(account ? [{ id: "notifications" as const, label: "Notifications" }] : []),
     ...(host?.searchIndex ? [{ id: "search" as const, label: "Search index" }] : []),
+    ...(host?.cleanup ? [{ id: "cleanup" as const, label: "Clean-up" }] : []),
     { id: "advanced", label: "Advanced" },
   ];
   // Guard against a stale `tab` if the active section is hidden in this shell.
@@ -192,7 +195,7 @@ export function Settings({ open, onClose }: SettingsProps) {
       <div className="prism-settings" onClick={(e) => e.stopPropagation()}>
         <header className="prism-settings__header">
           <div><h2>Settings</h2><p>Make Prism work the way you do.</p></div>
-          <button aria-label="Close settings" onClick={onClose} className="focus-ring min-h-control min-w-control grid place-items-center p-1.5 rounded hover:bg-[var(--glass-hover)]"><X size={18} /></button>
+          <button aria-label="Close settings" onClick={onClose} className="focus-ring min-h-control min-w-control grid place-items-center p-1.5 rounded-control hover:bg-[var(--glass-hover)]"><X size={18} /></button>
         </header>
         <div className="prism-settings__body">
           <nav aria-label="Settings sections" className="prism-settings__navigation">
@@ -233,14 +236,14 @@ export function Settings({ open, onClose }: SettingsProps) {
 
               <Section title="Writing">
                 <Row label="Writing font" hint="For pages that have not chosen their own font (page ⋯ menu).">
-                  <select aria-label="Writing font" value={writingFont} onChange={(e) => setWritingFont(e.target.value as WritingFont)} className="h-7 rounded-md px-2 text-xs outline-none" style={selectStyle}>
+                  <select aria-label="Writing font" value={writingFont} onChange={(e) => setWritingFont(e.target.value as WritingFont)} className="h-7 rounded-control px-2 text-xs outline-none" style={selectStyle}>
                     <option value="sans">Sans — the interface font</option>
                     <option value="serif">Serif — the editor font</option>
                     <option value="mono">Mono — the code font</option>
                   </select>
                 </Row>
                 <Row label="Page width" hint="Pages set to Full width keep it.">
-                  <select aria-label="Page width" value={pageWidth === "wide" ? "wide" : "standard"} onChange={(e) => setPageWidth(e.target.value as PageWidth)} className="h-7 rounded-md px-2 text-xs outline-none" style={selectStyle}>
+                  <select aria-label="Page width" value={pageWidth === "wide" ? "wide" : "standard"} onChange={(e) => setPageWidth(e.target.value as PageWidth)} className="h-7 rounded-control px-2 text-xs outline-none" style={selectStyle}>
                     <option value="standard">Standard</option>
                     <option value="wide">Wide</option>
                   </select>
@@ -255,17 +258,17 @@ export function Settings({ open, onClose }: SettingsProps) {
 
               <Section title="Typefaces">
                 <Row label="UI Font" hint="Menus, the sidebar and Sans pages.">
-                  <select aria-label="UI Font" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)} className="h-7 rounded-md px-2 text-xs outline-none" style={selectStyle}>
+                  <select aria-label="UI Font" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)} className="h-7 rounded-control px-2 text-xs outline-none" style={selectStyle}>
                     {FONT_OPTIONS.map((f) => <option key={f} value={f} style={{ background: "var(--bg-elevated)" }}>{f}</option>)}
                   </select>
                 </Row>
                 <Row label="Editor Font" hint="Serif pages.">
-                  <select aria-label="Editor Font" value={editorFontFamily} onChange={(e) => setEditorFontFamily(e.target.value)} className="h-7 rounded-md px-2 text-xs outline-none" style={selectStyle}>
+                  <select aria-label="Editor Font" value={editorFontFamily} onChange={(e) => setEditorFontFamily(e.target.value)} className="h-7 rounded-control px-2 text-xs outline-none" style={selectStyle}>
                     {EDITOR_FONT_OPTIONS.map((f) => <option key={f} value={f} style={{ background: "var(--bg-elevated)" }}>{f}</option>)}
                   </select>
                 </Row>
                 <Row label="Code Font" hint="Code blocks and Mono pages.">
-                  <select aria-label="Code Font" value={monoFontFamily} onChange={(e) => setMonoFontFamily(e.target.value)} className="h-7 rounded-md px-2 text-xs outline-none" style={selectStyle}>
+                  <select aria-label="Code Font" value={monoFontFamily} onChange={(e) => setMonoFontFamily(e.target.value)} className="h-7 rounded-control px-2 text-xs outline-none" style={selectStyle}>
                     {MONO_FONT_OPTIONS.map((f) => <option key={f} value={f} style={{ background: "var(--bg-elevated)" }}>{f}</option>)}
                   </select>
                 </Row>
@@ -274,7 +277,7 @@ export function Settings({ open, onClose }: SettingsProps) {
               <Section title="Sidebar">
                 <Row label="Sidebar Label" hint="The name of the pages section.">
                   <input aria-label="Sidebar Label" value={sidebarLabel} onChange={(e) => setSidebarLabel(e.target.value)}
-                    className="h-7 rounded-md px-2 text-xs outline-none w-32" style={selectStyle} placeholder="Projects" />
+                    className="h-7 rounded-control px-2 text-xs outline-none w-32" style={selectStyle} placeholder="Projects" />
                 </Row>
               </Section>
 
@@ -445,7 +448,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                           aria-label={`${skill} provider`}
                           value={current.provider}
                           onChange={(e) => handleSkillModelChange(skill, e.target.value, "")}
-                          className="h-6 rounded px-1 text-[10px] outline-none"
+                          className="h-6 rounded-control px-1 text-[10px] outline-none"
                           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
                         >
                           <option value="claude" style={{ background: "var(--bg-elevated)" }}>Claude</option>
@@ -455,7 +458,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                           aria-label={`${skill} model`}
                           value={current.model}
                           onChange={(e) => handleSkillModelChange(skill, current.provider, e.target.value)}
-                          className="h-6 rounded px-1 text-[10px] outline-none"
+                          className="h-6 rounded-control px-1 text-[10px] outline-none"
                           style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
                         >
                           <option value="" style={{ background: "var(--bg-elevated)" }}>Default</option>
@@ -481,7 +484,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                 <div className="rounded-lg" style={{ background: "var(--glass)", border: "1px solid var(--glass-border)" }}>
                   <button
                     onClick={() => setVaultDescriptionExpanded(!vaultDescriptionExpanded)}
-                    className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--glass-hover)] transition-colors rounded-lg"
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--glass-hover)] transition-colors rounded-control"
                   >
                     <FileText size={14} style={{ color: "var(--text-secondary)" }} />
                     <div className="flex-1">
@@ -505,7 +508,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                         onChange={(e) => setVaultDescriptionDraft(e.target.value)}
                         placeholder={"Describe your vault context for AI agents...\n\nExample:\n- Your name and role\n- Key projects and organizations\n- Important collaborators\n- Tag conventions and path structure\n- Privacy rules"}
                         rows={12}
-                        className="w-full mt-2 rounded-md px-3 py-2 text-xs outline-none resize-y"
+                        className="w-full mt-2 rounded-control px-3 py-2 text-xs outline-none resize-y"
                         style={{
                           background: "var(--bg-surface)",
                           border: "1px solid var(--glass-border)",
@@ -540,7 +543,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                                 setVaultDescriptionLoading(false);
                               }}
                               disabled={vaultDescriptionLoading}
-                              className="px-3 py-1 rounded text-[10px] font-medium"
+                              className="px-3 min-h-control py-1 rounded-control text-[10px] font-medium"
                               style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
                             >
                               {vaultDescriptionLoading ? "Saving..." : "Save"}
@@ -556,7 +559,7 @@ export function Settings({ open, onClose }: SettingsProps) {
               {account && (
                 <Section title="Your own agent">
                   <Row label="Connect Claude or another agent to this workspace" hint="Agent access tokens are kept with your account.">
-                    <button type="button" className="focus-ring rounded-lg border border-[var(--glass-border)] px-3 text-sm" onClick={() => setTab("account")}>Open Account</button>
+                    <button type="button" className="focus-ring rounded-control border border-[var(--glass-border)] px-3 text-sm" onClick={() => setTab("account")}>Open Account</button>
                   </Row>
                 </Section>
               )}
@@ -571,6 +574,8 @@ export function Settings({ open, onClose }: SettingsProps) {
           )}
 
           {activeTab === "search" && host?.searchIndex && <SearchIndexSettings host={host} />}
+
+          {activeTab === "cleanup" && host?.cleanup && <CleanupSettings host={host} onOpenNote={onClose} />}
 
           {activeTab === "advanced" && <ServiceHealth />}
           {/* L-1: host services are provided to the server owner only — the server's report list is theirs. */}
@@ -593,7 +598,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                   {vaults.map((v) => (
                     <div key={v.url} className="flex items-center gap-2 py-1">
                       <button onClick={() => setActiveVault(v.url)}
-                        className="flex-1 flex items-center gap-2 px-2 py-1.5 rounded-md text-left hover:bg-[var(--glass-hover)]"
+                        className="flex-1 flex items-center gap-2 px-2 py-1.5 rounded-control text-left hover:bg-[var(--glass-hover)]"
                         style={{ background: v.url === activeVaultUrl ? "var(--glass-active)" : "transparent" }}>
                         <Database size={12} style={{ color: v.url === activeVaultUrl ? "var(--color-success)" : "var(--text-muted)" }} />
                         <div>
@@ -602,7 +607,7 @@ export function Settings({ open, onClose }: SettingsProps) {
                         </div>
                       </button>
                       {vaults.length > 1 && (
-                        <button onClick={() => removeVault(v.url)} className="p-1 rounded hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}>
+                        <button onClick={() => removeVault(v.url)} className="p-1 rounded-control hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}>
                           <Trash2 size={11} />
                         </button>
                       )}
@@ -612,14 +617,14 @@ export function Settings({ open, onClose }: SettingsProps) {
                 <div className="mt-2 glass-inset p-2 rounded-lg space-y-1.5">
                   <div className="flex gap-1">
                     <input value={newVaultName} onChange={(e) => setNewVaultName(e.target.value)} placeholder="Name" aria-label="Vault name"
-                      className="flex-1 h-6 rounded px-2 text-xs outline-none"
+                      className="flex-1 h-6 rounded-control px-2 text-xs outline-none"
                       style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }} />
                     <input value={newVaultUrl} onChange={(e) => setNewVaultUrl(e.target.value)} placeholder="http://localhost:1940" aria-label="Vault address"
-                      className="flex-1 h-6 rounded px-2 text-xs outline-none"
+                      className="flex-1 h-6 rounded-control px-2 text-xs outline-none"
                       style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontFamily: "var(--font-mono)" }} />
                     <button onClick={() => { if (newVaultName && newVaultUrl) { addVault(newVaultName, newVaultUrl); setNewVaultName(""); setNewVaultUrl(""); } }}
                       aria-label="Add vault" title="Add vault"
-                      className="px-2 py-1 rounded text-xs hover:bg-[var(--glass-hover)]" style={{ color: "var(--color-accent)" }}>
+                      className="px-2 py-1 rounded-control text-xs hover:bg-[var(--glass-hover)]" style={{ color: "var(--color-accent)" }}>
                       <Plus size={11} aria-hidden="true" />
                     </button>
                   </div>
@@ -629,7 +634,7 @@ export function Settings({ open, onClose }: SettingsProps) {
               <Section title="Sync">
                 <Row label="Default direction">
                   <select aria-label="Default sync direction" value={defaultSyncDirection} onChange={(e) => setDefaultSyncDirection(e.target.value as "push"|"pull"|"bidirectional")}
-                    className="h-7 rounded-md px-2 text-xs outline-none"
+                    className="h-7 rounded-control px-2 text-xs outline-none"
                     style={{ background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}>
                     <option value="push" style={{ background: "var(--bg-elevated)" }}>Push</option>
                     <option value="pull" style={{ background: "var(--bg-elevated)" }}>Pull</option>
@@ -741,7 +746,7 @@ function IngestSettings({ config, onSave, saving, savedKeys }: {
                 <button
                   onClick={() => onSave(f.key, !disabled)}
                   disabled={isClient || saving === f.key}
-                  className="px-2 py-0.5 rounded text-[10px] font-medium"
+                  className="px-2 py-0.5 rounded-control text-[10px] font-medium"
                   style={{
                     background: disabled ? "transparent" : "var(--color-accent)",
                     color: disabled ? "var(--text-muted)" : "white",
@@ -848,18 +853,18 @@ function LocalAiSettings({ config, onSave, saving, savedKeys }: {
               value={urlDraft}
               onChange={(e) => setUrlDraft(e.target.value)}
               placeholder="http://localhost:1234/v1"
-              className="flex-1 h-6 rounded px-2 text-[10px] outline-none"
+              className="flex-1 h-6 rounded-control px-2 text-[10px] outline-none"
               style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}
             />
             {urlDraft !== baseUrl && (
               <button onClick={() => onSave("local_ai_base_url", urlDraft)} disabled={saving === "local_ai_base_url"}
-                className="px-2 py-0.5 rounded text-[10px] font-medium" style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}>
+                className="px-2 py-0.5 rounded-control text-[10px] font-medium" style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}>
                 {saving === "local_ai_base_url" ? "..." : "Save"}
               </button>
             )}
             {savedKeys.has("local_ai_base_url") && <Check size={10} style={{ color: "var(--color-success)" }} />}
             <button onClick={test} disabled={testing}
-              className="px-2 py-0.5 rounded text-[10px] font-medium" style={{ color: "var(--color-accent)", border: "1px solid var(--glass-border)" }}>
+              className="px-2 py-0.5 rounded-control text-[10px] font-medium" style={{ color: "var(--color-accent)", border: "1px solid var(--glass-border)" }}>
               {testing ? "..." : "Test"}
             </button>
           </div>
@@ -871,7 +876,7 @@ function LocalAiSettings({ config, onSave, saving, savedKeys }: {
               aria-label="Local model"
               value={model}
               onChange={(e) => onSave("local_ai_model", e.target.value)}
-              className="flex-1 h-6 rounded px-1 text-[10px] outline-none"
+              className="flex-1 h-6 rounded-control px-1 text-[10px] outline-none"
               style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" }}
             >
               <option value="" style={{ background: "var(--bg-elevated)" }}>Select a model…</option>
@@ -929,7 +934,7 @@ function SecretInput({ fieldKey, placeholder, isSet, editValues, saving, savedKe
       />
       {value.trim() && (
         <button onClick={() => onSave(fieldKey, value)} disabled={saving === fieldKey}
-          className="px-2 py-0.5 rounded text-[10px] font-medium"
+          className="px-2 py-0.5 rounded-control text-[10px] font-medium"
           style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}>
           {saving === fieldKey ? "..." : "Save"}
         </button>
@@ -939,7 +944,7 @@ function SecretInput({ fieldKey, placeholder, isSet, editValues, saving, savedKe
           onClick={() => { void askConfirm({ title: "Remove this stored credential?", body: "Anything that uses it stops until a new one is saved.", confirm: "Remove", danger: true }).then((yes) => { if (yes) onClear(fieldKey); }); }}
           disabled={saving === fieldKey}
           title="Remove the stored value"
-          className="p-1 rounded hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}>
+          className="p-1 rounded-control hover:bg-[var(--glass-hover)]" style={{ color: "var(--text-muted)" }}>
           <Trash2 size={10} />
         </button>
       )}
@@ -965,7 +970,7 @@ function ServiceField({ icon, label, desc, fields, isSet, editValues, saving, sa
 
   return (
     <div className="rounded-lg mb-2" style={{ background: "var(--glass)", border: "1px solid var(--glass-border)" }}>
-      <button onClick={() => setExpanded(!expanded)} className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--glass-hover)] transition-colors rounded-lg">
+      <button onClick={() => setExpanded(!expanded)} className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--glass-hover)] transition-colors rounded-control">
         <span style={{ color: "var(--text-secondary)" }}>{icon}</span>
         <div className="flex-1">
           <div className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>{label}</div>
@@ -1008,7 +1013,7 @@ function ServiceField({ icon, label, desc, fields, isSet, editValues, saving, sa
                 />
                 {isEditing && editValues[f.key] && (
                   <button onClick={() => onSave(f.key, editValues[f.key])} disabled={saving === f.key}
-                    className="px-2 py-0.5 rounded text-[10px] font-medium"
+                    className="px-2 py-0.5 rounded-control text-[10px] font-medium"
                     style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}>
                     {saving === f.key ? "..." : "Save"}
                   </button>
@@ -1074,13 +1079,13 @@ function SourceField({ icon, label, desc, fieldKey, placeholder, sensitive, valu
           value={isEditing ? editValues[fieldKey] : (value || "")}
           onChange={(e) => onEdit(fieldKey, e.target.value)}
           placeholder={placeholder}
-          className="flex-1 h-6 rounded px-2 text-[10px] outline-none"
+          className="flex-1 h-6 rounded-control px-2 text-[10px] outline-none"
           style={{ background: "var(--bg-surface)", border: "1px solid var(--glass-border)", color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}
         />
         {extra}
         {isEditing && editValues[fieldKey] && (
           <button onClick={() => onSave(fieldKey, editValues[fieldKey])} disabled={saving === fieldKey}
-            className="px-2 py-0.5 rounded text-[10px] font-medium"
+            className="px-2 py-0.5 rounded-control text-[10px] font-medium"
             style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}>
             {saving === fieldKey ? "..." : "Save"}
           </button>

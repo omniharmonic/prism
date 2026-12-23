@@ -130,8 +130,8 @@ function ShellLayout() {
   const restoreNotice = restore.state !== "idle" ? (
     <div role="status" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-base)] px-4 py-2 text-xs text-[var(--text-secondary)]">
       <span>{restore.state === "loading" ? "Reopening your workspace…" : "Some previous tabs could not be reopened. Check your connection or document access."}</span>
-      {restore.state === "partial" && <button className="focus-ring rounded px-2 py-1 text-[var(--text-accent)]" onClick={restore.retry}>Retry restore</button>}
-      <button className="focus-ring rounded px-2 py-1" onClick={restore.dismiss}>{restore.state === "loading" ? "Cancel restore" : "Dismiss"}</button>
+      {restore.state === "partial" && <button className="focus-ring rounded-control px-2 py-1 text-[var(--text-accent)]" onClick={restore.retry}>Retry restore</button>}
+      <button className="focus-ring rounded-control px-2 py-1" onClick={restore.dismiss}>{restore.state === "loading" ? "Cancel restore" : "Dismiss"}</button>
     </div>
   ) : null;
 

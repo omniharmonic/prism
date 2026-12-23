@@ -13,6 +13,7 @@ const VIRTUAL = new Set([
   "agent-activity",
   "agent-chat",
   "people",
+  "people-review",
   "home",
   "notifications",
 ]);
@@ -110,7 +111,7 @@ export function ShareButton() {
         className="share-trigger px-2 h-full hover:bg-[var(--glass-hover)] transition-colors"
         title="Share for collaboration"
       >
-        <Share2 size={15} style={{ color: "var(--text-muted)" }} />
+        <Share2 size={16} style={{ color: "var(--text-muted)" }} />
       </button>
 
       {open && (
@@ -122,8 +123,8 @@ export function ShareButton() {
             <span className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
               Share for live collaboration
             </span>
-            <button onClick={() => setOpen(false)} className="p-0.5 rounded hover:bg-[var(--glass-hover)]">
-              <X size={13} style={{ color: "var(--text-muted)" }} />
+            <button onClick={() => setOpen(false)} className="p-0.5 rounded-control hover:bg-[var(--glass-hover)]">
+              <X size={14} style={{ color: "var(--text-muted)" }} />
             </button>
           </div>
 
@@ -145,7 +146,7 @@ export function ShareButton() {
                   aria-label="Share link"
                   value={link}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="flex-1 text-xs px-2 py-1.5 rounded outline-none"
+                  className="flex-1 text-xs px-2 py-1.5 rounded-control outline-none"
                   style={{
                     background: "var(--glass)",
                     border: "1px solid var(--glass-border)",
@@ -154,10 +155,10 @@ export function ShareButton() {
                 />
                 <button
                   onClick={copy}
-                  className="px-2 py-1.5 rounded text-xs flex items-center gap-1"
+                  className="px-2 py-1.5 rounded-control text-xs flex items-center gap-1"
                   style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}
                 >
-                  {status === "copied" ? <Check size={13} /> : <Copy size={13} />}
+                  {status === "copied" ? <Check size={14} /> : <Copy size={14} />}
                   {status === "copied" ? "Copied" : "Copy"}
                 </button>
                 <span className="sr-only" aria-live="polite" aria-atomic="true">{status === "copied" ? "Link copied" : ""}</span>
@@ -190,7 +191,7 @@ function RichShareButton({ noteId }: { noteId: string }) {
       className={isMobile ? "share-trigger px-2 h-full hover:bg-[var(--glass-hover)] transition-colors" : "tabbar-labelled interactive focus-ring"}
       title="Share"
     >
-      <Share2 size={15} style={{ color: isMobile ? "var(--text-muted)" : undefined }} aria-hidden={!isMobile || undefined} />
+      <Share2 size={16} style={{ color: isMobile ? "var(--text-muted)" : undefined }} aria-hidden={!isMobile || undefined} />
       {!isMobile && <span>Share</span>}
     </button>
   );

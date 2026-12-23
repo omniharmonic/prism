@@ -78,13 +78,13 @@ export function buildUpdates(input: { note: Pick<Note, "updatedAt" | "metadata">
 }
 
 const ICON: Record<UpdateItem["kind"], ReactNode> = {
-  edit: <PenLine size={13} />,
-  agent: <Sparkles size={13} />,
-  external: <Bot size={13} />,
-  "accepted-suggestion": <CheckCheck size={13} />,
-  suggestion: <PenLine size={13} />,
-  comment: <MessageSquare size={13} />,
-  share: <UserPlus size={13} />,
+  edit: <PenLine size={14} />,
+  agent: <Sparkles size={14} />,
+  external: <Bot size={14} />,
+  "accepted-suggestion": <CheckCheck size={14} />,
+  suggestion: <PenLine size={14} />,
+  comment: <MessageSquare size={14} />,
+  share: <UserPlus size={14} />,
 };
 
 /** The Updates tab of the history panel. */
@@ -109,7 +109,7 @@ export function PageUpdates({ note, versions }: { note: Note; versions: NoteVers
                 {ICON[item.kind]}
               </span>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 13, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <div style={{ fontSize: "var(--text-sm)", color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <strong style={{ fontWeight: 550 }}>{item.title}</strong>
                   {item.who && (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--text-secondary)" }}>
@@ -118,8 +118,8 @@ export function PageUpdates({ note, versions }: { note: Note; versions: NoteVers
                     </span>
                   )}
                 </div>
-                {item.detail && <div style={{ fontSize: 12.5, color: "var(--text-secondary)", overflowWrap: "anywhere", marginTop: 2 }}>{item.detail}</div>}
-                <time dateTime={new Date(item.at).toISOString()} title={formatWhen(new Date(item.at).toISOString())} style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                {item.detail && <div style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", overflowWrap: "anywhere", marginTop: 2 }}>{item.detail}</div>}
+                <time dateTime={new Date(item.at).toISOString()} title={formatWhen(new Date(item.at).toISOString())} style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
                   {ago(new Date(item.at).toISOString())}
                 </time>
               </div>

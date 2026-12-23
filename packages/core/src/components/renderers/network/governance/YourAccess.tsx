@@ -48,9 +48,9 @@ export function YourAccess({ me, state }: { me: MyAccess | null; state: GovState
         </div>
 
         <div style={subCard}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>Roles you hold</div>
+          <div style={{ fontSize: "var(--text-caption)", fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>Roles you hold</div>
           {me.memberships.length === 0 ? (
-            <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0 }}>None yet.</p>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", margin: 0 }}>None yet.</p>
           ) : (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {me.memberships.map((m) => (
@@ -64,9 +64,9 @@ export function YourAccess({ me, state }: { me: MyAccess | null; state: GovState
         </div>
 
         <div style={subCard}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>What you can touch</div>
+          <div style={{ fontSize: "var(--text-caption)", fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>What you can touch</div>
           {me.grants.length === 0 ? (
-            <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0 }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)", margin: 0 }}>
               Nothing is shared with you directly yet.
             </p>
           ) : (
@@ -76,7 +76,7 @@ export function YourAccess({ me, state }: { me: MyAccess | null; state: GovState
                 return (
                   <div
                     key={`${g.resource_type}-${g.resource}-${i}`}
-                    style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12.5, color: "var(--text-primary)", paddingBottom: 6, borderBottom: "1px solid var(--glass-border)" }}
+                    style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: "var(--text-sm)", color: "var(--text-primary)", paddingBottom: 6, borderBottom: "1px solid var(--glass-border)" }}
                   >
                     <span style={{ minWidth: 180 }}>{scopeName(g.resource_type, g.resource)}</span>
                     <span style={{ flex: 1, color: "var(--text-secondary)" }}>{listWords(g.caps.map(capLabel)) || "no capabilities"}</span>

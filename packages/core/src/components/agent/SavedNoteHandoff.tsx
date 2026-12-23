@@ -36,7 +36,7 @@ export function AddSavedNoteContextButton({
           ? "Finish or dismiss pending context"
           : `Add ${label} to context`
       }
-      className="focus-ring flex min-h-control shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-xs disabled:opacity-50"
+      className="focus-ring flex min-h-control shrink-0 items-center justify-center gap-1 rounded-control px-2 text-xs disabled:opacity-50"
       style={{ color: "var(--color-accent)" }}
       onClick={() => {
         if (!useAgentChatStore.getState().beginSavedNote(noteId, label)) return;
@@ -44,7 +44,7 @@ export function AddSavedNoteContextButton({
         openAgentChat();
       }}
     >
-      <Plus size={15} aria-hidden="true" />
+      <Plus size={16} aria-hidden="true" />
       {pending ? "Context pending" : "Add to context"}
     </button>
   );

@@ -99,6 +99,82 @@
   "digest": "8e2bbf325b423dcbba1ab6c47841b4a14a2040a8a82f759bb8d96976ed97bf06"
  },
  {
+  "name": "message-media-no-body",
+  "kind": "message",
+  "payload": {
+   "commsThreadId": "th_1",
+   "roomId": "!abc123:example.org",
+   "media": {
+    "attachmentId": "att_01JABCDEF",
+    "kind": "image",
+    "mime": "image/png",
+    "size": 48213,
+    "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "name": "Sunset over the buoy",
+    "w": 1024,
+    "h": 768
+   },
+   "commsTopicId": "topic_1",
+   "commsTopicTitle": "Dock plans"
+  },
+  "canonical": "{\"kind\":\"message\",\"payload\":{\"commsThreadId\":\"th_1\",\"commsTopicId\":\"topic_1\",\"commsTopicTitle\":\"Dock plans\",\"media\":{\"attachmentId\":\"att_01JABCDEF\",\"h\":768,\"kind\":\"image\",\"mime\":\"image/png\",\"name\":\"Sunset over the buoy\",\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"size\":48213,\"w\":1024},\"roomId\":\"!abc123:example.org\"}}",
+  "digest": "3a13c08138e17d8a2b0f086805520c43ace76b02d64d58caed57fb731325f3aa"
+ },
+ {
+  "name": "email-attachments",
+  "kind": "email",
+  "payload": {
+   "to": [
+    "kevin@example.com"
+   ],
+   "subject": "Invoice 2026-12",
+   "body": "The invoice is attached.\n",
+   "attachments": [
+    {
+     "id": "da_AAAAAAAAAAAAAAAAAAAAAA",
+     "name": "Invoice 2026-12.pdf",
+     "mime": "application/pdf",
+     "size": 48213,
+     "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    },
+    {
+     "id": "da_BBBBBBBBBBBBBBBBBBBBBB",
+     "name": "Rechnung Müller №7.pdf",
+     "mime": "application/pdf",
+     "size": 17999999,
+     "sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+    }
+   ]
+  },
+  "canonical": "{\"kind\":\"email\",\"payload\":{\"attachments\":[{\"id\":\"da_AAAAAAAAAAAAAAAAAAAAAA\",\"mime\":\"application/pdf\",\"name\":\"Invoice 2026-12.pdf\",\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"size\":48213},{\"id\":\"da_BBBBBBBBBBBBBBBBBBBBBB\",\"mime\":\"application/pdf\",\"name\":\"Rechnung Müller №7.pdf\",\"sha256\":\"2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae\",\"size\":17999999}],\"body\":\"The invoice is attached.\\n\",\"subject\":\"Invoice 2026-12\",\"to\":[\"kevin@example.com\"]}}",
+  "digest": "63a9088a99a4c071138e9ccdfa177dfa2fce9d4e2e581d5a8c6f09cb8f1f2cb6"
+ },
+ {
+  "name": "email-reply-attachment",
+  "kind": "email-reply",
+  "payload": {
+   "noteId": "01JABCDEF0123456789",
+   "expectTo": [
+    "dana@example.org"
+   ],
+   "subject": "Re: Invoice?",
+   "inReplyTo": "<m1@mail.example>",
+   "references": "<m1@mail.example>",
+   "body": "Attached.",
+   "attachments": [
+    {
+     "id": "da_AAAAAAAAAAAAAAAAAAAAAA",
+     "name": "Invoice 2026-12.pdf",
+     "mime": "application/pdf",
+     "size": 48213,
+     "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    }
+   ]
+  },
+  "canonical": "{\"kind\":\"email-reply\",\"payload\":{\"attachments\":[{\"id\":\"da_AAAAAAAAAAAAAAAAAAAAAA\",\"mime\":\"application/pdf\",\"name\":\"Invoice 2026-12.pdf\",\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"size\":48213}],\"body\":\"Attached.\",\"expectTo\":[\"dana@example.org\"],\"inReplyTo\":\"<m1@mail.example>\",\"noteId\":\"01JABCDEF0123456789\",\"references\":\"<m1@mail.example>\",\"subject\":\"Re: Invoice?\"}}",
+  "digest": "75622ce70607900bdb82d4efd9cabcba5551148b2a6c02ed82d5ebf5eb766a0f"
+ },
+ {
   "name": "tweet",
   "kind": "tweet",
   "payload": {

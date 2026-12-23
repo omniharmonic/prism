@@ -1,6 +1,6 @@
 {
   "name": "@prism/core",
-  "version": "0.9.3",
+  "version": "0.9.5",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
@@ -13,6 +13,9 @@
     "./editor-schema": "./src/editor/collabSchema.ts",
     "./content-types": "./src/lib/schemas/content-types.ts",
     "./vault-shapes": "./src/lib/schemas/vault-shapes.ts",
+    "./vault-types": "./src/lib/parachute/vault-types.ts",
+    "./vault-links": "./src/lib/parachute/vault-links.ts",
+    "./list-all": "./src/lib/parachute/list-all.ts",
     "./governance-prose": "./src/lib/governance/prose.ts",
     "./dashboard-engine": "./src/lib/dashboard/filter-engine.ts",
     "./database": "./src/lib/database/index.ts",

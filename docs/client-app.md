@@ -322,7 +322,7 @@ surface.
 | Export archive | `save_export {jobId, suggestedName, cancel?}` | `main`, `capabilities/default.json` | Rust downloads from the configured server (no redirects) and writes only where the save panel says. |
 | Save an attachment | `save_attachment {attachmentId, suggestedName}` | `main`, `capabilities/default.json` + `mobile.json` | Rust downloads `/api/attachments/<id>` from the configured server (no redirects, size cap, no page/script types), names the file from a fixed extension list, and writes only where the save panel says (iOS: the share sheet). |
 | Tray / global shortcut | none (Rust only) | none | No page-callable surface at all. |
-| Drag-drop | none (OS event, Rust only) | none | Content reaches the page as a DOM event. |
+| Drag-drop | none (HTML drop events in the page) | none | The native drop handler is off; the page reads only the files dropped on it. |
 
 **Menu-bar icon (tray).** Items: Quick capture…, Open Prism, Sign out, Quit Prism. Sign out
 runs the same path as the app menu (`signOut()` in `host.js`). Closing the main window now
@@ -378,18 +378,20 @@ exports are wrapped in a standalone document whose CSP forbids script, so a note
 markup can't run code when the file is opened. Content cap 20 MB. It returns only the file
 name.
 
-**Drag-drop.** Files dropped on the main window arrive as the OS drop event in Rust
-(`dropfiles.rs`). `.md/.markdown/.txt` up to 1 MiB each, 10 files and 4 MiB per drop, valid
-UTF-8, regular files only, are read; everything else is reported as "Attachments aren't
-supported yet." (binaries are never read or uploaded in this WP). The shell then delivers
-the CONTENT to the page as `prism:files-dropped`, and the page creates the notes through
-its normal gateway client (`native/extras.ts`: path `vault/imports/<date>/<slug>-<rand>`, tag
-`document`; `.md` rendered to HTML for the editor), then opens the first one.
-*Why not create them from Rust?* That would be a second note writer holding the bearer
-that ignores the active vault, the offline outbox and invalidation; and the page already
-has write authority through its own token path, so routing a user-dropped file's text
-through it adds none. The part that must stay in Rust (reading local files) can't be
-reached by the page: paths exist only inside the OS event, never as an argument.
+**Drag-drop.** The main window is built with `disable_drag_drop_handler()`. Tauri's native
+handler (on by default) claims every drag over the WKWebView on macOS: the page never got a
+`dragover` or `drop`, so moving notes and folders in the sidebar, block handles and tab drags
+were all dead, with a "+" copy cursor everywhere. With it off, files dropped on the window
+arrive as ordinary HTML drop events. A drop that the page already took, such as an image
+dropped into the editor or a file dropped on the import dialog, is left to that handler.
+Anything else goes to `native/extras.ts`, which reads the dropped files through the File
+API (`native/dropFiles.ts`): `.md/.markdown/.txt` up to 1 MiB each, 10 files and 4 MiB per
+drop, valid UTF-8. Everything else is reported as "Attachments aren't supported yet." and
+never read. It then creates the notes through its normal gateway client (path
+`vault/imports/<date>/<slug>-<rand>`, tag `document`; `.md` rendered to HTML for the
+editor) and opens the first one. The page still can't read any file the user did not drop.
+It never sees a path, and JS has no fs permission. The caps are checked by
+`npm run verify:drop -w @prism/web`.
 
 **Verified by** the Rust unit tests (`capture`, `notify`, `export`, `dropfiles`,
 `shortcut`) and `verify-client.mjs` (each capability file lists exactly its window's

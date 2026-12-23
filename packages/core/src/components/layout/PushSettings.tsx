@@ -43,13 +43,13 @@ export function PushSettings() {
   const actionable = state === "off" || state === "on";
 
   return (
-    <div style={{ border: "1px solid var(--glass-border)", borderRadius: 10, padding: 16, marginBottom: 16, background: "var(--glass-bg)" }}>
+    <div style={{ border: "1px solid var(--glass-border)", borderRadius: "var(--radius-md)", padding: 16, marginBottom: 16, background: "var(--glass)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
         <Bell size={14} />
-        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>Notify me when an agent finishes</div>
+        <div style={{ fontSize: "var(--text-caption)", fontWeight: 600, color: "var(--text-secondary)" }}>Notify me when an agent finishes</div>
       </div>
       {actionable ? (
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text-primary)" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text-primary)" }}>
           <input
             type="checkbox"
             checked={state === "on"}
@@ -59,7 +59,7 @@ export function PushSettings() {
           {state === "on" ? "On for this browser" : "Off"}
         </label>
       ) : (
-        <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>{HELP[state]}</p>
+        <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: 0 }}>{HELP[state]}</p>
       )}
       {state === "on" && (
         <div style={{ marginTop: 10 }}>
@@ -68,8 +68,8 @@ export function PushSettings() {
           </Button>
         </div>
       )}
-      {msg && <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0 0" }}>{msg}</p>}
-      <p style={{ fontSize: 11.5, color: "var(--text-muted)", margin: "10px 0 0" }}>
+      {msg && <p style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", margin: "8px 0 0" }}>{msg}</p>}
+      <p style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)", margin: "10px 0 0" }}>
         Tapping the notification opens that agent session. The notification says only "Your agent finished" — no prompts or answers are sent through Apple or Google.
       </p>
     </div>

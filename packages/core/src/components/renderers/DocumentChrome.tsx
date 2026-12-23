@@ -272,7 +272,7 @@ function IconTile({
           <span style={{ fontFamily: '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif' }}>{icon}</span>
         ) : (
           <>
-            {typeIcon ?? <Smile size={15} />}
+            {typeIcon ?? <Smile size={16} />}
             <span>Add icon</span>
           </>
         )}
@@ -360,7 +360,7 @@ export function PageHeader({
             {(icon || onIconChange) && <IconTile icon={icon} typeIcon={typeIcon} onIconChange={onIconChange} />}
             {onAddCover && (
               <button type="button" className="interactive focus-ring document-add-cover" onClick={onAddCover}>
-                <ImagePlus size={15} aria-hidden="true" />
+                <ImagePlus size={16} aria-hidden="true" />
                 <span>Add cover</span>
               </button>
             )}

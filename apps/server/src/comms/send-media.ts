@@ -187,3 +187,10 @@ export function classifyThumbnail(bytes: Buffer): { mimetype: string; w?: number
   if (sniffed !== "image/jpeg" && sniffed !== "image/png") throw new MediaRefusal("a thumbnail must be JPEG or PNG");
   return { mimetype: sniffed, ...imageSize(bytes, sniffed) };
 }
+
+/** The largest picture / video a network takes (bytes). WhatsApp: 5 MiB pictures, 16 MiB videos;
+ *  anything else keeps `fallback` (the server's general cap). */
+export function networkMediaCap(network: string, kind: "image" | "video", fallback: number): number {
+  if (network !== "whatsapp") return fallback;
+  return Math.min(fallback, kind === "image" ? 5 * 1024 * 1024 : 16 * 1024 * 1024);
+}

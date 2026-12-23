@@ -230,8 +230,8 @@ function AgentChatView({ client }: { client: AgentClient }) {
       onBack={isMobile ? () => { setDraft(null); setActiveSession(null); } : undefined}
       onArchive={activeSessionId ? () => void archive(activeSessionId) : undefined}
       headerActions={<>
-        {isMobile && <button ref={historyTrigger} type="button" className="prism-agent-header-action prism-agent-history-trigger focus-ring" aria-label="Conversation history" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><History size={17} /><span>History</span></button>}
-        <button type="button" className="prism-agent-header-action focus-ring" aria-label="New conversation" onClick={startNew}><Plus size={17} /></button>
+        {isMobile && <button ref={historyTrigger} type="button" className="prism-agent-header-action prism-agent-history-trigger focus-ring" aria-label="Conversation history" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><History size={18} /><span>History</span></button>}
+        <button type="button" className="prism-agent-header-action focus-ring" aria-label="New conversation" onClick={startNew}><Plus size={18} /></button>
       </>}
       fullScreen={isMobile}
     />
@@ -275,7 +275,7 @@ function AgentChatView({ client }: { client: AgentClient }) {
               Chat with the agent on your Prism server. Conversations keep running when you close the tab.
             </p>
             <button onClick={startNew} className="press flex items-center gap-1.5 rounded-full px-4 py-2 text-sm" style={{ background: "var(--action-bg, var(--color-accent))", color: "var(--action-fg, #fff)" }}>
-              <Plus size={15} /> New session
+              <Plus size={16} /> New session
             </button>
           </div>
         )}
@@ -642,7 +642,7 @@ export function Conversation({
               value={isDraft ? draftMode : conv.session?.permission_mode ?? (isReadOnlyProfile(conv.session?.profile) ? "read-only" : conv.session?.profile === "prism-suggest" ? "suggest" : "read-write")}
               disabled={changingMode || !!permissionPending || (!isDraft && !conv.session)}
               onChange={(event) => { void changeMode(event.target.value as AgentPermissionMode); }}
-              className="rounded-lg border px-2 py-2"
+              className="rounded-control border px-2 py-2"
               style={{ background: "var(--bg-surface)", borderColor: "var(--glass-border)", color: "var(--text-primary)", minHeight: 36 }}
             >
               {permissionModes.map((mode) => <option key={mode} value={mode}>{modeLabels[mode]}</option>)}
@@ -664,7 +664,7 @@ export function Conversation({
       <div className="prism-agent-heading-top">
       {onBack && (
         <button onClick={onBack} aria-label="Back to sessions" className="interactive flex items-center justify-center rounded-full" style={{ width: 36, height: 36, color: "var(--text-secondary)" }}>
-          <ArrowLeft size={19} />
+          <ArrowLeft size={20} />
         </button>
       )}
       <div className="min-w-0 flex-1">
@@ -675,13 +675,13 @@ export function Conversation({
       </div>
       {headerActions}
       {onExpand && (
-        <button onClick={onExpand} aria-label="Open in Agent tab" title="Open in Agent tab" className="interactive flex items-center justify-center rounded" style={{ width: 28, height: 28, color: "var(--text-muted)" }}>
-          <Maximize2 size={13} />
+        <button onClick={onExpand} aria-label="Open in Agent tab" title="Open in Agent tab" className="interactive flex items-center justify-center rounded-control" style={{ width: 28, height: 28, color: "var(--text-muted)" }}>
+          <Maximize2 size={14} />
         </button>
       )}
       {onArchive && !compact && (
-        <button onClick={onArchive} aria-label="Archive session" title="Archive" className="interactive flex items-center justify-center rounded" style={{ width: 32, height: 32, color: "var(--text-muted)" }}>
-          <Archive size={15} />
+        <button onClick={onArchive} aria-label="Archive session" title="Archive" className="interactive flex items-center justify-center rounded-control" style={{ width: 32, height: 32, color: "var(--text-muted)" }}>
+          <Archive size={16} />
         </button>
       )}
       </div>
@@ -751,7 +751,7 @@ export function Conversation({
             maxHeight: 160,
           }}
         />
-        {running && canQueue && <button onClick={()=>void submit()} disabled={(!input.trim() && !pendingQueuedRequest) || sending || readingFile || changingMode || !!permissionPending || awaitingSession || limitsUnavailable} className="focus-ring min-h-10 shrink-0 rounded-full border border-[var(--glass-border)] px-3 text-xs disabled:opacity-40" aria-label={pendingQueuedRequest ? "Check queued message" : "Queue follow-up"}>{pendingQueuedRequest ? "Check" : "Queue"}</button>}
+        {running && canQueue && <button onClick={()=>void submit()} disabled={(!input.trim() && !pendingQueuedRequest) || sending || readingFile || changingMode || !!permissionPending || awaitingSession || limitsUnavailable} className="focus-ring min-h-control shrink-0 rounded-full border border-[var(--glass-border)] px-3 text-xs disabled:opacity-40" aria-label={pendingQueuedRequest ? "Check queued message" : "Queue follow-up"}>{pendingQueuedRequest ? "Check" : "Queue"}</button>}
         {running ? (
           <button
             onClick={() => void conv.cancel()}
@@ -762,7 +762,7 @@ export function Conversation({
             className="press flex flex-shrink-0 items-center justify-center rounded-full"
             style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--danger-bg, var(--color-danger))", color: "#fff" }}
           >
-            {conv.cancelling ? <Loader2 size={15} className="animate-spin" /> : <Square size={14} fill="#fff" />}
+            {conv.cancelling ? <Loader2 size={16} className="animate-spin" /> : <Square size={14} fill="#fff" />}
           </button>
         ) : (
           <button
@@ -814,7 +814,7 @@ export function Conversation({
           className="mx-auto mt-3 flex max-w-3xl items-start gap-2 rounded-lg px-3 py-2 text-sm"
           style={{ background: "color-mix(in srgb, var(--color-danger) 10%, transparent)", color: "var(--color-danger)" }}
         >
-          <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
+          <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
           <span className="flex-1">{error}</span>
           <button onClick={() => (isDraft ? setDraftError(null) : conv.setError(null))} aria-label="Dismiss" className="flex-shrink-0">
             <X size={14} />
@@ -864,7 +864,7 @@ function UserBubble({ text }: { text: string }) {
 function Thinking({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-2 px-1 text-xs" style={{ color: "var(--text-muted)" }}>
-      <Loader2 size={13} className="animate-spin" style={{ color: "var(--color-accent)" }} />
+      <Loader2 size={14} className="animate-spin" style={{ color: "var(--color-accent)" }} />
       {label}
     </div>
   );
@@ -882,7 +882,7 @@ function TurnBlock({ turn, compact, onRetry }: { turn: TurnView; compact?: boole
       {snapshotPreview && <AgentSnapshotPreview snapshot={snapshotPreview} onClose={()=>setSnapshotPreview(null)}/>}
       {!!turn.context?.length && <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="agent-supplied-context" style={{ color: "var(--text-muted)" }}>
         <span>{turn.context.some(s=>s.snapshot) ? "Context supplied:" : "Saved text supplied:"}</span>
-        {turn.context.map((source,index) => <span key={`${source.noteId}:${index}`} className="flex flex-wrap items-center gap-1">{source.snapshot ? <button className="focus-ring min-h-10 rounded-lg border border-[var(--glass-border)] px-2" onClick={event=>{ event.currentTarget.focus({ preventScroll: true }); setSnapshotPreview(source.snapshot!); }}>{source.snapshot.kind === "selection" ? "Selected passage" : source.snapshot.kind === "document" ? "Document snapshot" : "Text file"}</button> : <NoteChip noteId={source.noteId} op="context" />}<span title={source.updatedAt ? `Saved version: ${source.updatedAt}` : undefined}>{source.characters.toLocaleString()} characters{source.truncated ? " · truncated" : ""}</span></span>)}
+        {turn.context.map((source,index) => <span key={`${source.noteId}:${index}`} className="flex flex-wrap items-center gap-1">{source.snapshot ? <button className="focus-ring min-h-control rounded-control border border-[var(--glass-border)] px-2" onClick={event=>{ event.currentTarget.focus({ preventScroll: true }); setSnapshotPreview(source.snapshot!); }}>{source.snapshot.kind === "selection" ? "Selected passage" : source.snapshot.kind === "document" ? "Document snapshot" : "Text file"}</button> : <NoteChip noteId={source.noteId} op="context" />}<span title={source.updatedAt ? `Saved version: ${source.updatedAt}` : undefined}>{source.characters.toLocaleString()} characters{source.truncated ? " · truncated" : ""}</span></span>)}
       </div>}
       <div className="prism-agent-speaker prism-agent-speaker-assistant" style={{ color: "var(--text-secondary)" }}>
         <span className="prism-agent-avatar" aria-hidden="true"><PrismMark width={24} height={18} decorative /></span>
@@ -922,7 +922,7 @@ function TurnBlock({ turn, compact, onRetry }: { turn: TurnView; compact?: boole
         <div className="flex flex-wrap items-center gap-2 text-xs" role={problem.tone === "error" ? "alert" : "status"} style={{ color: problem.tone === "error" ? "var(--color-danger)" : "var(--text-muted)" }} data-testid="agent-turn-problem" data-error-code={problem.code}>
           <span>{problem.text}</span>
           {problem.retry && onRetry && (
-            <button type="button" className="focus-ring min-h-8 rounded-lg border border-[var(--glass-border)] px-2" style={{ color: "var(--text-primary)" }} onClick={onRetry} data-testid="agent-turn-retry">
+            <button type="button" className="focus-ring min-h-control rounded-control border border-[var(--glass-border)] px-2" style={{ color: "var(--text-primary)" }} onClick={onRetry} data-testid="agent-turn-retry">
               Try again
             </button>
           )}

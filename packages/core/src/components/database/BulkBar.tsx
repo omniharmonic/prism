@@ -241,10 +241,10 @@ export function BulkBar({ rows, props, dbPath, canEditRow, canCreate, onDone, on
       <span className="db-bulk-count" aria-live="polite">{progress || `${rows.length} selected`}</span>
       {progress && <button type="button" className="db-control" onClick={() => stop.current?.abort()}>Stop</button>}
       {editable.length > 0 && editableCount > 0 && (
-        <button ref={editAnchor} type="button" className="db-control" aria-haspopup="dialog" aria-expanded={editOpen} disabled={busy} onClick={() => setEditOpen((o) => !o)}><Pencil size={13} aria-hidden="true" /> Edit property</button>
+        <button ref={editAnchor} type="button" className="db-control" aria-haspopup="dialog" aria-expanded={editOpen} disabled={busy} onClick={() => setEditOpen((o) => !o)}><Pencil size={14} aria-hidden="true" /> Edit property</button>
       )}
-      {canCreate && <button type="button" className="db-control" disabled={busy} onClick={() => void duplicate()}><Copy size={13} aria-hidden="true" /> Duplicate</button>}
-      {client.trashPage && <button type="button" className="db-control db-danger" disabled={busy} onClick={() => void trash()}><Trash2 size={13} aria-hidden="true" /> Move to Trash</button>}
+      {canCreate && <button type="button" className="db-control" disabled={busy} onClick={() => void duplicate()}><Copy size={14} aria-hidden="true" /> Duplicate</button>}
+      {client.trashPage && <button type="button" className="db-control db-danger" disabled={busy} onClick={() => void trash()}><Trash2 size={14} aria-hidden="true" /> Move to Trash</button>}
       <button type="button" className="db-icon-btn" aria-label="Clear selection" onClick={onClear}><X size={14} /></button>
       <Popover anchor={editAnchor} open={editOpen} onClose={() => setEditOpen(false)} label="Edit property on selected pages" width={320}>
         {def && (
@@ -277,9 +277,9 @@ export function UndoToast({ message, undo, onUndone, onDismiss }: { message: str
         <button type="button" className="db-ghost" disabled={busy} onClick={() => {
           setBusy(true);
           void undo.run().then(onUndone).catch(() => onUndone("Undo failed. Check the pages and try again.")).finally(() => setBusy(false));
-        }}><Undo2 size={13} aria-hidden="true" /> {busy ? "Undoing…" : "Undo"}</button>
+        }}><Undo2 size={14} aria-hidden="true" /> {busy ? "Undoing…" : "Undo"}</button>
       )}
-      <button type="button" className="db-icon-btn" aria-label="Dismiss" onClick={onDismiss}><X size={13} /></button>
+      <button type="button" className="db-icon-btn" aria-label="Dismiss" onClick={onDismiss}><X size={14} /></button>
     </div>
   );
 }

@@ -43,7 +43,8 @@ import { protectionReason, systemNoteReason, SYSTEM_NOTE_TAGS } from "@prism/cor
 import { bodyLimit } from "hono/body-limit";
 import { db, resolveVaultEntry } from "../db";
 import type { VaultEntry } from "../config";
-import { fetchVault, vaultClient, VaultConflictError, VaultError, type Note } from "../parachute";
+import { entryHasTypes, fetchVault, vaultClient, VaultConflictError, VaultError, type Note } from "../parachute";
+import { forgetVaultTypes, isUseTypesEndpoint, mergeTagRows, schemaPath } from "@prism/core/vault-types";
 import { resolveActor, requestVia, type Actor } from "../auth/actor";
 import { effectiveCaps, grantedTags, type Cap, type NoteRef } from "../permissions";
 import { roleAtLeast, roleFloor } from "../roles";
@@ -175,13 +176,20 @@ async function vaultSchemas(entry: VaultEntry): Promise<Map<string, TagSchema>> 
   const hit = schemaCache.get(entry.id);
   if (hit && hit.expires > Date.now()) return hit.value;
   const value = (async () => {
-    const resp = await fetchVault(`${entry.url}/vault/${entry.vault}/api/tags?include_schema=true`, {
-      headers: { Authorization: `Bearer ${entry.token}` },
-    });
-    if (!resp.ok) throw new VaultError(resp.status, `GET /tags: ${resp.status} ${await resp.text().catch(() => "")}`);
-    const rows = (await resp.json()) as VaultTagRow[];
+    // Parachute 0.9 keeps every schema (a name with fields) under /types; /tags holds only
+    // plain tags. Both are read and merged; on 0.7.x (no /types) this is the /tags read alone.
+    const read = async (space: "tags" | "types"): Promise<VaultTagRow[]> => {
+      const resp = await fetchVault(`${entry.url}/vault/${entry.vault}/api/${space}?include_schema=true`, {
+        headers: { Authorization: `Bearer ${entry.token}` },
+      });
+      if (!resp.ok) throw new VaultError(resp.status, `GET /${space}: ${resp.status} ${await resp.text().catch(() => "")}`);
+      const rows = (await resp.json()) as VaultTagRow[];
+      return Array.isArray(rows) ? rows : [];
+    };
+    const [tagRows, typeRows] = await Promise.all([read("tags"), entryHasTypes(entry).then((has) => (has ? read("types") : []))]);
+    const rows = mergeTagRows(tagRows, typeRows);
     const out = new Map<string, TagSchema>();
-    for (const r of Array.isArray(rows) ? rows : []) {
+    for (const r of rows) {
       const name = r.name ?? r.tag;
       if (!name) continue;
       const fields = r.fields && typeof r.fields === "object" ? r.fields : {};
@@ -200,6 +208,7 @@ export function resetDatabaseCachesForTests(): void {
   resetMyTasksForTests();
   personHintCache.clear();
   schemaCache.clear();
+  forgetVaultTypes();
   listCache.clear();
   listRows = 0;
   watchedListings.clear();
@@ -649,16 +658,31 @@ async function applySchemaPatch(c: Context, entry: VaultEntry, tag: string, patc
     } catch {
       return c.json({ error: "schema_admin_unavailable", detail: "the server could not obtain an admin token for this vault" }, 503);
     }
-    const resp = await fetchVault(`${entry.url}/vault/${entry.vault}/api/tags/${encodeURIComponent(tag)}`, {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ description, fields: echoable(merged.fields) }),
-    }).catch((e: unknown) => e as Error);
+    // Parachute 0.9 takes schema writes at /types/<tag> only (/tags answers 422
+    // use_types_endpoint); 0.7.x has no /types. A 422 saying so (a vault upgraded since the
+    // last probe) is sent once more to /types.
+    const put = (hasTypes: boolean) =>
+      fetchVault(`${entry.url}/vault/${entry.vault}/api${schemaPath(hasTypes, tag)}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ description, fields: echoable(merged.fields) }),
+      }).catch((e: unknown) => e as Error);
+    let hasTypes = await entryHasTypes(entry);
+    let resp = await put(hasTypes);
+    let text = "";
+    if (!(resp instanceof Error) && !resp.ok) {
+      text = await resp.text().catch(() => "");
+      if (!hasTypes && resp.status === 422 && isUseTypesEndpoint(text)) {
+        forgetVaultTypes(`${entry.url}/vault/${entry.vault}/api`);
+        hasTypes = true;
+        resp = await put(true);
+        if (!(resp instanceof Error) && !resp.ok) text = await resp.text().catch(() => "");
+      }
+    }
     if (resp instanceof Error) return vaultFailure(c, resp);
     if (!resp.ok) {
-      const text = await resp.text().catch(() => "");
       if (resp.status === 403) return c.json({ error: "schema_admin_unavailable", detail: "the vault refused the admin token" }, 503);
-      return vaultFailure(c, new VaultError(resp.status, `PUT /tags/${tag}: ${resp.status} ${text}`));
+      return vaultFailure(c, new VaultError(resp.status, `PUT ${schemaPath(hasTypes, tag)}: ${resp.status} ${text}`));
     }
   }
   if (patch.ui || patch.pinned !== undefined) {

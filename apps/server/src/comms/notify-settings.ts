@@ -44,6 +44,17 @@ export interface CommsNotifySettings {
   readReceiptsByNetwork: Partial<Record<Network, boolean>>;
   /** Owner folder id → "all" | "none" (missing = "default": status + network rules). */
   folders: Record<string, StoredFolderRule>;
+  /** "Keep chats archived" (owner, 2026-11-28): an archived chat stays archived when anyone writes,
+   *  until the owner unarchives it. Off = the Messages rule (a newer incoming message brings it
+   *  back, quietly). Default ON: the owner asked for it outright. Archived never pushes either way. */
+  keepArchived: boolean;
+  /** "Always notify for people I know" (owner, 2026-11-28): a DM from someone with a person note
+   *  notifies whatever its tag — Mute, Archive, a folder set to "none" and a network switched off
+   *  still win. Default ON (asked for outright). Off = knownPeopleImmediately's narrower rule. */
+  knownPeopleAlways: boolean;
+  /** "Show link previews" (comms/link-previews.ts): a link in a message gets a preview card that
+   *  Prism fetches. Default OFF; it also needs COMMS_LINK_PREVIEWS_ENABLED. */
+  linkPreviews: boolean;
 }
 
 export const DEFAULT_NOTIFY_SETTINGS: CommsNotifySettings = Object.freeze({
@@ -57,6 +68,9 @@ export const DEFAULT_NOTIFY_SETTINGS: CommsNotifySettings = Object.freeze({
   readReceipts: false,
   readReceiptsByNetwork: Object.freeze({}),
   folders: Object.freeze({}),
+  keepArchived: true,
+  knownPeopleAlways: true,
+  linkPreviews: false,
 }) as CommsNotifySettings;
 
 const KEY = "comms_notify_v1";
@@ -92,13 +106,16 @@ export function sanitizeNotifySettings(raw: unknown, base: CommsNotifySettings =
     readReceipts: bool(r.readReceipts, base.readReceipts),
     readReceiptsByNetwork: r.readReceiptsByNetwork === undefined ? { ...base.readReceiptsByNetwork } : netMap(r.readReceiptsByNetwork),
     folders: r.folders === undefined ? { ...base.folders } : folderMap(r.folders),
+    keepArchived: bool(r.keepArchived, base.keepArchived),
+    knownPeopleAlways: bool(r.knownPeopleAlways, base.knownPeopleAlways),
+    linkPreviews: bool(r.linkPreviews, base.linkPreviews),
   };
 }
 
 /** Strict validation of a PUT body: unknown keys or wrong types → the offending key (400). */
 export function invalidNotifySettingsKey(raw: unknown): string | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "body";
-  const allowed = new Set(["enabled", "statuses", "networks", "knownPeopleImmediately", "hidePreviews", "readReceipts", "readReceiptsByNetwork", "folders"]);
+  const allowed = new Set(["enabled", "statuses", "networks", "knownPeopleImmediately", "hidePreviews", "readReceipts", "readReceiptsByNetwork", "folders", "keepArchived", "knownPeopleAlways", "linkPreviews"]);
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!allowed.has(k)) return k;
     if (k === "statuses") {

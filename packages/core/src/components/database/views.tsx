@@ -159,7 +159,7 @@ function OpenTitle({ row, ctx, select }: { row: QueryRow; ctx: ViewContext; sele
       {select}
       {icon && <span aria-hidden="true">{icon}</span>}
       <button type="button" className="db-row-open focus-ring" onClick={(e) => ctx.open(row, e)}>{title(row)}</button>
-      <ArrowUpRight size={13} className="db-row-open-icon" aria-hidden="true" />
+      <ArrowUpRight size={14} className="db-row-open-icon" aria-hidden="true" />
     </span>
   );
 }
@@ -438,7 +438,7 @@ function BoardCard({ row, ctx, columns, groupDef, colRows }: {
       <CardProps row={row} props={ctx.shown.filter((p) => p.key !== groupDef.key)} />
       <button ref={menuAnchor} type="button" className="db-card-menu focus-ring" aria-label={`Actions for ${title(row)}`} aria-haspopup="menu" aria-expanded={menu}
         onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setMenu((o) => !o); }}>
-        <MoreHorizontal size={15} aria-hidden="true" />
+        <MoreHorizontal size={16} aria-hidden="true" />
       </button>
       <Popover anchor={menuAnchor} open={menu} onClose={() => { setMenu(false); setMoveOpen(false); }} label={`Actions for ${title(row)}`} width={220}>
         <div className="db-menu" role="menu">
@@ -776,7 +776,7 @@ export function CalendarView({ ctx, month, onMonth, onPickDate }: { ctx: ViewCon
                   return (
                     <CalDay key={k} k={k} col={col} role="gridcell" aria-label={d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })} className="db-cal-day" data-outside={d.getMonth() !== month.getMonth() || undefined} data-today={k === today || undefined}>
                       <div className="db-cal-num"><span>{d.getDate()}</span>
-                        {ctx.canCreate && editableKey && <button type="button" className="db-cal-add" aria-label={`New page on ${k}`} onClick={() => setAdding(k)}><Plus size={13} aria-hidden="true" /></button>}
+                        {ctx.canCreate && editableKey && <button type="button" className="db-cal-add" aria-label={`New page on ${k}`} onClick={() => setAdding(k)}><Plus size={14} aria-hidden="true" /></button>}
                       </div>
                       {/* Room for this week's multi-day bars, which are laid over the row. */}
                       {lanes > 0 && <div aria-hidden="true" style={{ height: `calc(${lanes} * var(--db-cal-lane, 24px))`, flex: "none" }} />}
