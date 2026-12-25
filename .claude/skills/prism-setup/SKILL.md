@@ -63,7 +63,8 @@ sign-in links and invitations: `prism-setup-server` § Email); `prism setup` lis
 `integration:bluebubbles` (iMessage), and the **Sending** group lists each send switch as
 `send:<door>` (`send:chat`, `send:imessage`, `send:email`, `send:actions-email`,
 `send:actions-calendar`): all in `prism-setup-comms`. At the top the checklist sums up the four
-apps (Prism · Comms · Omni · Minutes) as ready or "Set up".
+apps (Prism · Comms · Omni · Minutes) as ready or "Set up". Omni is not a `prism setup`
+step: when the person wants it, use `prism-setup-omni` once the server runs.
 
 ## Server switches: `prism config`
 

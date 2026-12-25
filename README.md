@@ -39,7 +39,8 @@ Prism's in-app setup checklist ticks off what's done.
   of Prism for iPhone and iPad.
 - **Comms and Omni** (iPhone betas, both need a Prism Server): [Comms](https://testflight.apple.com/join/vVw4K48q)
   shows your conversations in one place; [Omni](https://testflight.apple.com/join/BXNUvYJd) is an early
-  preview that also needs a Hermes agent you run yourself.
+  preview that also needs a Hermes agent you run yourself: once Prism runs, ask Claude Code to *"set up Omni"*.
+  Their code: [comms-oss](https://github.com/omniharmonic/comms-oss), [omni-oss](https://github.com/omniharmonic/omni-oss).
 
 ## Get started
 
