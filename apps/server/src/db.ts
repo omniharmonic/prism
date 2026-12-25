@@ -2218,6 +2218,16 @@ export function setUserProfile(email: string, patch: { name?: string; avatar?: s
   if (patch.name !== undefined) updateProfileName.run(patch.name, email);
   if (patch.avatar !== undefined) updateProfileAvatar.run(patch.avatar, email);
 }
+/** Does this person hold a role or a grant in any vault other than `vaultId`? */
+export function hasAccessOutsideVault(email: string, vaultId: string): boolean {
+  return !!db
+    .prepare(
+      `SELECT 1 FROM memberships WHERE email = @email AND vault_id <> @vaultId
+       UNION ALL SELECT 1 FROM grants WHERE subject_type = 'user' AND subject = @email AND vault_id <> @vaultId LIMIT 1`,
+    )
+    .get({ email, vaultId });
+}
+
 export function hasAccount(email: string): boolean {
   const u = getUser(email);
   return !!u && !!u.password_hash;

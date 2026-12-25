@@ -4,7 +4,7 @@
  * in constant time. scrypt is memory-hard, a sound choice for at-rest password
  * storage on a single home server.
  */
-import { scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { scrypt, scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
 
 const KEYLEN = 64;
 const COST = 16384; // 2^14 — solid for interactive login on a home server
@@ -29,6 +29,28 @@ export function verifyPassword(password: string, stored: string | null | undefin
     return false;
   }
   return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+/** A hash no password matches: checked when there is no account, so both answers take as long. */
+const NOBODY = hashPassword(randomBytes(32).toString("base64"));
+
+/**
+ * `verifyPassword` for the routes anyone can call: off the main thread (each check is tens of
+ * milliseconds of scrypt, during which the server would answer nobody), and as slow for an
+ * account that does not exist as for one that does.
+ */
+export async function checkPassword(password: string, stored: string | null | undefined): Promise<boolean> {
+  const parts = (stored || NOBODY).split("$");
+  if (parts.length !== 4 || parts[0] !== "scrypt") return false;
+  const expected = Buffer.from(parts[3]!, "base64");
+  const actual = await new Promise<Buffer | null>((resolve) => {
+    try {
+      scrypt(password, Buffer.from(parts[2]!, "base64"), expected.length, { N: Number(parts[1]) }, (e, key) => resolve(e ? null : key));
+    } catch {
+      resolve(null);
+    }
+  });
+  return !!stored && !!actual && actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 /** Basic password policy. Returns an error message, or null if acceptable. */

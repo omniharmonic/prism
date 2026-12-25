@@ -28,28 +28,32 @@ vault on your Mac; Prism is the server and apps on top of it.
 
 ## Status
 
-Prism is a **public preview** (v0.9.2). It is for people who are comfortable installing
+Prism is a **public preview** (v0.9.6). It is for people who are comfortable installing
 things but don't write code, and it is set up **by an agent**: you run
 [Claude Code](https://claude.com/claude-code), and it walks you through every step while
 Prism's in-app setup checklist ticks off what's done.
 
 - **Host:** a Mac with Apple silicon, macOS 14 or newer. Intel, Linux and Windows come later.
 - **Apps:** the web app, [Prism Client for Mac](https://github.com/omniharmonic/prism/releases/latest)
-  (signed and notarized), and Prism for iPhone and iPad (TestFlight first, then the App Store).
+  (signed and notarized), and the [public TestFlight beta](https://testflight.apple.com/join/nY74zHwC)
+  of Prism for iPhone and iPad.
+- **Comms and Omni** (iPhone betas, both need a Prism Server): [Comms](https://testflight.apple.com/join/vVw4K48q)
+  shows your conversations in one place; [Omni](https://testflight.apple.com/join/BXNUvYJd) is an early
+  preview that also needs a Hermes agent you run yourself.
 
 ## Get started
 
 You need **Claude Code** and git. The host bundle brings its own Node.js.
 
 1. **Download** the [Mac app](https://github.com/omniharmonic/prism/releases/latest) (`Prism-Client_*.dmg`)
-   and the [host bundle](https://github.com/omniharmonic/prism/releases/tag/prism-host-v0.9.2)
+   and the [host bundle](https://github.com/omniharmonic/prism/releases/tag/prism-host-v0.9.6)
    (`prism-host-*-darwin-arm64.tar.gz` and `SHA256SUMS`).
 2. **Get the setup skills and unpack the bundle beside them:**
 
    ```bash
    git clone https://github.com/omniharmonic/prism.git
    cd prism
-   tar xzf ~/Downloads/prism-host-0.9.2-darwin-arm64.tar.gz
+   tar xzf ~/Downloads/prism-host-0.9.6-darwin-arm64.tar.gz
    ```
 
    To check the download first: `cd ~/Downloads && shasum -a 256 -c SHA256SUMS --ignore-missing`.

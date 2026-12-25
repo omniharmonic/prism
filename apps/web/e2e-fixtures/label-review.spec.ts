@@ -115,7 +115,7 @@ test("a found pair is set up in two taps; other tags get names of their own", as
   await expect(page.getByRole("textbox", { name: "What to call mood/calm" })).toHaveValue("Calm");
   await expect(page.getByRole("textbox", { name: "Properties start with" })).toHaveValue("mood");
   await page.getByRole("button", { name: "Start reviewing" }).click();
-  await expect(page.getByRole("button", { name: "Mood" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Mood/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Change", exact: true }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: "Yes, stop reviewing these" }).click();

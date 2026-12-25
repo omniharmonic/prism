@@ -787,7 +787,10 @@ test("L8: calendar drag is off for calendar-synced, ClickUp and ingest-sourced r
   await page.mouse.move(a.x + 10, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + 40, a.y + 20, { steps: 4 });
-  await page.mouse.move(a.x + 10, a.y + 260, { steps: 10 });
+  // Two weeks down, or up when the month ends first (the fixture's rows are dated around today).
+  const grid = (await cal.boundingBox())!;
+  const down = a.y + 260 < grid.y + grid.height;
+  await page.mouse.move(a.x + 10, down ? a.y + 260 : a.y - 240, { steps: 10 });
   await page.mouse.up();
   await expect.poll(async () => (await writes(page)).filter((w: any) => w.set).at(-1)?.id).toBe("g4");
 });

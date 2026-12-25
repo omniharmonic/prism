@@ -28,7 +28,18 @@ import { normalizeLineBreaks } from "./precheck";
 
 // TipTap's generate{JSON,HTML} need a DOM at call time; provide a lightweight
 // one. (These globals are read when the functions run, never at import.)
-const _win = new Window();
+// It only parses: a note's own `<iframe>`, stylesheet or script must never make the server fetch
+// an address the note names (by default happy-dom loads iframes and stylesheets while parsing).
+const _win = new Window({
+  settings: {
+    disableJavaScriptFileLoading: true,
+    disableCSSFileLoading: true,
+    disableIframePageLoading: true,
+    handleDisabledFileLoadingAsSuccess: true,
+    navigation: { disableMainFrameNavigation: true, disableChildFrameNavigation: true, disableChildPageNavigation: true },
+    fetch: { interceptor: { beforeAsyncRequest: async ({ window }) => new window.Response("", { status: 403 }) } },
+  },
+});
 const g = globalThis as unknown as Record<string, unknown>;
 g.window ??= _win;
 g.document ??= _win.document;

@@ -30,6 +30,7 @@ import { roleAtLeast, roleFloor, workspaceRole } from "../roles";
 import {
   ensureUser,
   hasAccount,
+  getMembershipRole,
   listUsers,
   upsertGrant,
   removeGrant,
@@ -113,7 +114,7 @@ import { normalizePathPrefix, pathInPrefix } from "../paths";
 import { ancestorPages, descendantRefs, descendantRows, grantCapsList, inheritedPeople, personView, viewableAncestors } from "../sharing";
 import { rowRef } from "../tree";
 import { hashPassword } from "../auth/password";
-import { createInvite } from "../auth/invite";
+import { inviteIfNew } from "../auth/invite";
 import { getSecret, secretsConfigured } from "../secrets";
 import { readSetupStatus } from "../setup-facts";
 import { execFile } from "node:child_process";
@@ -138,13 +139,7 @@ async function grantAndInvite(
 ): Promise<{ invited: boolean; inviteUrl?: string }> {
   ensureUser(email);
   upsertGrant({ vault_id: vaultId, subject_type: "user", subject: email, resource_type: resourceType, resource, level, created_by: owner, caps });
-  if (!hasAccount(email)) {
-    // Return the accept URL so the owner can hand it over directly — email may
-    // not be configured/paid, and even when it is, "copy invite link" is useful.
-    const inviteUrl = await createInvite(email, null, owner);
-    return { invited: true, inviteUrl };
-  }
-  return { invited: false };
+  return inviteIfNew(email, { serverOwner: owner === config.ownerEmail, vaultId });
 }
 
 export const acl = new Hono();
@@ -967,18 +962,23 @@ acl.get("/members", (c) => {
 const isRoleName = (x: unknown): x is "owner" | "admin" | "member" | "guest" =>
   x === "owner" || x === "admin" || x === "member" || x === "guest";
 
+/** A vault's admins manage everyone in it except its owners: those are the server owner's to choose. */
+const vaultOwnerRefusal = (c: Context, email: string, role: string | null): boolean =>
+  !isServerOwner(c) && (role === "owner" || getMembershipRole(email, resolveActor(c).vaultId) === "owner");
+
 acl.put("/members", async (c) => {
   const actor = resolveActor(c);
   const { email, role } = await c.req.json<{ email?: string; role?: string }>();
   if (!isEmail(email) || !isRoleName(role)) return c.json({ error: "bad_request" }, 400);
+  if (vaultOwnerRefusal(c, normEmail(email), role)) return c.json({ error: "forbidden", reason: "only the server owner can add, change or remove a vault owner" }, 403);
   setMembership(actor.vaultId, normEmail(email), role, actor.kind === "user" ? actor.email : config.ownerEmail);
-  // If they have no account yet, issue an invite link the admin can hand over.
-  let inviteUrl: string | undefined;
-  if (!hasAccount(normEmail(email))) inviteUrl = await createInvite(normEmail(email), null, config.ownerEmail);
-  return c.json({ ok: true, email: normEmail(email), role, invited: !!inviteUrl, inviteUrl });
+  // If they have no account yet, invite them.
+  const invite = await inviteIfNew(normEmail(email), { serverOwner: isServerOwner(c), vaultId: actor.vaultId });
+  return c.json({ ok: true, email: normEmail(email), role, ...invite });
 });
 
 acl.delete("/members/:email", (c) => {
+  if (vaultOwnerRefusal(c, normEmail(decodeURIComponent(c.req.param("email"))), null)) return c.json({ error: "forbidden", reason: "only the server owner can add, change or remove a vault owner" }, 403);
   removeMembership(resolveActor(c).vaultId, normEmail(decodeURIComponent(c.req.param("email"))));
   return c.json({ ok: true });
 });
@@ -1064,9 +1064,8 @@ acl.put("/workspace/access", async (c) => {
   }
   ensureUser(normEmail(email));
   upsertGrant({ vault_id: vaultId, subject_type: "user", subject: normEmail(email), resource_type: "vault", resource: vaultId, level, created_by: config.ownerEmail });
-  let inviteUrl: string | undefined;
-  if (!hasAccount(normEmail(email))) inviteUrl = await createInvite(normEmail(email), null, config.ownerEmail);
-  return c.json({ ok: true, email: normEmail(email), vaultId, level, invited: !!inviteUrl, inviteUrl });
+  const invite = await inviteIfNew(normEmail(email), { serverOwner: isServerOwner(c), vaultId });
+  return c.json({ ok: true, email: normEmail(email), vaultId, level, ...invite });
 });
 
 acl.delete("/workspace/access/:vaultId/:email", (c) => {
@@ -1085,9 +1084,8 @@ acl.put("/workspace/members", async (c) => {
     return c.json({ error: "bad_request", detail: "email, known vaultId, and role required" }, 400);
   }
   setMembership(vaultId, normEmail(email), role, config.ownerEmail);
-  let inviteUrl: string | undefined;
-  if (!hasAccount(normEmail(email))) inviteUrl = await createInvite(normEmail(email), null, config.ownerEmail);
-  return c.json({ ok: true, email: normEmail(email), vaultId, role, invited: !!inviteUrl, inviteUrl });
+  const invite = await inviteIfNew(normEmail(email), { serverOwner: isServerOwner(c), vaultId });
+  return c.json({ ok: true, email: normEmail(email), vaultId, role, ...invite });
 });
 
 acl.delete("/workspace/members/:vaultId/:email", (c) => {
@@ -1474,9 +1472,8 @@ acl.put("/vault/people", async (c) => {
   if (!isEmail(email) || !isLevel(level)) return c.json({ error: "bad_request" }, 400);
   ensureUser(normEmail(email));
   upsertGrant({ vault_id: actor.vaultId, subject_type: "user", subject: normEmail(email), resource_type: "vault", resource: actor.vaultId, level, created_by: config.ownerEmail });
-  let inviteUrl: string | undefined;
-  if (!hasAccount(normEmail(email))) inviteUrl = await createInvite(normEmail(email), null, config.ownerEmail);
-  return c.json({ ok: true, email: normEmail(email), level, invited: !!inviteUrl, inviteUrl });
+  const invite = await inviteIfNew(normEmail(email), { serverOwner: isServerOwner(c), vaultId: actor.vaultId });
+  return c.json({ ok: true, email: normEmail(email), level, ...invite });
 });
 
 acl.delete("/vault/people/:email", (c) => {

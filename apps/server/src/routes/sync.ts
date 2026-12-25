@@ -335,7 +335,7 @@ sync.delete("/github/configs/:id", (c) => {
 // file's JSON as-is, or {configs: <that>, enableAutoSync?: boolean}. No network.
 sync.post("/github/import", async (c) => {
   const actor = resolveActor(c);
-  if (actor.kind !== "user" || actor.role !== "owner") return c.json({ error: "forbidden", detail: "server owner only" }, 403);
+  if (actor.kind !== "user" || actor.role !== "owner" || !isServerOwner(c)) return c.json({ error: "forbidden", detail: "server owner only" }, 403);
   const b = await body<Record<string, unknown>>(c);
   if (!b || typeof b !== "object") return c.json({ error: "bad_request", detail: "JSON body required (≤1 MB)" }, 400);
   const wrapped = !Array.isArray(b) && "configs" in b;

@@ -7,6 +7,7 @@
  */
 // The ONE version number (server, web, clients, host bundle): the repository root package.json.
 // The host bundle keeps the monorepo layout, so this path holds there too (docs/host-bundle.md).
+import { bodyLimit } from "hono/body-limit";
 import rootPackage from "../../../package.json" with { type: "json" };
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
@@ -180,6 +181,9 @@ export function createApp(): Hono {
 
   // Rate-limit the abuse-prone auth surface (password guessing, magic-link spam,
   // invite/token guessing).
+  // Small JSON only: these answer anyone, and a body is read into memory whole.
+  const small = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: "too_large" }, 413) });
+  for (const path of ["/auth/login", "/auth/register", "/auth/request", "/auth/invite", "/api/p/:slug/auth", "/api/federation/pair"]) app.use(path, small);
   app.use("/auth/login", rateLimit({ max: 10, windowMs: 10 * 60_000, name: "auth-login" }));
   app.use("/auth/register", rateLimit({ max: 10, windowMs: 10 * 60_000, name: "auth-register" }));
   app.use("/auth/request", rateLimit({ max: 5, windowMs: 10 * 60_000, name: "auth-request" }));

@@ -119,7 +119,8 @@ export const agentApi = new Hono();
 // members, guests, capability links and anon are all 403.
 agentApi.use("*", async (c, next) => {
   const actor = resolveActor(c);
-  if (actor.kind !== "user" || actor.role !== "owner") {
+  // The owner of the SERVER, not of one vault: a run acts on this computer.
+  if (actor.kind !== "user" || actor.role !== "owner" || actor.email !== config.ownerEmail) {
     return c.json({ error: "forbidden" }, 403);
   }
   const expectedActor = c.req.header("X-Prism-Write-Actor");

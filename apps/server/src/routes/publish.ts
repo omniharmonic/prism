@@ -25,9 +25,9 @@ import { pathPublicationIncludes } from "../paths";
 import { config } from "../config";
 import { publicationActor, canPublicView, pubVault, publicationNotes, deriveTitle, navTitle } from "../publication-content";
 export { canPublicView } from "../publication-content";
-import { verifyPassword } from "../auth/password";
+import { checkPassword } from "../auth/password";
 import { servableAttachment, attachmentOwningNote, serveAttachment } from "./attachments";
-import { consumeRateLimit, rateLimitClientKey } from "../middleware/ratelimit";
+import { consumeRateLimit, rateLimit, rateLimitClientKey } from "../middleware/ratelimit";
 import { BusyError, Semaphore } from "../media/limits";
 
 export const publish = new Hono();
@@ -51,7 +51,7 @@ const isExpired = (pub: Publication): boolean =>
 // and signed over {slug, exp} with CAPABILITY_SECRET — mirroring auth/capability
 // (body.sig, base64url). No db lookup is needed to verify it; it merely proves
 // "this slug was unlocked, not yet expired". The password itself is checked
-// (scrypt, constant-time) by verifyPassword against pub.password_hash.
+// (scrypt, constant-time) by checkPassword against pub.password_hash.
 
 const UNLOCK_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const unlockCookieName = (slug: string): string => `pub_${slug}`;
@@ -59,16 +59,19 @@ const unlockCookieName = (slug: string): string => `pub_${slug}`;
 const signUnlockBody = (body: string): string =>
   createHmac("sha256", config.capabilitySecret).update(body).digest("base64url");
 
-/** Signed unlock token for a slug: `base64url({slug,exp}).hmac`. */
-function signUnlock(slug: string): string {
+/** Which password was entered: a changed one ends every earlier unlock. */
+const passwordMark = (pub: Publication): string => signUnlockBody(`password:${pub.password_hash ?? ""}`).slice(0, 22);
+
+/** Signed unlock token for a publication: `base64url({slug,exp,pw}).hmac`. */
+function signUnlock(pub: Publication): string {
   const body = Buffer.from(
-    JSON.stringify({ slug, exp: Date.now() + UNLOCK_TTL_MS }),
+    JSON.stringify({ slug: pub.id, exp: Date.now() + UNLOCK_TTL_MS, pw: passwordMark(pub) }),
   ).toString("base64url");
   return `${body}.${signUnlockBody(body)}`;
 }
 
-/** Verify an unlock token belongs to `slug` and hasn't expired. */
-function verifyUnlock(slug: string, token: string | undefined): boolean {
+/** Verify an unlock token belongs to this publication and its current password, and hasn't expired. */
+function verifyUnlock(pub: Publication, token: string | undefined): boolean {
   if (!token) return false;
   const dot = token.indexOf(".");
   if (dot <= 0) return false;
@@ -78,13 +81,13 @@ function verifyUnlock(slug: string, token: string | undefined): boolean {
   const a = Buffer.from(mac);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-  let claims: { slug?: unknown; exp?: unknown };
+  let claims: { slug?: unknown; exp?: unknown; pw?: unknown };
   try {
     claims = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
   } catch {
     return false;
   }
-  if (claims.slug !== slug) return false;
+  if (claims.slug !== pub.id || claims.pw !== passwordMark(pub)) return false;
   if (typeof claims.exp !== "number" || claims.exp < Date.now()) return false;
   return true;
 }
@@ -97,7 +100,7 @@ function verifyUnlock(slug: string, token: string | undefined): boolean {
  */
 function unlocked(c: Context, pub: Publication): boolean {
   if (!pub.password_hash) return true;
-  return verifyUnlock(pub.id, getCookie(c, unlockCookieName(pub.id)));
+  return verifyUnlock(pub, getCookie(c, unlockCookieName(pub.id)));
 }
 
 interface NavNote {
@@ -106,6 +109,9 @@ interface NavNote {
   path: string | null;
   tags: string[];
 }
+
+// Each of these reads the publication's whole note list from the vault, and anyone may ask.
+const listing = rateLimit({ max: 120, windowMs: 60_000, name: "publish-listing" });
 
 // 0. Unlock: exchange the publication password for a signed `pub_<slug>` cookie.
 //    Returns a generic 401 on a bad password (no account/secret enumeration).
@@ -121,11 +127,11 @@ publish.post("/:slug/auth", async (c) => {
   }
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!pub.password_hash || !verifyPassword(password, pub.password_hash)) {
+  if (!pub.password_hash || !(await checkPassword(password, pub.password_hash))) {
     return c.json({ error: "invalid_password" }, 401);
   }
 
-  setCookie(c, unlockCookieName(pub.id), signUnlock(pub.id), {
+  setCookie(c, unlockCookieName(pub.id), signUnlock(pub), {
     httpOnly: true,
     secure: config.appOrigin.startsWith("https"),
     sameSite: "Lax",
@@ -139,7 +145,7 @@ publish.post("/:slug/auth", async (c) => {
 //    returned so the client can render the unlock prompt; but when the
 //    publication is password-gated AND not unlocked we withhold the nav
 //    (notes: [], homeNoteId: null) so a locked site never leaks its structure.
-publish.get("/:slug", async (c) => {
+publish.get("/:slug", listing, async (c) => {
   const pub = getPublicationBySlug(c.req.param("slug"));
   if (!pub || isExpired(pub)) return c.json({ error: "not_found" }, 404);
 
@@ -197,7 +203,7 @@ publish.get("/:slug", async (c) => {
 //     in-set notes; edges are wikilinks ([[target]]) whose target resolves to
 //     ANOTHER in-set note. Any wikilink that points outside the set is dropped,
 //     so no private/out-of-publication node or edge can ever appear.
-publish.get("/:slug/graph", async (c) => {
+publish.get("/:slug/graph", listing, async (c) => {
   const pub = getPublicationBySlug(c.req.param("slug"));
   if (!pub || isExpired(pub)) return c.json({ error: "not_found" }, 404);
   if (pub.password_hash && !unlocked(c, pub)) return c.json({ error: "locked" }, 401);
@@ -221,7 +227,7 @@ publish.get("/:slug/graph", async (c) => {
 
 /** The geo tags that drive a feature's color/legend bucket (mirrors the
  *  desktop MapRenderer's GEO_TAGS/kindOf). */
-publish.get("/:slug/map", async (c) => {
+publish.get("/:slug/map", listing, async (c) => {
   const pub = getPublicationBySlug(c.req.param("slug"));
   if (!pub || isExpired(pub)) return c.json({ error: "not_found" }, 404);
   if (pub.password_hash && !unlocked(c, pub)) return c.json({ error: "locked" }, 401);

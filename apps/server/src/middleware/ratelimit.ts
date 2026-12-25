@@ -1,10 +1,13 @@
 /**
  * Tiny in-memory fixed-window rate limiter. No deps; per (key, route) buckets.
- * Behind the Cloudflare tunnel the real client IP is in CF-Connecting-IP; we
- * fall back to X-Forwarded-For, then a constant (so a misconfigured proxy fails
- * closed to a shared bucket rather than unlimited). Suitable for a single-process
+ * The client is the LAST public hop of X-Forwarded-For: that is the entry our own proxy
+ * (Cloudflare tunnel, Tailscale) wrote, where CF-Connecting-IP and the earlier entries can
+ * be sent by the client itself when the server is not behind Cloudflare. Then
+ * CF-Connecting-IP, then a constant (so a misconfigured proxy fails closed to a shared
+ * bucket rather than unlimited). Suitable for a single-process
  * home server; swap for a shared store if it ever scales out.
  */
+import { isIP } from "node:net";
 import type { Context, MiddlewareHandler } from "hono";
 import { INPROCESS_CLIENT_KEY } from "../auth/actor";
 
@@ -20,11 +23,31 @@ function clientKey(c: Context): string {
   const env = c.env as Record<symbol, unknown> | undefined;
   const internal = env && typeof env === "object" ? env[INPROCESS_CLIENT_KEY] : undefined;
   if (typeof internal === "string" && internal) return internal;
-  return (
-    c.req.header("cf-connecting-ip") ||
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
+  return clientAddress((name) => c.req.header(name));
+}
+
+/** The address to count a request against. `direct` = the socket's peer, when there is no proxy. */
+export function clientAddress(header: (name: string) => string | undefined, direct?: string): string {
+  const hops = (header("x-forwarded-for") ?? "").split(",").map((h) => h.trim()).filter(Boolean);
+  const outside = hops.findLast((h) => !isPrivateHop(h)) ?? (hops.length ? undefined : header("cf-connecting-ip")?.trim());
+  return networkOf(outside || header("cf-connecting-ip")?.trim() || hops.at(-1) || direct || "unknown");
+}
+
+/** This machine or its own network: a proxy in between, not the client (tailnet addresses are clients). */
+function isPrivateHop(ip: string): boolean {
+  const v4 = ip.replace(/^::ffff:/i, "");
+  return v4 === "::1" || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(v4);
+}
+
+/** An IPv6 client is its /64 (one household or server gets at least that much); IPv4 is itself. */
+function networkOf(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  if (/^::ffff:\d+\./i.test(ip)) return ip.slice(7);
+  const [head = "", tail] = ip.split("%")[0]!.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const full = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${full.slice(0, 4).map((h) => parseInt(h, 16).toString(16)).join(":")}::/64`;
 }
 
 /**

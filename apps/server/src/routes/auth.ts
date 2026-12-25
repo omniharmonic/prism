@@ -17,7 +17,7 @@ import { config, emailEnabled } from "../config";
 import { startSession, endSession, readSession } from "../auth/session";
 import { requestMagicLink, redeemMagicLink } from "../auth/magiclink";
 import { createInvite, inviteForToken, consumeInvite } from "../auth/invite";
-import { hashPassword, verifyPassword, passwordProblem } from "../auth/password";
+import { hashPassword, checkPassword, passwordProblem } from "../auth/password";
 import { getUser, setAccount, setUserPassword, ensureUser, setUserProfile, resolveWorkspaceId, getWorkspace } from "../db";
 import { resolveActor, requestVia } from "../auth/actor";
 import { csrfRefusal } from "./actions";
@@ -59,12 +59,24 @@ const norm = (e: string) => e.trim().toLowerCase();
 const validEmail = (e?: string): e is string => !!e && /.+@.+\..+/.test(e);
 
 // ---- password login ----
+const LOGIN_FAILURES_PER_ACCOUNT = 50;
 auth.post("/login", async (c) => {
   const { email, password } = await c.req.json<{ email?: string; password?: string }>();
   if (!validEmail(email) || !password) return c.json({ error: "invalid_credentials" }, 401);
+  // Per account, whatever address each guess comes from (the per-address limit is in app.ts).
+  // Failures only; other ways in (a signed-in device, the owner's email link) stay open.
+  const budget = `auth-login-account:${norm(email)}`;
+  const wait = rateLimited(budget, LOGIN_FAILURES_PER_ACCOUNT);
+  if (wait !== null) {
+    c.header("Retry-After", String(wait));
+    return c.json({ error: "rate_limited", retryAfter: wait }, 429);
+  }
   const u = getUser(norm(email));
-  // Constant-ish path + generic error: never reveal whether the account exists.
-  if (!u || !verifyPassword(password, u.password_hash)) return c.json({ error: "invalid_credentials" }, 401);
+  // Same time and same answer whether or not the account exists.
+  if (!(await checkPassword(password, u?.password_hash)) || !u) {
+    consumeRateLimit(budget, LOGIN_FAILURES_PER_ACCOUNT, 60 * 60_000);
+    return c.json({ error: "invalid_credentials" }, 401);
+  }
   startSession(c, u.email);
   return c.json({ ok: true, email: u.email, isOwner: u.email === config.ownerEmail });
 });
@@ -85,6 +97,7 @@ auth.post("/register", async (c) => {
   // One door (review R4 I-a): an invite never REPLACES an existing password. Checked before
   // the invite is consumed, so a refused attempt changes nothing.
   const peek = inviteForToken(token);
+  if (peek?.email === config.ownerEmail) return c.json({ error: "invalid_or_expired_invite" }, 400);
   if (peek && getUser(peek.email)?.password_hash) return c.json({ error: "account_exists", detail: "This account already has a password. Sign in, or change it with the current one." }, 409);
   const inv = consumeInvite(token);
   if (!inv) return c.json({ error: "invalid_or_expired_invite" }, 400);
@@ -174,7 +187,7 @@ auth.post("/change-password", async (c) => {
       c.header("Retry-After", String(wait));
       return c.json({ error: "rate_limited", retryAfter: wait }, 429);
     }
-    if (!verifyPassword(currentPassword ?? "", u.password_hash)) {
+    if (!(await checkPassword(currentPassword ?? "", u.password_hash))) {
       consumeRateLimit(keys.account, CHANGE_PASSWORD_FAILURES.account, CHANGE_PASSWORD_WINDOW_MS);
       consumeRateLimit(keys.client, CHANGE_PASSWORD_FAILURES.client, CHANGE_PASSWORD_WINDOW_MS);
       return c.json({ error: "wrong_password" }, 403);
@@ -222,7 +235,7 @@ auth.post("/account/delete", async (c) => {
   const u = getUser(email);
   if (!u) return c.json({ error: "unauthorized" }, 401);
   if (u.password_hash) {
-    if (typeof body.password !== "string" || !verifyPassword(body.password, u.password_hash)) return c.json({ error: "wrong_password" }, 403);
+    if (typeof body.password !== "string" || !(await checkPassword(body.password, u.password_hash))) return c.json({ error: "wrong_password" }, 403);
   } else if (via !== "session") {
     return c.json({ error: "browser_session_required", detail: "This account has no password. Delete it from a signed-in browser." }, 403);
   }
@@ -265,7 +278,8 @@ auth.post("/invite", async (c) => {
 auth.post("/request", async (c) => {
   const { email } = await c.req.json<{ email?: string }>();
   if (!validEmail(email)) return c.json({ error: "invalid_email" }, 400);
-  if (norm(email) === config.ownerEmail) await requestMagicLink(email);
+  // At most 20 an hour to the owner's inbox, whoever asks and from wherever.
+  if (norm(email) === config.ownerEmail && consumeRateLimit("auth-request-owner", 20, 60 * 60_000) === null) await requestMagicLink(email);
   // `emailDelivery` is a server-wide config fact (is Resend set?), NOT per-user —
   // so it leaks nothing about who's allowed, but lets the UI tell a no-Resend
   // operator to read the link from the server console instead of waiting on email.

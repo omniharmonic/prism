@@ -32,6 +32,8 @@
  * documentName == note id. The TipTap schema is the SHARED collabExtensions()
  * from @prism/core, so HTML↔Yjs conversion matches the client exactly.
  */
+import { COLLAB_LIMITS, guardCollabSocket } from "./collab-socket";
+import { clientAddress } from "./middleware/ratelimit";
 import { accessRevision, onAccessChanged } from "./access-events";
 import { systemNoteReason } from "@prism/core/pages";
 import { Hocuspocus, type Connection } from "@hocuspocus/server";
@@ -2866,11 +2868,15 @@ export function dropForeignCollabCookie(request: IncomingMessage): boolean {
 }
 
 export function attachCollab(server: Server): void {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: COLLAB_LIMITS.maxMessageBytes });
   collabSocketServers.add(wss);
   server.on("close", () => collabSocketServers.delete(wss));
   server.on("upgrade", (request: IncomingMessage, socket, head) => {
-    if (!request.url || !request.url.startsWith("/collab")) return;
+    // Nothing else on this server speaks WebSocket: an upgraded socket nobody answers would stay open.
+    if (!request.url || !request.url.startsWith("/collab")) {
+      socket.destroy();
+      return;
+    }
     // Cross-site WebSocket hijacking guard: a handshake is not subject to CORS.
     dropForeignCollabCookie(request);
     // Shutting down: the client's provider reconnects to the restarted server.
@@ -2881,11 +2887,21 @@ export function attachCollab(server: Server): void {
     wss.handleUpgrade(request, socket, head, (ws) => {
       // Hocuspocus v3 only CREATES the connection here; we must pump WS messages
       // into it ourselves (its built-in path uses crossws, which we bypass).
-      const connection = hocuspocus.handleConnection(ws as never, request as never) as {
+      const connection = hocuspocus.handleConnection(ws as never, request as never) as unknown as {
         handleMessage(data: Uint8Array): void;
         handleClose(event: { code: number; reason: string }): void;
+        /** Hocuspocus' own map of the documents open on this socket (pinned by launch-security.test.ts). */
+        documentConnections?: Record<string, unknown>;
       };
+      const guard = guardCollabSocket(ws, {
+        client: clientAddress((name) => {
+          const v = request.headers[name];
+          return Array.isArray(v) ? v.join(",") : v;
+        }, request.socket.remoteAddress),
+        established: () => Object.keys(connection.documentConnections ?? {}).length > 0,
+      });
       ws.on("message", (data: Buffer) => {
+        if (!guard?.accept(data.byteLength)) return;
         connection.handleMessage(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
       });
       ws.on("close", (code: number, reason: Buffer) => {
