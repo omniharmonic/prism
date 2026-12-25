@@ -30,8 +30,8 @@ touches the production user's files, ports, launchd agents or tunnel.
   (never `~/.parachute`, never the default production prefix), its own vault `demo`.
 - **Its own public name** (`demo.<your domain>`) through **its own tunnel**, run by the demo user.
 - **Sample data only** (`content.mjs`, fictional; `apps/server/test/demo-server.test.ts` checks it
-  and the whole folder against the public-snapshot personal-data patterns). No ingest, no agent,
-  no push, no mail is configured on the demo server.
+  and the whole folder against the public-snapshot personal-data patterns). No ingest, no real agent,
+  no push, no mail is configured on the demo server (the Omni demo below is a scripted stand-in).
 
 **Which Parachute, and why not `prism setup`.** Prism's stock fallback runs Parachute only on the
 default ports (hub 1939, vault 1940 — `docs/host-bundle.md`, "Stock Parachute"), which production
@@ -67,7 +67,7 @@ is what happened on 2026-11-05 while this kit was installed.
 
 **How the seed signs in.** Like `prism signin`: the host key the demo server keeps in its own data
 folder (readable only by the demo user) buys a one-time owner link on loopback, spent on loopback.
-`TRUST_LOCAL` stays off; no token is copied anywhere.
+This works with `TRUST_LOCAL` off (only the Omni demo turns it on, below); no token is copied anywhere.
 
 **The reviewer account** is a workspace **member** with edit access to the demo vault — not the
 owner and not an admin — so App Review can try **Settings → Account → Delete account**
@@ -126,8 +126,8 @@ BlueBubbles), and the demo has none; the one source built from plain vault notes
 - `install.sh` puts `COMMS_ENABLED=true`, `COMMS_EMAIL_ENABLED=true` and, explicitly,
   `COMMS_SEND_ENABLED=false`, `COMMS_EMAIL_SEND_ENABLED=false` into the demo's `config/.env`.
   `seed.mjs` refuses (like for a production port) when the demo `.env` switches on
-  `COMMS_SEND_ENABLED`, `COMMS_EMAIL_SEND_ENABLED`, `BLUEBUBBLES_ENABLED`, `OMNI_ENABLED` or
-  `COMMS_NOTIFY_ENABLED`. Nothing configures a Matrix account, BlueBubbles, a mail account or push.
+  `COMMS_SEND_ENABLED`, `COMMS_EMAIL_SEND_ENABLED`, `BLUEBUBBLES_ENABLED`, `COMMS_NOTIFY_ENABLED` or
+  an `ACTIONS_*_ENABLED` switch, or `OMNI_ENABLED` in any form but the one under "Omni" below. Nothing configures a Matrix account, BlueBubbles, a mail account or push.
 - **What a reviewer sees when sending.** Every send path is gated on those switches. A reply or
   new message answers `403 send_disabled` ("Sending email is turned off on this server") and the
   thread's `capabilities.send` is `false`, so the app shows sending as unavailable; a reaction is
@@ -140,6 +140,38 @@ BlueBubbles), and the demo has none; the one source built from plain vault notes
   reviewer's; use that login for the Comms submission. Default: off (the owner stays
   link-only, as above). The demo owner owns only sample data on an isolated host.
 
+## Omni (the Omni app's review; opt-in, private repo only)
+
+The Omni app is a remote for its owner's own AI agent (Hermes). The demo has no agent and no model:
+`omni-agent.mjs` is a **scripted assistant** that speaks Hermes' API on `127.0.0.1:18642`, with
+fictional people and fixed answers (`omni-content.mjs`), and says so in the chat.
+
+- **Turn it on**: `DEMO_OMNI=1` and `DEMO_COMMS_OWNER_LOGIN=1` in `~/demo.env` (Omni, like Comms, is
+  for the server's owner, so the review uses the owner login). Copy the engine beside the kit, once
+  per kit update: `cp apps/server/scripts/lib/hermes-stub.ts apps/server/scripts/lib/hermes-stub-http.ts ~/demo-kit/`.
+  Then `install.sh`, then `reset.sh`. Use a host bundle at least as new as the app build under review.
+- **Nothing can leave.** `install.sh` writes `OMNI_EXECUTORS=off`, `OMNI_ACTION_APPROVALS=off` and
+  `OMNI_COMMAND_APPROVALS=off`: the server refuses an approved draft before anything is claimed, and
+  the app says "Sending is switched off on this server". `seed.mjs` and the assistant both refuse to
+  run unless all three are off, the assistant's address is loopback on a port that is neither
+  production's nor a real Hermes', no send script is configured, and both secrets are real ones.
+- **`TRUST_LOCAL=true`** is written too: the assistant proposes its drafts over the server's loopback
+  hooks, and a server with an `https` address refuses those (403) without it. What it opens: a process
+  on the same Mac that holds one of the demo server's own secrets can act as the demo owner, over
+  sample data. A request through the tunnel carries `CF-Connecting-IP` and is never local, so keep the
+  server on 127.0.0.1 behind the tunnel. Turning Omni off again: remove the line from `config/.env`.
+- **`OMNI_DEMO_SIGN_IN=true`** is written too: once the owner account has a signed-in device, a server
+  asks that device to approve every new one, and a reviewer has none. With it, the password and the
+  "Allow an app to sign in as you?" page are enough. What it opens: whoever has the demo owner's
+  password can sign in, over sample data. The server ignores it unless every way of sending or running
+  anything is off (`auth/device-confirm.ts` `demoSignIn`). Never set it on a real server.
+- **What there is**: one meeting a day for four weeks, sample tasks, two drafts and two cards under
+  Needs you, two routines (Morning brief, Weekly review) and two finished conversations. The assistant
+  proposes an expired sample draft again; a discarded one stays gone until `reset.sh`.
+- **State**: `~/PrismDemo/Host/data/omni-demo-agent.json` (moved to `backups/` by `reset.sh`), log
+  `~/PrismDemo/Host/logs/omni-demo-agent.log`, launchd agent `local.prism-demo.omni-agent`.
+- **Tests**: `apps/server/test/omni-demo-agent.test.ts` runs it behind the real gateway.
+
 ## What App Review sees
 
 The app's first-run screen ("Enter your server") → `https://demo.<your domain>` → "Sign in to
@@ -148,7 +180,7 @@ as you?" → Approve → the workspace: a Welcome page with things to try, a "La
 (table + board, four tasks), "A living workspace" (rich text, to-dos, a quote, code), two people,
 two initiatives (another database) and meeting notes — all fictional. They can edit, comment,
 create pages, search, see history and delete the account. They do not get the agent (server
-owner only), integrations, or push notifications (none configured on the demo server).
+owner only; see "Omni"), integrations, or push notifications (none configured on the demo server).
 
 ## First run on the Mini (2026-11-05)
 

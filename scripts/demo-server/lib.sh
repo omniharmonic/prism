@@ -35,6 +35,10 @@ load_demo_env() {
   # The stock Parachute CLIs start with `#!/usr/bin/env bun`. Bun's installer puts ~/.bun/bin on
   # the PATH only in ~/.zshrc, which a non-interactive shell (ssh host 'cmd') never reads.
   PATH="$(dirname "$PARACHUTE_BIN"):$PATH"
+  # The Omni app's demo (DEMO_OMNI=1): the scripted assistant's port and launchd label.
+  DEMO_OMNI="${DEMO_OMNI:-}"
+  DEMO_AGENT_PORT="${DEMO_AGENT_PORT:-18642}"
+  DEMO_AGENT_LABEL="${DEMO_AGENT_LABEL:-local.prism-demo.omni-agent}"
   export PATH DEMO_REVIEWER_EMAIL DEMO_REVIEWER_NAME DEMO_OWNER_EMAIL DEMO_COMMS_OWNER_LOGIN
 }
 
@@ -111,11 +115,13 @@ guard_isolation() {
   case "$DEMO_PARACHUTE_HOME" in
     "$HOME/.parachute"|"$HOME/.parachute/"*|"$DEMO_PREFIX"|"$DEMO_PREFIX/"*) die "DEMO_PARACHUTE_HOME must be its own folder (not ~/.parachute, not inside DEMO_PREFIX)" ;;
   esac
-  local p seen=""
-  for p in "$DEMO_SERVER_PORT" "$DEMO_HUB_PORT" "$DEMO_VAULT_PORT"; do
+  local p seen="" ports="$DEMO_SERVER_PORT $DEMO_HUB_PORT $DEMO_VAULT_PORT"
+  case "$DEMO_OMNI" in ''|0) ;; 1) ports="$ports $DEMO_AGENT_PORT" ;; *) die "DEMO_OMNI must be 1 or empty (it is '$DEMO_OMNI')" ;; esac
+  for p in $ports; do
     case "$p" in ''|*[!0-9]*) die "port '$p' is not a number" ;; esac
     if [ "$p" -lt 1024 ] || [ "$p" -gt 65535 ]; then die "port $p is out of range"; fi
     case " $PRODUCTION_PORTS " in *" $p "*) die "port $p is a PRODUCTION port ($PRODUCTION_PORTS)" ;; esac
+    case "$p" in 8642|8643) die "port $p is a real Hermes' port" ;; esac
     case " $seen " in *" $p "*) die "port $p is used twice" ;; esac
     seen="$seen $p"
   done
@@ -124,6 +130,22 @@ guard_isolation() {
     *) die "DEMO_HOST ($DEMO_HOST) must be a public DNS name" ;;
   esac
   case "$DEMO_HOST" in *[!a-z0-9.-]*) die "DEMO_HOST must be a lowercase DNS name" ;; esac
+}
+
+# ── the Omni app's scripted assistant (omni-agent.mjs), its own launchd agent ──
+omni_agent_loaded() { launchctl print "gui/$(id -u)/$DEMO_AGENT_LABEL" >/dev/null 2>&1; }
+omni_agent_stop() {
+  if [ "$DRY_RUN" = 0 ] && ! omni_agent_loaded; then return 0; fi
+  run launchctl bootout "gui/$(id -u)/$DEMO_AGENT_LABEL"
+  [ "$DRY_RUN" = 1 ] && return 0
+  for _ in $(seq 1 30); do omni_agent_loaded || return 0; sleep 1; done
+  die "the demo assistant did not stop within 30 s ($DEMO_AGENT_LABEL)"
+}
+omni_agent_start() {
+  run launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$DEMO_AGENT_LABEL.plist"
+  [ "$DRY_RUN" = 1 ] && return 0
+  for _ in $(seq 1 30); do port_in_use "$DEMO_AGENT_PORT" && return 0; sleep 1; done
+  die "the demo assistant does not listen on 127.0.0.1:$DEMO_AGENT_PORT (see $DEMO_PREFIX/logs/omni-demo-agent.log)"
 }
 
 port_in_use() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }

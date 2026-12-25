@@ -69,7 +69,7 @@ import {
   type ThreadState,
 } from "../omni/store";
 import { spokenOf, stripSpokenGuidance, stripSpokenPreview, withSpokenGuidance } from "../omni/voice-turn";
-import { cancelTurn, emit, liveTurnCount, notifyTurnEnded, startTurn, stopOrphanedRuns, withNotes } from "../omni/turns";
+import { cancelTurn, emit, liveTurnCount, notifyTurnEnded, startTurn, stopOrphanedRuns, stripNotes, withNotes } from "../omni/turns";
 import { config } from "../config";
 import { bareToolName } from "../omni/stream";
 import { publishNotice, pushOmni, subscribeNotices, subscribeThread, type ThreadMessage } from "../omni/bus";
@@ -927,7 +927,7 @@ function messageView(m: HermesMessage): Record<string, unknown> | null {
   // The owner's words only: the attachments line and the voice guide are for the agent. The attachments the
   // line names come back as `attachments` (an expired one is marked, so the app can say so).
   const own = splitAttachments(text);
-  return { id: m.id ?? null, role: m.role, text: stripSpokenGuidance(own.text), at: tsIso(m.timestamp ?? null), ...(own.ids.length ? { attachments: attachmentViews(own.ids) } : {}) };
+  return { id: m.id ?? null, role: m.role, text: m.role === "user" ? stripNotes(stripSpokenGuidance(own.text)) : stripSpokenGuidance(own.text), at: tsIso(m.timestamp ?? null), ...(own.ids.length ? { attachments: attachmentViews(own.ids) } : {}) };
 }
 /** The transcript for the app. A wake Hermes re-delivered (it retries one it thinks failed)
  *  is shown once: the first delivery is the news, a repeat is noise. */

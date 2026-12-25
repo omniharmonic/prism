@@ -36,6 +36,7 @@ else
 fi
 
 echo "▶ 2/3 stopping the demo server; its database goes to backups/"
+if [ "$DEMO_OMNI" = 1 ]; then omni_agent_stop; fi
 run "$PRISM" stop --prefix "$DEMO_PREFIX"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DEST="$DEMO_PREFIX/backups/$STAMP-demo-reset"
@@ -44,6 +45,7 @@ run chmod 700 "$DEST"
 for f in "$DATA"/prism-server.db "$DATA"/prism-server.db-wal "$DATA"/prism-server.db-shm; do
   if [ -e "$f" ] || [ "$DRY_RUN" = 1 ]; then run mv "$f" "$DEST/"; fi
 done
+if [ "$DEMO_OMNI" = 1 ] && { [ "$DRY_RUN" = 1 ] || [ -e "$DATA/omni-demo-agent.json" ]; }; then run mv "$DATA/omni-demo-agent.json" "$DEST/"; fi
 if [ "$DRY_RUN" = 0 ]; then
   # Keep the newest three reset copies (and every other backup prism made).
   find "$DEMO_PREFIX/backups" -maxdepth 1 -type d -name '*-demo-reset' | sort -r | tail -n +4 | while read -r old; do rm -rf "$old"; done
@@ -51,4 +53,5 @@ fi
 
 echo "▶ 3/3 starting it again and seeding"
 run "$PRISM" start --prefix "$DEMO_PREFIX"
+if [ "$DEMO_OMNI" = 1 ]; then omni_agent_start; fi
 run "$NODE" "$KIT/seed.mjs" --prefix "$DEMO_PREFIX"

@@ -32,6 +32,13 @@ export const emailSendEnabled = (): boolean =>
   // Only through proton_send.py (never Prism's own SMTP live action).
   && omniConfig.emailExecutor() === "proton-send" && executorFor("email-reply").enabled && executorFor("email").enabled;
 
+/** What New Message can start on this server, best first. Set up and switched on — a BlueBubbles that is
+ *  silent for a moment still counts (the send itself then says so), so the choice does not flicker. */
+export const newConversationNetworks = (): Array<"imessage" | "sms" | "email"> => [
+  ...(sendSwitch() && blueBubblesActive() && !!blueBubblesCreds() ? ["imessage" as const, "sms" as const] : []),
+  ...(emailSendEnabled() ? ["email" as const] : []),
+];
+
 /** The kill switch: any family can send (COMMS_SEND_ENABLED + its family flag + COMMS_ENABLED). */
 export const commsSendEnabled = (): boolean => matrixSendEnabled() || imessageSendEnabled() || emailSendEnabled();
 

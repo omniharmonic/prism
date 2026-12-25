@@ -835,21 +835,23 @@ export function migrateCommsStatus(target: { prepare(sql: string): { all(): unkn
     target.exec(`ALTER TABLE comms_conversations ADD COLUMN status TEXT NOT NULL DEFAULT 'unclassified'`);
 }
 migrateCommsStatus(db);
-/** Idempotent: add comms_conversations.search_text (comms/search-text.ts) and fill rows that lack it. */
+/** Idempotent: add comms_conversations.search_text (comms/search-text.ts), fill rows that lack it, and
+ *  refresh email rows written before the subject was searchable (only the rows that differ). */
 export function migrateCommsSearch(target: typeof db): void {
   if (!(target.prepare(`PRAGMA table_info(comms_conversations)`).all() as { name: string }[]).some((c) => c.name === "search_text"))
     target.exec(`ALTER TABLE comms_conversations ADD COLUMN search_text TEXT`);
-  const rows = target.prepare(`SELECT id, title, last_preview_json FROM comms_conversations WHERE search_text IS NULL`).all() as { id: string; title: string; last_preview_json: string | null }[];
+  const rows = target.prepare(`SELECT id, title, last_preview_json, search_text FROM comms_conversations
+    WHERE search_text IS NULL OR last_preview_json LIKE '%"subject":%'`).all() as { id: string; title: string; last_preview_json: string | null; search_text: string | null }[];
   if (!rows.length) return;
   const upd = target.prepare(`UPDATE comms_conversations SET search_text = ? WHERE id = ?`);
   target.transaction(() => {
     for (const r of rows) {
-      let preview: string | null = null;
+      let preview: { text?: unknown; subject?: unknown } | null = null;
       try {
-        const p = r.last_preview_json ? (JSON.parse(r.last_preview_json) as { text?: unknown }) : null;
-        preview = typeof p?.text === "string" ? p.text : null;
+        preview = r.last_preview_json ? (JSON.parse(r.last_preview_json) as { text?: unknown; subject?: unknown } | null) : null;
       } catch { /* a corrupt preview searches by title only */ }
-      upd.run(searchTextOf(r.title ?? "", preview), r.id);
+      const text = searchTextOf(r.title ?? "", preview);
+      if (text !== r.search_text) upd.run(text, r.id);
     }
   })();
 }

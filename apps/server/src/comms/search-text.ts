@@ -1,5 +1,5 @@
-// The normalised text Comms search matches against (comms_conversations.search_text): the title and
-// the last-message preview, case- and diacritic-folded ("José" → "jose"), so a plain LIKE on one
+// The normalised text Comms search matches against (comms_conversations.search_text): the title, an
+// email's subject and the last-message preview, case- and diacritic-folded ("José" → "jose"), so a plain LIKE on one
 // narrow column answers `GET /threads?q=` and the recipients search. No imports: db.ts uses it to
 // backfill rows made before the column existed.
 
@@ -11,8 +11,9 @@ export function foldSearch(s: string): string {
 }
 
 /** The stored search text of a conversation. */
-export function searchTextOf(title: string, previewText: string | null | undefined): string {
-  return foldSearch(`${title}\n${previewText ?? ""}`).slice(0, MAX_SEARCH_CHARS);
+export function searchTextOf(title: string, preview: { text?: unknown; subject?: unknown } | null | undefined): string {
+  const part = (v: unknown): string => (typeof v === "string" ? v : "");
+  return foldSearch(`${title}\n${part(preview?.subject)}\n${part(preview?.text)}`).slice(0, MAX_SEARCH_CHARS);
 }
 
 /** A LIKE pattern (ESCAPE '\') matching `q` anywhere, or null when q folds to nothing. */

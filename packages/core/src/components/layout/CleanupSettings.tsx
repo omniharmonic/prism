@@ -10,10 +10,10 @@ const KEPT: Record<string, string> = {
   replied: "in a conversation you replied to from Comms", favourite: "a favorite", shared: "shared", edited: "edited in Prism’s editor", locked: "locked", template: "a template", commented: "commented on", kept: "put back by you before",
   "failed-recent": "a failed job from the last 90 days", "no-date": "without a readable date", "recent-mail": "email from the last 14 days", "open-task": "a task that isn’t finished", subpages: "a page with sub-pages",
 };
-const input = "focus-ring min-h-control rounded-lg border border-[var(--glass-border)] bg-[var(--glass)] px-3 text-sm outline-none placeholder:text-[var(--text-muted)]";
-const muted = "text-xs text-[var(--text-secondary)]";
+export const input = "focus-ring min-h-control rounded-lg border border-[var(--glass-border)] bg-[var(--glass)] px-3 text-sm outline-none placeholder:text-[var(--text-muted)]";
+export const muted = "text-xs text-[var(--text-secondary)]";
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-const notes = (n: number) => `${n.toLocaleString()} ${n === 1 ? "note" : "notes"}`;
+export const notes = (n: number) => `${n.toLocaleString()} ${n === 1 ? "note" : "notes"}`;
 const NEW: CleanupRuleDef = { name: "", tags: [], match: "any", folder: null, days: 30, okTags: [], keepLinked: true, keepProject: true };
 const defOf = ({ name, tags, match, folder, days, okTags, keepLinked, keepProject }: CleanupRuleDef): CleanupRuleDef => ({ name, tags, match, folder, days, okTags, keepLinked, keepProject });
 /** Everything that decides which notes go: a change here must be looked at again. */
@@ -54,7 +54,7 @@ export function CleanupSettings({ host, onOpenNote }: { host: HostServices; onOp
   </div>;
 }
 
-function useWork() {
+export function useWork() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const act = async (name: string, work: () => Promise<void>) => {
@@ -64,7 +64,7 @@ function useWork() {
   };
   return { busy, error, act };
 }
-const opener = (onOpenNote?: () => void) => (i: { id: string; title: string }) => { useUIStore.getState().openTab(i.id, i.title, "document"); onOpenNote?.(); };
+export const opener = (onOpenNote?: () => void) => (i: { id: string; title: string }) => { useUIStore.getState().openTab(i.id, i.title, "document"); onOpenNote?.(); };
 
 function Rule({ host, scope, rule, status, onStatus, onOpenNote }: { host: HostServices; scope: string; rule: CleanupRuleStatus; status: CleanupStatus; onStatus: (s: CleanupStatus) => void; onOpenNote?: () => void }) {
   const api = host.cleanup!;
@@ -200,7 +200,7 @@ function Chips({ tags, what, onRemove }: { tags: string[]; what: string; onRemov
     <Button size="sm" aria-label={`${what}: ${t}`} onClick={() => onRemove(t)}><span className="min-w-0 truncate">{t}</span> <span aria-hidden="true">×</span></Button></li>)}</ul>;
 }
 
-function Tags({ host, scope, label, chosen, onChange }: { host: HostServices; scope: string; label: string; chosen: string[]; onChange: (tags: string[]) => void }) {
+export function Tags({ host, scope, label, chosen, onChange }: { host: HostServices; scope: string; label: string; chosen: string[]; onChange: (tags: string[]) => void }) {
   const id = useId();
   const [text, setText] = useState("");
   const all = useQuery({ queryKey: ["vault-cleanup-tags", scope], queryFn: () => host.cleanup!.tags(), retry: false, staleTime: 5 * 60_000 });

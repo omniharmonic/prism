@@ -17,6 +17,7 @@ import { auth } from "./routes/auth";
 import { api } from "./routes/api";
 import { vaults } from "./routes/vaults";
 import { cleanup } from "./routes/cleanup";
+import { labelReview } from "./routes/label-review";
 import { acl } from "./routes/acl";
 import { rag } from "./routes/rag";
 import { publish } from "./routes/publish";
@@ -236,6 +237,7 @@ export function createApp(): Hono {
   app.route("/api", vaults);
   // Vault clean-up settings — server owner only; before the gateway for the same reason.
   app.route("/api/cleanup", cleanup);
+  app.route("/api/label-review", labelReview);
   // Commons governance (note-native) — mounted BEFORE the gateway so
   // /api/governance/* is handled here, not proxied to the vault. Member-authed
   // in-handler; inert until an owner enables governance.

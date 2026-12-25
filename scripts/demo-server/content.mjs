@@ -9,6 +9,8 @@
 
 export const SAMPLE_TAG = "demo-sample";
 const at = "2026-10-01";
+/** A date `days` from the seed run (YYYY-MM-DD), so sample tasks are never long overdue. */
+const due = (now, days) => new Date(now + days * 86_400_000).toISOString().slice(0, 10);
 
 const RICH =
   "<h2>Purpose</h2>" +
@@ -72,10 +74,10 @@ export function sampleNotes({ now = Date.now(), ownerEmail = DEFAULT_OWNER_EMAIL
         },
       },
     },
-    task("Draft the announcement", { status: "in-progress", priority: "high", due: "2026-11-03" }, "A short post: what is new, who it is for, how to try it."),
-    task("Review onboarding copy", { status: "todo", priority: "medium", due: "2026-11-05" }, "Read the first-run screens aloud; cut every sentence that is not needed."),
-    task("Prepare release notes", { status: "todo", priority: "low", due: "2026-11-10" }, "Collect the merged changes and group them by what people will notice."),
-    task("Fix sign-in screen spacing", { status: "done", priority: "medium", due: "2026-10-20" }, "The button sat too close to the field on small phones."),
+    task("Draft the announcement", { status: "in-progress", priority: "high", due: due(now, 2) }, "A short post: what is new, who it is for, how to try it."),
+    task("Review onboarding copy", { status: "todo", priority: "medium", due: due(now, 5) }, "Read the first-run screens aloud; cut every sentence that is not needed."),
+    task("Prepare release notes", { status: "todo", priority: "low", due: due(now, 9) }, "Collect the merged changes and group them by what people will notice."),
+    task("Fix sign-in screen spacing", { status: "done", priority: "medium", due: due(now, -4) }, "The button sat too close to the field on small phones."),
     { path: "People/Mira Chen", tags: ["person", SAMPLE_TAG], metadata: { title: "Mira Chen", name: "Mira Chen", role: "Design", email: "mira.chen@example.com" }, content: "<p>Fictional teammate. Leads design for the launch.</p>" },
     { path: "People/Sam Rivera", tags: ["person", SAMPLE_TAG], metadata: { title: "Sam Rivera", name: "Sam Rivera", role: "Engineering", email: "sam.rivera@example.com" }, content: "<p>Fictional teammate. Looks after the server and the apps.</p>" },
     { path: "Projects/Atlas", tags: ["initiative", SAMPLE_TAG], metadata: { title: "Atlas", stage: "active", budget: 12500 }, content: "<p>Atlas: a fictional initiative to map how a small team shares its notes.</p>" },

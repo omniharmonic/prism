@@ -15,7 +15,7 @@ import { createApp } from "../src/app";
 import { config } from "../src/config";
 import { db, rehashLegacySessions, getSession, setAccount, getUser, DEVICE_BOOTSTRAP_COOLDOWN_MS } from "../src/db";
 import { hashPassword } from "../src/auth/password";
-import { matchCodeFor, requestHints, CONFIRM_TTL_MS } from "../src/auth/device-confirm";
+import { matchCodeFor, needsDeviceConfirmation, requestHints, CONFIRM_TTL_MS } from "../src/auth/device-confirm";
 import { issueDeviceToken } from "../src/auth/device";
 import { resetDeviceConfirmationsForTests } from "../src/auth/device-confirm";
 import { setOmniPusherForTests } from "../src/omni/bus";
@@ -298,4 +298,40 @@ test("R4 M-d: a revocation without a device credential (used-code replay, token-
   assert.equal(late.r.status, 200, "even 48 h later: no bootstrap — it waits for a device approval");
   assert.match(await late.r.text(), /Approve this sign-in on a device you already use/);
   assert.equal((db.prepare("SELECT count(*) n FROM device_auth_codes").get() as { n: number }).n, 0);
+});
+
+test("OMNI_DEMO_SIGN_IN: a demo server that can send nothing signs a later device in; any way of acting turns the rule back on", async () => {
+  const demo = { OMNI_DEMO_SIGN_IN: "true", OMNI_EXECUTORS: "off", OMNI_ACTION_APPROVALS: "off", OMNI_COMMAND_APPROVALS: "off" };
+  const acts: Array<[string, string | undefined]> = [
+    ["OMNI_EXECUTORS", undefined], ["OMNI_ACTION_APPROVALS", undefined], ["OMNI_COMMAND_APPROVALS", undefined],
+    ["OMNI_PROTON_SEND", "/x/send.py"], ["OMNI_TWEET_SEND", "/x/tweet.py"], ["COMMS_SEND_ENABLED", "true"], ["COMMS_EMAIL_SEND_ENABLED", "true"],
+    ["OMNI_DEMO_SIGN_IN", undefined], ["OMNI_DEMO_SIGN_IN", "1"],
+  ];
+  const actions = config as unknown as Record<string, boolean>;
+  const flags = ["actionsEmailEnabled", "actionsCalendarEnabled", "actionsMatrixEnabled"];
+  const savedEnv = Object.fromEntries([...Object.keys(demo), ...acts.map(([k]) => k)].map((k) => [k, process.env[k]]));
+  const savedFlags = flags.map((f) => actions[f]!);
+  const setEnv = (e: Record<string, string | undefined>) => { for (const [k, v] of Object.entries(e)) if (v === undefined) delete process.env[k]; else process.env[k] = v; };
+  try {
+    setEnv({ ...Object.fromEntries(acts.map(([k]) => [k, undefined])), ...demo });
+    for (const f of flags) actions[f] = false;
+    issueDeviceToken(OWNER, "An earlier reviewer", "omni-native");
+    const { r } = await consent();
+    assert.equal(r.status, 302, "the password and the consent page are enough");
+    assert.ok(new URL(r.headers.get("location")!).searchParams.get("code"));
+    assert.equal(needsDeviceConfirmation(OWNER), false);
+    for (const [k, v] of acts) {
+      setEnv({ [k]: v });
+      assert.equal(needsDeviceConfirmation(OWNER), true, `${k}=${v}`);
+      setEnv({ [k]: (demo as Record<string, string>)[k] });
+    }
+    for (const f of flags) {
+      actions[f] = true;
+      assert.equal(needsDeviceConfirmation(OWNER), true, f);
+      actions[f] = false;
+    }
+  } finally {
+    setEnv(savedEnv);
+    flags.forEach((f, i) => { actions[f] = savedFlags[i]!; });
+  }
 });

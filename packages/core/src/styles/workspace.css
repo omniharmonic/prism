@@ -234,6 +234,14 @@ html.light .workspace-navigation { --glass-hover: #e4e7ed; --nav-selected: var(-
    #ff0: near-white text on it was unreadable in dark. Zero specificity: a coloured mark's inline
    background and every component's own mark rule still win. */
 :where(mark) { background-color: var(--highlight-bg); color: inherit; }
+/* A fixed highlight colour from a pasted or imported note (`data-color="#fef08a"`) is picked for dark
+   text on white. In dark, the page colour is laid over it: its hue stays, near-white text reads on it.
+   Prism's own colours are var() tokens, already set per theme. */
+@media screen {
+  html:not(.light) mark[style*="background-color"]:not([data-color^="var("], [style*="var("]) {
+    background-image: linear-gradient(color-mix(in srgb, var(--bg-base) 72%, transparent) 0 0);
+  }
+}
 
 /* ── Tabs: ONE style (w14 visual, defects 15 / 21) ──
    Text tabs on a hairline; the selected one is primary text, semibold, with a 2 px underline in the

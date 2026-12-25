@@ -15,6 +15,7 @@
 import { db } from "../db";
 import { stripSpokenGuidance } from "./voice-turn";
 import { splitAttachments } from "./uploads";
+import { stripNotes } from "./turns";
 import { hermes, HermesError, type HermesMessage, type HermesSession } from "./hermes-client";
 import { getThread, setAutoTitle } from "./store";
 import { onTurnEnded } from "./turns";
@@ -56,8 +57,6 @@ const q = {
 /** On unless `OMNI_THREAD_INDEX=0` (the test env turns it off so turns make no extra Hermes reads). */
 const enabled = (): boolean => process.env.OMNI_THREAD_INDEX !== "0";
 
-/** The `[Prism notes referenced …]` line the gateway appends to a message: ids, not words. */
-const NOTES_SUFFIX = /\n*\[Prism notes referenced \(read them with your Prism tools\): [^\]]*\]\s*$/;
 
 function textOf(content: unknown): string {
   if (typeof content === "string") return content;
@@ -70,7 +69,7 @@ export function transcriptText(messages: HermesMessage[]): string {
   const parts: string[] = [];
   for (const m of messages) {
     if (!m || m.display_kind === "hidden" || (m.role !== "user" && m.role !== "assistant")) continue;
-    const t = stripSpokenGuidance(splitAttachments(textOf(m.content)).text).replace(NOTES_SUFFIX, "").trim();
+    const t = stripNotes(stripSpokenGuidance(splitAttachments(textOf(m.content)).text)).trim();
     if (t && t !== "(empty)") parts.push(t);
   }
   const body = parts.join("\n\n");

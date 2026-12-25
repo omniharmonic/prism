@@ -25,6 +25,7 @@ import { db } from "../db";
 import { listThreads, threadsOfPerson } from "./store";
 import { foldSearch } from "./search-text";
 import { existingThreadFor, existingThreadsByMember, parseHandle, type Handle } from "./conversations";
+import { newConversationNetworks } from "./send-policy";
 import type { AvatarRef, Thread } from "./types";
 import { createHash } from "node:crypto";
 
@@ -226,6 +227,8 @@ export interface RecipientsResult {
   people: RecipientOut[];
   threads: Thread[];
   partial: boolean;
+  /** What a NEW conversation can be started with on this server now (POST /comms/conversations); [] = nothing. */
+  startNetworks: Array<"imessage" | "sms" | "email">;
 }
 
 export async function searchRecipients(rawQ: string, limit: number): Promise<RecipientsResult> {
@@ -265,5 +268,5 @@ export async function searchRecipients(rawQ: string, limit: number): Promise<Rec
 
   const h = parseHandle(rawQ);
   const handle = h ? { ...h, ...(() => { const t = existingThreadFor(h, "imessage"); return t ? { threadId: t } : {}; })() } : null;
-  return { query: rawQ, handle, people, threads, partial: !built || !built.peopleOk };
+  return { query: rawQ, handle, people, threads, partial: !built || !built.peopleOk, startNetworks: newConversationNetworks() };
 }

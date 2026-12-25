@@ -16,21 +16,7 @@
 // not a terminal, before anything is created.
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { demoEnvProblem, hostKeyFile, seedDemo } from "./seed-lib.mjs";
-
-function parseEnvFile(text) {
-  const out = {};
-  for (const line of text.split("\n")) {
-    const t = line.trim();
-    if (!t || t.startsWith("#")) continue;
-    const eq = t.indexOf("=");
-    if (eq <= 0) continue;
-    let v = t.slice(eq + 1).trim();
-    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
-    out[t.slice(0, eq).trim()] = v;
-  }
-  return out;
-}
+import { demoEnvProblem, hostKeyFile, parseEnvFile, seedDemo } from "./seed-lib.mjs";
 
 async function main(argv) {
   const prefix = argv[argv.indexOf("--prefix") + 1];
@@ -79,7 +65,9 @@ async function main(argv) {
   const base = `http://127.0.0.1:${env.PORT}`;
   const ownerEmail = process.env.DEMO_OWNER_EMAIL || undefined;
   const commsOwnerLogin = process.env.DEMO_COMMS_OWNER_LOGIN === "1";
-  const r = await seedDemo({ fetch, base, hostKey, reviewer, ownerEmail, commsOwnerLogin, wipe, wipeOnly, dryRun, log: (s) => process.stderr.write(`${s}\n`) });
+  // The Omni app's samples: only when Omni is on (demoEnvProblem has checked how).
+  const omni = env.OMNI_ENABLED === "true" ? { content: await import("./omni-content.mjs"), serviceToken: env.OMNI_SERVICE_TOKEN } : null;
+  const r = await seedDemo({ fetch, base, hostKey, reviewer, ownerEmail, commsOwnerLogin, omni, wipe, wipeOnly, dryRun, log: (s) => process.stderr.write(`${s}\n`) });
   if (r.dryRun) return 0;
   if (wipeOnly) {
     process.stderr.write(`seed: ${r.wiped} note(s) deleted.\n`);
@@ -93,7 +81,7 @@ async function main(argv) {
     process.stderr.write(`The reviewer account ${reviewer.email} already exists; its password was NOT changed (reset.sh makes a new one).\n`);
   }
   if (r.ownerPassword) {
-    process.stderr.write("\nComms (owner-only) sign-in — for the Comms app's App Review; copy it now, it is not stored anywhere:\n");
+    process.stderr.write("\nOwner sign-in — for the Comms and Omni apps' App Review; copy it now, it is not stored anywhere:\n");
     process.stdout.write(`  email:    ${r.ownerEmail}\n  password: ${r.ownerPassword}\n\n`);
   } else if (commsOwnerLogin) {
     process.stderr.write("The owner already has a password; it was NOT changed (reset.sh makes a new one).\n");

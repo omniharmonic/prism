@@ -34,6 +34,9 @@ const live = new Map<string, Live>();
 const stopping = new Map<string, Promise<void>>();
 /** The message Hermes receives: the person's text, then referenced note ids as data. */
 export const withNotes = (text: string, ids: string[]): string => (ids.length ? `${text}\n\n[Prism notes referenced (read them with your Prism tools): ${ids.join(", ")}]` : text);
+/** The line `withNotes` appends: ids for Hermes, not words. Dropped wherever the message is shown or searched. */
+const NOTES_SUFFIX = /\n*\[Prism notes referenced \(read them with your Prism tools\): [^\]\n]*\]\s*$/;
+export const stripNotes = (text: string): string => text.replace(NOTES_SUFFIX, "");
 export const liveTurnCount = (): number => live.size;
 
 /** Emit one event to the thread: persisted (with seq) unless it is a live-only delta. */

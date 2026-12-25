@@ -14,15 +14,19 @@ public struct CommsRecipients: Codable, Hashable, Sendable {
     public var threads: [CommsThread]
     /// The people directory could not be loaded in time (threads were still searched).
     public var partial: Bool
+    /// What a new conversation can be started with on this server now (`imessage`, `sms`, `email`), best
+    /// first; empty = nothing. nil from a server that does not say.
+    public var startNetworks: [String]?
 
-    private enum CodingKeys: String, CodingKey { case query, handle, people, threads, partial }
+    private enum CodingKeys: String, CodingKey { case query, handle, people, threads, partial, startNetworks }
 
-    public init(query: String, handle: CommsRecipientHandle? = nil, people: [CommsRecipient] = [], threads: [CommsThread] = [], partial: Bool = false) {
+    public init(query: String, handle: CommsRecipientHandle? = nil, people: [CommsRecipient] = [], threads: [CommsThread] = [], partial: Bool = false, startNetworks: [String]? = nil) {
         self.query = query
         self.handle = handle
         self.people = people
         self.threads = threads
         self.partial = partial
+        self.startNetworks = startNetworks
     }
 
     /// Lenient: a person or thread that does not decode is skipped, not fatal.
@@ -33,6 +37,7 @@ public struct CommsRecipients: Codable, Hashable, Sendable {
         people = (try? c.decodeIfPresent(CommsLossyList<CommsRecipient>.self, forKey: .people))?.elements ?? []
         threads = (try? c.decodeIfPresent(CommsLossyList<CommsThread>.self, forKey: .threads))?.elements ?? []
         partial = (try? c.decodeIfPresent(Bool.self, forKey: .partial)) ?? false
+        startNetworks = try? c.decodeIfPresent([String].self, forKey: .startNetworks)
     }
 }
 

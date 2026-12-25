@@ -293,6 +293,7 @@ function fakeDeps(o: { current: string | null; dataVersion?: string | null; cand
       return { dir: "/staged", info: o.candidate };
     },
     discard: () => calls.push("discard"),
+    restorePlaced: (v) => void calls.push(`restore:${v}`),
     installed: () => ({ ...state }),
     backup: async (label) => {
       calls.push(`backup:${label}`);

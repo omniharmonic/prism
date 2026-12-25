@@ -12,6 +12,8 @@
  * could ever sign in a first device). Revoking devices with a browser session is refused
  * (routes/device.ts), so a stolen session cannot empty the account to reopen bootstrap.
  *
+ * Exception: a demo server that can send nothing (`demoSignIn`).
+ *
  * Applies to the server owner's account while Omni is enabled (the approval queue is the
  * owner's; other accounts have no Omni device to confirm from).
  */
@@ -33,7 +35,22 @@ const pending = new Map<string, { approvalId: string; email: string }>();
  * stopped being live 24 h ago and not through a session (db.deviceBootstrapOpen, review C1).
  */
 export function needsDeviceConfirmation(email: string): boolean {
-  return email.toLowerCase() === config.ownerEmail.toLowerCase() && !deviceBootstrapOpen(email);
+  return email.toLowerCase() === config.ownerEmail.toLowerCase() && !deviceBootstrapOpen(email) && !demoSignIn();
+}
+/**
+ * `OMNI_DEMO_SIGN_IN=true`: a public demo server, where a reviewer signs in with the shared
+ * owner login and holds no earlier device to approve from. The password and the consent page
+ * are then enough. Honoured ONLY while nothing on this server can send or run anything, so
+ * the line alone never weakens a real server: every switch below must be off, read per call.
+ */
+export function demoSignIn(): boolean {
+  if (process.env.OMNI_DEMO_SIGN_IN !== "true") return false;
+  const canAct =
+    !omniConfig.executorsOff() || !omniConfig.actionApprovalsOff() || !omniConfig.commandApprovalsOff() ||
+    !!omniConfig.protonSendPath() || !!omniConfig.tweetSendPath() ||
+    config.commsSendEnabled || config.commsEmailSendEnabled ||
+    config.actionsEmailEnabled || config.actionsCalendarEnabled || config.actionsMatrixEnabled;
+  return !canAct;
 }
 /** Confirmation is only possible while Omni (the approval queue) is on. */
 export const confirmationAvailable = (): boolean => omniConfig.enabled();

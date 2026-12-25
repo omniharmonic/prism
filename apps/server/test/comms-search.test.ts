@@ -47,6 +47,26 @@ test("q matches the title OR the last-message preview, diacritic-insensitive; LI
   assert.equal(ids("").length, 4, "an empty q is no filter");
 });
 
+test("an email is found by its subject, which the list shows but the title (the person) does not hold", () => {
+  conv("c1", "Juniper Vale", null, { network: "email", lastPreview: { text: "Yes from me!", subject: "Trail crew weekend", senderName: null, isSelf: false, sentAt: "2026-11-01T00:00:00.000Z" } });
+  conv("c2", "Bob", "hello");
+  assert.deepEqual(ids("trail crew"), ["th_c1"]);
+  assert.deepEqual(ids("juniper"), ["th_c1"]);
+  assert.deepEqual(ids("yes from"), ["th_c1"]);
+});
+
+test("migration: email rows stored before the subject was searchable are refreshed; the others are left alone", () => {
+  const old = new Database(":memory:");
+  old.exec(`CREATE TABLE comms_conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, last_preview_json TEXT, search_text TEXT)`);
+  old.prepare(`INSERT INTO comms_conversations VALUES ('a', 'Juniper', '{"text":"Yes!","subject":"Trail crew"}', 'juniper yes!'), ('b', 'Bob', '{"text":"hi"}', 'kept as is')`).run();
+  migrateCommsSearch(old as unknown as typeof db);
+  assert.deepEqual(old.prepare(`SELECT id, search_text FROM comms_conversations ORDER BY id`).all(),
+    [{ id: "a", search_text: "juniper trail crew yes!" }, { id: "b", search_text: "kept as is" }]);
+  const before = old.prepare(`SELECT total_changes() n`).get();
+  migrateCommsSearch(old as unknown as typeof db);
+  assert.deepEqual(old.prepare(`SELECT total_changes() n`).get(), before, "a second start writes nothing");
+});
+
 test("the stored search text follows the row (re-projection with a new title / preview)", () => {
   conv("c1", "Old name", "first");
   assert.deepEqual(ids("old"), ["th_c1"]);

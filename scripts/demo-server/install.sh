@@ -20,6 +20,8 @@
 #   3. `prism install --prefix $DEMO_PREFIX --port $DEMO_SERVER_PORT --app-origin https://$DEMO_HOST`
 #      → `prism token mint` (a vault write token straight into the demo's config/.env)
 #      → `prism start`.
+#   4. with DEMO_OMNI=1 in demo.env: the Omni module, every way of sending or running anything
+#      switched off, in front of a scripted assistant (omni-agent.mjs) on $DEMO_AGENT_PORT.
 set -euo pipefail
 for a in "$@"; do
   case "$a" in
@@ -35,6 +37,12 @@ guard_isolation
 
 [ -x "$DEMO_BUNDLE/bin/prism" ] || die "no host bundle at $DEMO_BUNDLE (unpack prism-host-<version>-darwin-arm64.tar.gz there)"
 if [ ! -x "$PARACHUTE_BIN" ] || [ ! -x "$PARACHUTE_VAULT_BIN" ]; then die "stock Parachute is not installed for $DEMO_USER: curl -fsSL https://bun.sh/install | bash; ~/.bun/bin/bun add -g @openparachute/hub@0.7.19 @openparachute/vault@0.7.9"; fi
+if [ "$DEMO_OMNI" = 1 ]; then
+  for f in omni-agent.mjs omni-content.mjs omni-agent.plist.in; do [ -f "$KIT/$f" ] || die "DEMO_OMNI=1, but $KIT/$f is missing"; done
+  for f in hermes-stub.ts hermes-stub-http.ts; do
+    [ -f "$KIT/$f" ] || [ -f "$KIT/../../apps/server/scripts/lib/$f" ] || die "DEMO_OMNI=1, but $f is not beside the kit (README.md, \"Omni\")"
+  done
+fi
 [ -n "$NODE" ] || die "no node: the bundle's runtime/node/bin/node is missing"
 
 HUB="http://127.0.0.1:$DEMO_HUB_PORT"
@@ -146,12 +154,50 @@ for kv in CONVERT_THREADS=1 CONVERT_HEAP_MB=384 COMMS_ENABLED=true COMMS_EMAIL_E
   if [ "$DRY_RUN" = 1 ]; then echo "+ add ${kv} to $ENVF unless it is set"
   elif ! grep -q "^${kv%%=*}=" "$ENVF"; then printf '%s\n' "$kv" >> "$ENVF"; fi
 done
+# Omni: on only in front of the demo assistant, with every executor off (seed.mjs and the assistant
+# check exactly this and refuse anything else). The two secrets are made here, for this file only.
+# TRUST_LOCAL: the assistant proposes its drafts over the loopback hooks, which a server with an https
+# address refuses without it (README.md, "Omni": what it opens).
+# OMNI_DEMO_SIGN_IN: a reviewer has no earlier device to approve a sign-in from (same place).
+if [ "$DEMO_OMNI" = 1 ]; then
+  if [ "$DRY_RUN" = 1 ]; then
+    echo "+ add OMNI_ENABLED=true, OMNI_HERMES_URL=http://127.0.0.1:$DEMO_AGENT_PORT, OMNI_EXECUTORS/OMNI_ACTION_APPROVALS/OMNI_COMMAND_APPROVALS=off, TRUST_LOCAL=true, OMNI_DEMO_SIGN_IN=true and two generated secrets to $ENVF unless they are set"
+  else
+    CHANGED="$("$NODE" -e '
+      const fs = require("fs"), { randomBytes } = require("crypto");
+      const [file, port] = process.argv.slice(1);
+      let text = fs.readFileSync(file, "utf8");
+      const add = Object.entries({ OMNI_ENABLED: "true", OMNI_HERMES_URL: "http://127.0.0.1:" + port, OMNI_EXECUTORS: "off", OMNI_ACTION_APPROVALS: "off", OMNI_COMMAND_APPROVALS: "off", TRUST_LOCAL: "true", OMNI_DEMO_SIGN_IN: "true",
+        OMNI_HERMES_KEY: randomBytes(32).toString("hex"), OMNI_SERVICE_TOKEN: randomBytes(32).toString("hex") }).filter(([k]) => !new RegExp("^" + k + "=", "m").test(text));
+      if (!add.length) process.exit(0);
+      if (text && !text.endsWith("\n")) text += "\n";
+      fs.writeFileSync(file + ".tmp", text + add.map(([k, v]) => k + "=" + v + "\n").join(""), { mode: 0o600 });
+      fs.renameSync(file + ".tmp", file);
+      console.log("changed");
+    ' "$ENVF" "$DEMO_AGENT_PORT")"
+    # A running server reads its settings only at start.
+    if [ "$CHANGED" = changed ]; then "$PRISM" stop --prefix "$DEMO_PREFIX"; fi
+  fi
+fi
 if [ "$DRY_RUN" = 1 ] || ! "$PRISM" token status --prefix "$DEMO_PREFIX" >/dev/null 2>&1; then
   echo "▶ vault token (minted by the demo Parachute straight into $ENVF; never shown)"
   run "$PRISM" token mint --prefix "$DEMO_PREFIX"
 fi
 echo "▶ starting the demo server"
 run "$PRISM" start --prefix "$DEMO_PREFIX"
+if [ "$DEMO_OMNI" = 1 ]; then
+  echo "▶ the Omni app's scripted assistant ($DEMO_AGENT_LABEL, 127.0.0.1:$DEMO_AGENT_PORT)"
+  omni_agent_stop
+  if [ "$DRY_RUN" = 0 ] && port_in_use "$DEMO_AGENT_PORT"; then die "port $DEMO_AGENT_PORT is in use by something else"; fi
+  AGENT_PLIST="$HOME/Library/LaunchAgents/$DEMO_AGENT_LABEL.plist"
+  if [ "$DRY_RUN" = 1 ]; then echo "+ write $AGENT_PLIST (0644, from omni-agent.plist.in)"
+  else
+    mkdir -p "$HOME/Library/LaunchAgents" "$DEMO_PREFIX/logs"
+    sed -e "s#{{LABEL}}#$DEMO_AGENT_LABEL#g" -e "s#{{NODE}}#$NODE#g" -e "s#{{KIT}}#$KIT#g" -e "s#{{PREFIX}}#$DEMO_PREFIX#g" -e "s#{{LOG_DIR}}#$DEMO_PREFIX/logs#g" "$KIT/omni-agent.plist.in" > "$AGENT_PLIST"
+    chmod 644 "$AGENT_PLIST"
+  fi
+  omni_agent_start
+fi
 run "$NODE" "$KIT/seed.mjs" --prefix "$DEMO_PREFIX" --dry-run
 
 echo

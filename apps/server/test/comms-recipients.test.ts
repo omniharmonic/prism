@@ -72,6 +72,7 @@ test("people from person notes and Contacts: name prefixes, diacritics, phone di
   assert.equal(r.status, 200);
   assert.equal(r.cc, "private, no-store");
   assert.equal(r.body.partial, false);
+  assert.deepEqual(r.body.startNetworks, [], "sending is off in this test");
   assert.deepEqual(r.body.people.map((p: any) => p.name), ["Zoë Álvarez", "Zoey Kim"]);
   const zoe = r.body.people[0];
   assert.equal(zoe.id, "p_p1");

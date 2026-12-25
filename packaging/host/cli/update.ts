@@ -40,8 +40,13 @@ export interface UpdateDeps {
   discard(staged: StagedBundle): void;
   installed(): { current: string | null; previous: string | null; dataVersion: string | null };
   backup(label: string): Promise<{ ok: boolean; dir?: string; reason?: string }>;
-  /** Move the unpacked bundle to app/<version> (replacing a leftover of the same version). */
+  /**
+   * Move the unpacked bundle to app/<version>. A leftover of that version is replaced; the tree
+   * that is RUNNING (a forced reinstall of the installed version) is kept aside for `restorePlaced`.
+   */
   place(staged: StagedBundle): void;
+  /** Put back the running tree `place` set aside for this version. */
+  restorePlaced(version: string): void;
   /** Point `current` at app/<version>. */
   pointCurrent(version: string): void;
   /** Whether launchd runs the server (false: the person runs it; nothing is restarted). */
@@ -123,10 +128,15 @@ export async function runUpdate(tarball: string, opts: { force?: boolean; dryRun
   step(`current → ${to}`);
 
   if (!deps.managed()) {
-    deps.record({ current: to, previous: from, healthyVersion: null, action: "update", result: "swapped (not managed by launchd)", from, to });
+    deps.record({ current: to, previous: from === to ? before.previous : from, healthyVersion: null, action: "update", result: "swapped (not managed by launchd)", from, to });
     step("not managed by launchd: restart the server yourself (`prism run server`)");
     return { code: EXIT.OK, status: "swapped_unmanaged", from, to, gate, backup: backupDir, warnings, steps };
   }
+
+  // A reinstall of the running version: the way back is the tree set aside, and `previous` stays
+  // the earlier version (never the version itself).
+  const reinstall = from === to;
+  const wayBack = reinstall ? (before.previous !== from ? before.previous : null) : from;
 
   let failure: string | undefined;
   try {
@@ -134,8 +144,8 @@ export async function runUpdate(tarball: string, opts: { force?: boolean; dryRun
     step("restarted");
     const h = await deps.waitHealthy(to);
     if (h.ok) {
-      deps.record({ current: to, previous: from, healthyVersion: to, action: "update", result: "ok", from, to });
-      deps.prune([to, ...(from ? [from] : [])]);
+      deps.record({ current: to, previous: wayBack, healthyVersion: to, action: "update", result: "ok", from, to });
+      deps.prune([to, ...(wayBack ? [wayBack] : [])]);
       step(`healthy on ${to}`);
       return { code: EXIT.OK, status: "updated", from, to, gate, backup: backupDir, warnings, steps };
     }
@@ -149,6 +159,7 @@ export async function runUpdate(tarball: string, opts: { force?: boolean; dryRun
     deps.record({ current: to, previous: null, healthyVersion: null, action: "update", result: `failed: ${failure}`, from, to });
     return { code: EXIT.ROLLBACK_FAILED, status: "rollback_failed", from, to, gate, backup: backupDir, reason: `${failure}; there is no earlier version to roll back to`, warnings, steps };
   }
+  if (reinstall) deps.restorePlaced(from);
   deps.pointCurrent(from);
   step(`rolled back: current → ${from}`);
   // The way back stays the healthy version that was previous before this update.
@@ -158,7 +169,7 @@ export async function runUpdate(tarball: string, opts: { force?: boolean; dryRun
     const h = await deps.waitHealthy(from);
     if (h.ok) {
       const keep = [from, ...(previous ? [previous] : [])];
-      deps.record({ current: from, previous, healthyVersion: null, action: "update", result: `rolled back: ${failure}`, from, to, failed: { version: to, reason: failure, treeKept: keep.includes(to) } });
+      deps.record({ current: from, previous, healthyVersion: null, action: "update", result: `rolled back: ${failure}`, from, to, failed: { version: to, reason: failure, treeKept: !reinstall && keep.includes(to) } });
       deps.prune(keep);
       if (!keep.includes(to)) step(`removed the failed ${to} tree`);
       return { code: EXIT.ROLLED_BACK, status: "rolled_back", from, to, gate, backup: backupDir, reason: failure, warnings, steps };
@@ -167,7 +178,7 @@ export async function runUpdate(tarball: string, opts: { force?: boolean; dryRun
   } catch (e) {
     failure = `${failure}; after the rollback: ${(e as Error).message}`;
   }
-  deps.record({ current: from, previous, healthyVersion: null, action: "update", result: `rollback failed: ${failure}`, from, to, failed: { version: to, reason: failure, treeKept: true } });
+  deps.record({ current: from, previous, healthyVersion: null, action: "update", result: `rollback failed: ${failure}`, from, to, failed: { version: to, reason: failure, treeKept: !reinstall } });
   return { code: EXIT.ROLLBACK_FAILED, status: "rollback_failed", from, to, gate, backup: backupDir, reason: failure, warnings, steps };
 }
 

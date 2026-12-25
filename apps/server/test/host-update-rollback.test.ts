@@ -49,6 +49,7 @@ function fake(o: { current: string; previous: string | null; candidate: string; 
     installed: () => ({ ...state }),
     backup: async () => ({ ok: true, dir: "/b" }),
     place: (s: StagedBundle) => calls.push(`place:${s.info.version}`),
+    restorePlaced: (v) => void calls.push(`restore:${v}`),
     pointCurrent: (v) => {
       calls.push(`current:${v}`);
       state.current = v;
@@ -85,6 +86,57 @@ test("rollback with no earlier previous: previous is null, not the failed versio
   await runUpdate("/x.tar.gz", {}, f.deps);
   assert.equal(f.recorded.at(-1)!.previous, null);
   assert.equal(f.calls.at(-1), "prune:0.1.0");
+});
+
+test("a forced reinstall of the running version keeps the earlier previous, never itself", async () => {
+  const f = fake({ current: "0.2.0", previous: "0.1.0", candidate: "0.2.0", healthy: () => true });
+  const r = await runUpdate("/x.tar.gz", { force: true }, f.deps);
+  assert.equal(r.status, "updated");
+  assert.equal(f.recorded.at(-1)!.previous, "0.1.0");
+  assert.equal(f.calls.at(-1), "prune:0.2.0,0.1.0");
+  assert.ok(!f.calls.includes("restore:0.2.0"));
+});
+
+test("a forced reinstall that does not become healthy puts the running tree back before it restarts", async () => {
+  let starts = 0;
+  const f = fake({ current: "0.2.0", previous: "0.1.0", candidate: "0.2.0", healthy: () => ++starts > 1 });
+  const r = await runUpdate("/x.tar.gz", { force: true }, f.deps);
+  assert.equal(r.code, EXIT.ROLLED_BACK);
+  const back = f.calls.indexOf("restore:0.2.0");
+  assert.ok(back > f.calls.indexOf("restart") && back < f.calls.lastIndexOf("restart"));
+  assert.equal(f.recorded.at(-1)!.previous, "0.1.0");
+  assert.equal(f.recorded.at(-1)!.failed!.treeKept, false);
+});
+
+test("place replaces the running tree of the same version; restorePlaced brings it back; prune drops it", () => {
+  const root = mkdtempSync(join(tmpdir(), "prism-reinstall-"));
+  try {
+    const layout = layoutFor(root);
+    const live = versionDir(layout, "0.2.0");
+    mkdirSync(live, { recursive: true });
+    writeFileSync(join(live, "mark"), "old");
+    symlinkSync("0.2.0", layout.current);
+    const state = { ...emptyState("2026-12-24T00:00:00Z", true, "external"), current: "0.2.0", installed: ["0.2.0"] };
+    const deps = realUpdateDeps({ log: () => {} } as unknown as Ctx, layout, state, parseArgs(["update"], { bool: [], value: [] }));
+    const stage = (mark: string): StagedBundle => {
+      const dir = join(layout.appRoot, `.incoming-${mark}`);
+      mkdirSync(dir);
+      writeFileSync(join(dir, "mark"), mark);
+      return { dir, info: info("0.2.0") };
+    };
+    const mark = () => readFileSync(join(layout.current, "mark"), "utf8");
+    deps.place(stage("new"));
+    assert.equal(mark(), "new"); // was: "updated" reported, the old tree still in place
+    deps.restorePlaced("0.2.0");
+    assert.equal(mark(), "old");
+    deps.place(stage("newer"));
+    deps.prune(["0.2.0"]);
+    assert.equal(mark(), "newer");
+    deps.restorePlaced("0.2.0"); // nothing set aside any more: a no-op
+    assert.equal(mark(), "newer");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("rollback of a forced downgrade to the previous version never removes that (once healthy) tree", async () => {

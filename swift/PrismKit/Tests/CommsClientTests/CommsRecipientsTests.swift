@@ -42,6 +42,13 @@ final class CommsRecipientsTests: XCTestCase {
         XCTAssertNil(r.people[1].personId)
         XCTAssertEqual(r.threads.map(\.id), ["th_ann"])
         XCTAssertFalse(r.partial)
+        XCTAssertNil(r.startNetworks, "a server that does not say")
+    }
+
+    func testRecipientsSaysWhatCanBeStarted() async throws {
+        let (comms, _) = try make { _ in .json(200, #"{"query":"a","people":[],"threads":[],"partial":false,"startNetworks":["email"]}"#) }
+        let r = try await comms.recipients(query: "a", limit: 5)
+        XCTAssertEqual(r.startNetworks, ["email"])
     }
 
     func testRecipientsRefusesAnEmptyQueryLocally() async throws {

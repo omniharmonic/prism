@@ -639,6 +639,10 @@ export function unsafeBundleEntries(root: string): string[] {
   return bad;
 }
 
+/** Where the running tree waits while the same version is reinstalled over it. */
+const ASIDE_PREFIX = ".replaced-";
+const asideDir = (layout: Layout, version: string): string => join(layout.appRoot, `${ASIDE_PREFIX}${version}`);
+
 export function realUpdateDeps(ctx: Ctx, layout: Layout, state: HostState, p: Parsed): UpdateDeps {
   const staging = new Map<StagedBundle, string>();
   /** The hash `verify` accepted, per tarball: `unpack` works on a private copy that must match it. */
@@ -708,10 +712,26 @@ export function realUpdateDeps(ctx: Ctx, layout: Layout, state: HostState, p: Pa
     },
     place(s) {
       const target = versionDir(layout, s.info.version);
-      if (readLinkOrNull(layout.current) !== s.info.version) rmSync(target, { recursive: true, force: true });
-      if (!existsSync(target)) renameSync(s.dir, target);
+      const aside = asideDir(layout, s.info.version);
+      if (readLinkOrNull(layout.current) === s.info.version && existsSync(target)) {
+        // A forced reinstall of the running version: its tree is the way back until the new one is healthy.
+        rmSync(aside, { recursive: true, force: true });
+        renameSync(target, aside);
+      } else rmSync(target, { recursive: true, force: true });
+      try {
+        renameSync(s.dir, target);
+      } catch (e) {
+        if (!existsSync(target) && existsSync(aside)) renameSync(aside, target);
+        throw e;
+      }
       rmSync(staging.get(s) ?? s.dir, { recursive: true, force: true });
       if (!state.installed.includes(s.info.version)) state.installed.push(s.info.version);
+    },
+    restorePlaced(v) {
+      const aside = asideDir(layout, v);
+      if (!existsSync(aside)) return;
+      rmSync(versionDir(layout, v), { recursive: true, force: true });
+      renameSync(aside, versionDir(layout, v));
     },
     pointCurrent: (v) => symlinkAtomic(v, layout.current),
     managed: () => state.launchd,
@@ -737,6 +757,7 @@ export function realUpdateDeps(ctx: Ctx, layout: Layout, state: HostState, p: Pa
     },
     prune(keep) {
       for (const name of readdirSync(layout.appRoot)) {
+        if (name.startsWith(ASIDE_PREFIX)) rmSync(join(layout.appRoot, name), { recursive: true, force: true });
         if (name === "current" || name.startsWith(".") || keep.includes(name)) continue;
         if (existsSync(join(layout.appRoot, name, "build-info.json"))) rmSync(join(layout.appRoot, name), { recursive: true, force: true });
       }

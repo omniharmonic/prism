@@ -186,3 +186,13 @@ test("the Comms prompt on an email conversation says it is email, Reply only, pl
   assert.match(p, /"roomId": "email:/);
   assert.doesNotMatch(p, /omni_comms_photo_to_studio/);
 });
+
+test("New Message is told what this server can start: email here, nothing with sending off", async () => {
+  const { newConversationNetworks } = await import("../src/comms/send-policy");
+  assert.deepEqual(newConversationNetworks(), ["email"], "no iMessage connector is set up in this test");
+  process.env.COMMS_EMAIL_SEND_ENABLED = "false";
+  assert.deepEqual(newConversationNetworks(), []);
+  process.env.COMMS_EMAIL_SEND_ENABLED = "true";
+  process.env.OMNI_EXECUTORS = "off";
+  assert.deepEqual(newConversationNetworks(), []);
+});

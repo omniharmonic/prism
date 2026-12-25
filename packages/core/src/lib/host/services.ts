@@ -298,7 +298,34 @@ export interface CleanupHost {
   trash(id: string, offset?: number): Promise<CleanupList>;
   restore(p: { noteId: string } | { rule: string }): Promise<CleanupStatus>;
 }
+/** Labels (tags) that exclude each other, put on notes by a classifier and checked by a person. */
+export interface LabelSet { id: string; name: string; prefix: string; labels: Array<{ tag: string; name: string }> }
+export interface LabelReviewStatus { atOnce: number; sets: LabelSet[]; suggestions: LabelSet[] }
+export type LabelView = "check" | "recent" | "person" | "none";
+export interface LabelQuery { view: LabelView; label: string | null; folder: string | null; q: string; sort: "sure" | "unsure" | "new" }
+export interface LabelRow {
+  id: string; path: string; title: string; from: string | null;
+  /** Normally one; none when unlabelled; more is a contradiction. */
+  labels: string[];
+  by: string | null; confidence: number | null; at: string | null; review: boolean;
+}
+export interface LabelListing {
+  counts: Record<LabelView, number>; count: number; offset: number; more: boolean;
+  folders: Array<{ folder: string; count: number }>; items: LabelRow[];
+}
+export interface LabelOutcome { rows: LabelRow[]; skipped: Array<{ id: string; why: "changed" | "gone" | "rule" | "failed" }> }
+export interface LabelReviewHost {
+  status(): Promise<LabelReviewStatus>;
+  save(set: Omit<LabelSet, "id"> & { id?: string }, existing: boolean): Promise<{ id: string }>;
+  remove(id: string): Promise<unknown>;
+  list(id: string, q: LabelQuery, offset: number, fresh: boolean): Promise<LabelListing>;
+  /** `label` null: each note's own label is right. `seen` is what was on screen; a note that differs is left alone. */
+  decide(id: string, items: Array<{ id: string; seen: string[] }>, label: string | null): Promise<LabelOutcome>;
+  undo(id: string, ids: string[]): Promise<LabelOutcome>;
+}
 export interface HostServices {
+  /** Check a classifier's labels (server owner only). */
+  labelReview?: LabelReviewHost;
   /** Vault clean-up rules (server owner only; everything is off until turned on). */
   cleanup?: CleanupHost;
   /** Admin search health and durable per-vault rebuild controls. */
@@ -414,6 +441,14 @@ export function createHttpHostServices(opts: HttpHostServicesOptions): HostServi
       stop: () => call("POST", "/api/cleanup/stop", {}),
       trash: (rule, offset = 0) => call("GET", `/api/cleanup/rules/${enc(rule)}/trash?offset=${offset}`),
       restore: (p) => call("POST", "/api/cleanup/restore", p),
+    },
+    labelReview: {
+      status: () => call("GET", "/api/label-review/status"),
+      save: ({ id, ...set }, existing) => (existing ? call("PUT", `/api/label-review/sets/${enc(id!)}`, set) : call("POST", "/api/label-review/sets", { id, ...set })),
+      remove: (id) => call("DELETE", `/api/label-review/sets/${enc(id)}`, {}),
+      list: (id, q, offset, fresh) => call("POST", `/api/label-review/sets/${enc(id)}/list`, { ...q, offset, fresh }),
+      decide: (id, items, label) => call("POST", `/api/label-review/sets/${enc(id)}/decide`, { items, label }),
+      undo: (id, ids) => call("POST", `/api/label-review/sets/${enc(id)}/undo`, { ids }),
     },
     searchIndex: {
       status: () => call("GET", "/api/index/status"),

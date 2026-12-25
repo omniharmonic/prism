@@ -5,7 +5,7 @@
 // How it signs in: exactly like `prism signin` — the host key the demo server wrote into its
 // own data folder (readable only by the demo macOS user) buys a one-time owner sign-in link on
 // loopback, and the link is spent on loopback for an owner session. No token is copied, nothing
-// is enabled on the server for this (TRUST_LOCAL stays off), and nothing secret is printed except
+// is enabled on the server for this (it works with TRUST_LOCAL off), and nothing secret is printed except
 // the reviewer's new password, once.
 import { randomBytes } from "node:crypto";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -14,6 +14,23 @@ import { DEFAULT_OWNER_EMAIL, SAMPLE_TAG, sampleNotes } from "./content.mjs";
 /** The production Parachute hub, vault and Prism Server ports. The demo never talks to them. */
 export const PRODUCTION_PORTS = Object.freeze([1939, 1940, 8787]);
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+/** A real Hermes' ports (its API server and its webhook listener): the demo assistant is never there. */
+export const HERMES_PORTS = Object.freeze([8642, 8643]);
+
+/** A demo install's config/.env as an object (the last assignment wins; one pair of quotes stripped). */
+export function parseEnvFile(text) {
+  const out = {};
+  for (const line of text.split("\n")) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) continue;
+    const eq = t.indexOf("=");
+    if (eq <= 0) continue;
+    let v = t.slice(eq + 1).trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    out[t.slice(0, eq).trim()] = v;
+  }
+  return out;
+}
 
 /** Why `base` is not a demo server address this script may talk to — or null. */
 export function baseProblem(base) {
@@ -47,10 +64,41 @@ export function demoEnvProblem(env) {
   }
   if (!env.PARACHUTE_HOME) return "PARACHUTE_HOME is not set in the demo install's .env";
   // The demo must not be able to send or fetch anything outside: no Comms sending (Matrix-bridged,
-  // email), no iMessage connector, no Omni executors. (The seed's sample inbox is read-only.)
-  for (const key of ["COMMS_SEND_ENABLED", "COMMS_EMAIL_SEND_ENABLED", "BLUEBUBBLES_ENABLED", "OMNI_ENABLED", "COMMS_NOTIFY_ENABLED"]) {
-    if (/^(true|1|yes|on)$/i.test((env[key] ?? "").trim())) return `${key} is switched on in the demo install's .env; the demo server must not send anything`;
+  // email), no iMessage connector, no live actions. (The seed's sample inbox is read-only.)
+  const on = (key) => /^(true|1|yes|on)$/i.test((env[key] ?? "").trim());
+  for (const key of ["COMMS_SEND_ENABLED", "COMMS_EMAIL_SEND_ENABLED", "BLUEBUBBLES_ENABLED", "COMMS_NOTIFY_ENABLED", "ACTIONS_EMAIL_ENABLED", "ACTIONS_CALENDAR_ENABLED", "ACTIONS_MATRIX_ENABLED"]) {
+    if (on(key)) return `${key} is switched on in the demo install's .env; the demo server must not send anything`;
   }
+  if (!on("OMNI_ENABLED")) return null;
+  const omni = omniProblem(env);
+  return omni ? `OMNI_ENABLED is switched on in the demo install's .env, but ${omni}` : null;
+}
+
+/**
+ * Omni may be on in the demo ONLY in front of the scripted assistant (omni-agent.mjs) and with
+ * every executor off, so that approving a draft can never send it. Everything is required
+ * explicitly: a missing switch is a refusal, never "off by default".
+ */
+function omniProblem(env) {
+  let u;
+  try {
+    u = new URL(env.OMNI_HERMES_URL ?? "");
+  } catch {
+    return "OMNI_HERMES_URL is not set to the demo assistant (http://127.0.0.1:<port>)";
+  }
+  const port = Number(u.port);
+  if (u.protocol !== "http:" || u.hostname !== "127.0.0.1" || !port || u.pathname !== "/") return "OMNI_HERMES_URL must be the demo assistant on http://127.0.0.1:<port>";
+  if (PRODUCTION_PORTS.includes(port)) return `OMNI_HERMES_URL points at port ${port}, a PRODUCTION Parachute/Prism port`;
+  if (HERMES_PORTS.includes(port)) return `OMNI_HERMES_URL points at port ${port}, a real Hermes' port`;
+  for (const key of ["OMNI_EXECUTORS", "OMNI_ACTION_APPROVALS", "OMNI_COMMAND_APPROVALS"]) {
+    if ((env[key] ?? "").trim().toLowerCase() !== "off") return `${key} is not "off"; approving a draft in the demo must never send or run anything`;
+  }
+  for (const key of ["OMNI_PROTON_SEND", "OMNI_TWEET_SEND", "OMNI_HERMES_KEY_ENV"]) if (env[key]) return `${key} is set; the demo has no sender and no other agent`;
+  for (const key of ["OMNI_HERMES_KEY", "OMNI_SERVICE_TOKEN"]) if ((env[key] ?? "").length < 32) return `${key} is missing or too short (install.sh makes one)`;
+  // Without it the server answers 403 to every hook, and the assistant's sample drafts never appear.
+  if (/^https:/i.test(env.APP_ORIGIN ?? "") && env.TRUST_LOCAL !== "true") return "TRUST_LOCAL is not \"true\": a server with an https address then refuses the assistant's drafts (run install.sh)";
+  // Without it only the FIRST device can sign in: every later one waits for an earlier device's approval.
+  if (env.OMNI_DEMO_SIGN_IN !== "true") return "OMNI_DEMO_SIGN_IN is not \"true\": a reviewer's sign-in would wait for approval on a device they do not have (run install.sh)";
   return null;
 }
 
@@ -139,12 +187,13 @@ export async function wipeVault({ fetch: fetchFn, base, cookie, log = () => {} }
 }
 
 /** Create (or bring back) the sample notes. Idempotent: an existing page at the path is updated in place. */
-export async function seedContent({ fetch: fetchFn, base, cookie, notes = sampleNotes(), log = () => {} }) {
+export async function seedContent({ fetch: fetchFn, base, cookie, notes = sampleNotes(), ids, log = () => {} }) {
   const call = client(fetchFn, base, cookie);
   let n = 0;
   for (const note of notes) {
     const r = await call("POST", "/api/notes", { ...note, if_exists: "update" });
     if (r.status >= 300) throw new Error(`could not write "${note.path}" (HTTP ${r.status}${r.json?.error ? `, ${r.json.error}` : ""})`);
+    ids?.set(note.path, r.json?.id);
     n++;
   }
   log(`  ${n} sample page(s) written (tag ${SAMPLE_TAG})`);
@@ -183,15 +232,49 @@ export async function ensureOwnerLogin({ fetch: fetchFn, base, cookie, password 
   throw new Error(`could not set the owner's password (HTTP ${r.status}${r.json?.error ? `, ${r.json.error}` : ""})`);
 }
 
+/**
+ * What the Omni app shows: cards for two sample emails (the loopback hook a real agent uses) and two
+ * routines (the owner's own route). `content` = omni-content.mjs. The sample drafts are the demo
+ * assistant's own (omni-agent.mjs). A second seed changes nothing: a card has one per email, and a
+ * routine is made only when none has its name.
+ */
+export async function seedOmni({ fetch: fetchFn, base, cookie, serviceToken, ids, content, log = () => {} }) {
+  const call = client(fetchFn, base, cookie);
+  const notes = new Map();
+  for (const [path, id] of ids) {
+    if (!path.startsWith("Messages/Email/")) continue;
+    const r = await call("GET", `/api/notes/${encodeURIComponent(id)}`);
+    if (r.status === 200 && r.json?.updatedAt) notes.set(path, { id, updatedAt: r.json.updatedAt });
+  }
+  const note = (path) => notes.get(path) ?? (() => { throw new Error(`the sample email ${path} could not be read back`); })();
+  const why = (r) => `HTTP ${r.status}${r.json?.error ? `, ${r.json.error}` : ""}${r.json?.detail ? `: ${r.json.detail}` : ""}`;
+  const cards = content.omniCards({ note });
+  for (const card of cards) {
+    const res = await fetchFn(`${base}/api/omni/hooks/cards`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${serviceToken}` }, body: JSON.stringify(card), redirect: "manual" });
+    const r = { status: res.status, json: await res.json().catch(() => null) };
+    if (r.status >= 300) throw new Error(`could not add the card "${card.headline}" (${why(r)})`);
+  }
+  const have = await call("GET", "/api/omni/jobs");
+  if (have.status !== 200) throw new Error(`the demo assistant does not answer (${why(have)}); see omni-demo-agent.log`);
+  const names = new Set(have.json.jobs.map((j) => j.name));
+  for (const job of content.omniJobs) {
+    if (names.has(job.name)) continue;
+    const r = await fetchFn(`${base}/api/omni/jobs`, { method: "POST", headers: { cookie, "content-type": "application/json", "idempotency-key": `demo-${randomBytes(12).toString("hex")}` }, body: JSON.stringify(job), redirect: "manual" });
+    if (r.status !== 201) throw new Error(`could not add the routine "${job.name}" (${why({ status: r.status, json: await r.json().catch(() => null) })})`);
+  }
+  log(`  Omni: ${cards.length} card(s), ${content.omniJobs.length} routine(s)`);
+}
+
 /** The whole seed. `wipe` first deletes every note (the reset path). Returns what was done; the password only when an account was created. */
-export async function seedDemo({ fetch: fetchFn, base, hostKey, reviewer, ownerEmail = DEFAULT_OWNER_EMAIL, commsOwnerLogin = false, wipe = false, wipeOnly = false, dryRun = false, log = () => {} }) {
+export async function seedDemo({ fetch: fetchFn, base, hostKey, reviewer, ownerEmail = DEFAULT_OWNER_EMAIL, commsOwnerLogin = false, omni = null, wipe = false, wipeOnly = false, dryRun = false, log = () => {} }) {
   if (wipeOnly) wipe = true;
   const problem = baseProblem(base);
   if (problem) throw new Error(problem);
   const h = await health({ fetch: fetchFn, base });
   if (!h.live) throw new Error(`the demo server does not answer at ${base} (prism start --prefix <demo prefix>)`);
   if (!h.vault) throw new Error("the demo server answers, but its vault does not (check the demo Parachute agent)");
-  const notes = sampleNotes({ ownerEmail });
+  // `omni`: {content: omni-content.mjs, serviceToken} — the Omni app's samples too (DEMO_OMNI=1).
+  const notes = [...sampleNotes({ ownerEmail }), ...(omni ? omni.content.omniNotes() : [])];
   if (dryRun) {
     log(`dry run: ${base} is up (vault reachable). The real run would:`);
     log("  sign in as the demo owner with the demo server's host key (loopback, one-time link)");
@@ -199,13 +282,17 @@ export async function seedDemo({ fetch: fetchFn, base, hostKey, reviewer, ownerE
     if (wipeOnly) return { dryRun: true, notes: 0 };
     for (const n of notes) log(`  write ${n.path}${n.metadata?.prism_type === "database" ? " (database)" : ""}`);
     log(`  reviewer ${reviewer.email}: workspace member + edit on the demo vault; a NEW account gets a generated password, printed once`);
+    if (omni) log("  Omni: two cards and two routines (the demo assistant adds its own sample drafts)");
     if (commsOwnerLogin) log(`  Comms: the owner ${ownerEmail} gets a password too (Comms is owner-only); printed once`);
     return { dryRun: true, notes: notes.length };
   }
   const cookie = await ownerSession({ fetch: fetchFn, base, hostKey });
   const wiped = wipe ? await wipeVault({ fetch: fetchFn, base, cookie, log }) : 0;
   if (wipeOnly) return { dryRun: false, wiped, written: 0, reviewerCreated: false };
-  const written = await seedContent({ fetch: fetchFn, base, cookie, notes, log });
+  const ids = new Map();
+  const written = await seedContent({ fetch: fetchFn, base, cookie, notes, ids, log });
+  // Before any account is made: a password is shown once, so nothing that can fail comes after it.
+  if (omni) await seedOmni({ fetch: fetchFn, base, cookie, serviceToken: omni.serviceToken, ids, content: omni.content, log });
   const password = generatePassword();
   const r = await ensureReviewer({ fetch: fetchFn, base, cookie, email: reviewer.email, name: reviewer.name, password });
   const out = { dryRun: false, wiped, written, reviewerCreated: r.created, ...(r.created ? { password } : {}) };

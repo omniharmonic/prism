@@ -88,7 +88,7 @@ export function upsertConversation(row: ConversationRow): void {
     muted: row.muted ? 1 : 0,
     archived: row.archived ? 1 : 0,
     capabilities: json(row.capabilities),
-    searchText: searchTextOf(row.title, row.lastPreview?.text),
+    searchText: searchTextOf(row.title, row.lastPreview),
   });
 }
 
@@ -642,7 +642,7 @@ export function refreshForumAggregate(forumConversationId: string): boolean {
   db.prepare(`UPDATE comms_conversations SET last_event_at = ?, last_preview_json = ?, unread_count = ?, unread_trusted = 0, folder = ?,
       status = ?, capabilities_json = ?, search_text = ? WHERE id = ?`)
     .run(newest.last_event_at, json(preview), unread, folder, forumStatusOf(topics.map((t) => t.status)), newest.capabilities_json,
-      searchTextOf(String(before.title ?? ""), preview?.text), forumConversationId);
+      searchTextOf(String(before.title ?? ""), preview), forumConversationId);
   const after = db.prepare(`SELECT * FROM comms_conversations WHERE id = ?`).get(forumConversationId);
   return JSON.stringify(before) !== JSON.stringify(after);
 }

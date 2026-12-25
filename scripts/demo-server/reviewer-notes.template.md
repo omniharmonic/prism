@@ -44,19 +44,48 @@ different login from the Prism Workspace app). The sheet asks "Allow an app to s
 "Approve".
 
 What to try:
-1. The list shows eight conversations; four are unread. Conversations are named after the people in
+1. The list shows six conversations; four are unread. Two more are in the "Low Priority" folder. Conversations are named after the people in
    them. Good starts: "Mira Chen" (subject "Launch screenshots"), the group conversation "Juniper Vale"
    (subject "Trail crew weekend", several people) and Juniper Vale's "Invoice 1042 for October".
 2. Open "Mira Chen" (Launch screenshots): a three-message thread, one reply from the account owner. Tap "Show Quoted Text"
    under a message to expand the earlier mail it replies to. Tap the name to see the person's contact card and
    the other conversations with them.
 3. Use the Search field: try "lighthouse" (a book-club thread) or "invoice".
-4. Open the "Low Priority" folder: automated mail (a newsletter and a shop receipt) is filed there.
-5. Try to reply in any conversation. Sending is switched off on the demo server: the app says
-   "Sending is turned off on the server." and the message is not sent anywhere. Reactions are not offered on
+4. Tap the folder button at the top left and open "Low Priority": automated mail (a newsletter and a shop receipt) is filed there.
+5. Sending is switched off on the demo server, so the reply field in every conversation says
+   "Email • Read Only" and nothing can be typed or sent. Reactions are not offered on
    email. There is no way to reach a real person or network from the demo.
 
 Notifications: the demo server sends no push notifications. The microphone and camera are used only
 when you choose to record a voice message or take a photo to attach to a message.
+
+Contact: <owner contact for App Review>
+
+---
+
+## Omni (separate app; paste this section into the Omni submission's notes)
+
+Omni is the iPhone and iPad app for a personal AI assistant that a person runs on their own computer,
+behind the same kind of self-hosted Prism Server. The app has no assistant of its own and connects only
+to the server whose address you enter. For review we run a demo server (https://<DEMO_HOST>) with
+made-up tasks, meetings and people (example.com addresses). The assistant on it is a scripted stand-in:
+it gives prepared answers, uses no AI model, and says so. On a person's own server the answers come from
+the assistant they set up.
+
+How to sign in: launch Omni, enter https://<DEMO_HOST>, tap Sign in, and use the user name and password
+from the "Sign-in required" fields. The sheet asks "Allow an app to sign in as you?": tap "Approve".
+
+What to try:
+1. Today: the day's meeting, what is waiting for you, and sample tasks. Tap "Run with Omni" on "Draft
+   the announcement" to see the assistant answer.
+2. New Chat: ask "What's on today?", "Summarize the trail crew emails" or "Draft an email to Priya".
+   Anything else gets a reply that explains this is a scripted demo.
+3. Needs you: email and calendar drafts. Nothing is ever sent without the owner's approval of the exact
+   text: that is the point of this screen. Try Edit, Revise and Cancel Draft. Sending is switched off on
+   the demo server, so Send answers "Sending is switched off on this server" and nothing leaves it.
+4. Threads: finished conversations, and the routines "Morning brief" and "Weekly review", which you can run.
+
+Notifications: the demo server sends no push notifications. The microphone is used only when you choose
+to talk to the assistant, and the camera and photos only when you attach a picture.
 
 Contact: <owner contact for App Review>
