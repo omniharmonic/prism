@@ -30,6 +30,7 @@ const GUARDED_PREFIXES = ["/api/", "/auth/", "/acl/"];
  */
 const BEARER_ONLY: Record<string, string> = {
   "/mcp": "Prism MCP: bearer credentials only, session cookies are never accepted (mcp/auth.ts), plus its own Origin check",
+  "/mcp/limited": "the limited connector: its own bearer tokens only, session cookies are never accepted, plus its own Origin check (routes/limited-connector.ts)",
 };
 
 let fv: FakeVault;

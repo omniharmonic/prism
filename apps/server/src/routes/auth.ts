@@ -26,6 +26,7 @@ import { trashPrivatePagesOf, removeAccount } from "../account-delete";
 import { deleteCookie } from "hono/cookie";
 import { DEVICE_TOKEN_PREFIX, bearerFromHeader, verifyDeviceToken, revokeOtherDevices } from "../auth/device";
 import { deviceAuth, pendingDeviceRequest, DEVICE_CONTINUE_PATH } from "./device";
+import { pendingLimitedRequest } from "./limited-connector";
 import { localSignin } from "./local-signin";
 import { localReach } from "./local-reach";
 import { pairing } from "./pairing";
@@ -291,7 +292,7 @@ auth.get("/callback", (c) => {
   ensureUser(email);
   startSession(c, email);
   // Native sign-in in progress in this browser (WP2.1)? Resume its consent page.
-  if (pendingDeviceRequest(c)) return c.redirect(DEVICE_CONTINUE_PATH);
+  if (pendingDeviceRequest(c) || pendingLimitedRequest(c)) return c.redirect(DEVICE_CONTINUE_PATH);
   // First-time owner (no password yet) → nudge them to set one for password login.
   return c.redirect(getUser(email)?.password_hash ? "/" : "/set-password");
 });

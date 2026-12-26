@@ -22,6 +22,7 @@ import "../src/people-agent-store"; // creates people_agent_decisions + people_m
 import "../src/pages"; // creates page_preferences (reset below)
 import "../src/block-append-store"; // creates block_append_receipts (reset below)
 import "../src/auth/pairing"; // creates device_pairings (reset below)
+import "../src/connect/store"; // creates limited_* (reset below)
 
 // SAFETY GUARD (load-time): the test harness TRUNCATES tables (resetDb). It must
 // NEVER run against a real on-disk database. Tests are meant to run with
@@ -501,6 +502,7 @@ export function resetDb(): void {
       "DELETE FROM publication_presentations; DELETE FROM publication_presentation_history; DELETE FROM publications; DELETE FROM peers; DELETE FROM peer_pairings; DELETE FROM spaces; DELETE FROM federated_notes; DELETE FROM federation_outbox; DELETE FROM pending_suggestions; DELETE FROM federation_mirror_requests; DELETE FROM settings; DELETE FROM prism_vaults; DELETE FROM workspaces; DELETE FROM vault_workspaces; DELETE FROM vault_mirrors; DELETE FROM mcp_tokens; DELETE FROM mcp_token_revocations; DELETE FROM governance_sig_ledger;" +
       "DELETE FROM device_tokens; DELETE FROM device_account_history; DELETE FROM device_auth_codes; DELETE FROM device_auth_requests; DELETE FROM device_pairings;" +
       "DELETE FROM push_subscriptions; DELETE FROM apns_tokens; DELETE FROM agent_policy_audit; DELETE FROM agent_followups; DELETE FROM agent_events; DELETE FROM agent_turns; DELETE FROM agent_cost_log; DELETE FROM agent_sessions;" +
+      "DELETE FROM limited_requests; DELETE FROM limited_codes; DELETE FROM limited_connections; DELETE FROM limited_tokens;" + // src/connect/store.ts
       "DELETE FROM mcp_pats; DELETE FROM action_audit; DELETE FROM action_idempotency; DELETE FROM collab_command_receipts;" +
       "DELETE FROM github_sync_configs; DELETE FROM notion_db_sync_configs; DELETE FROM sync_audit;" +
       "DELETE FROM identity_candidates;" + // created by src/identity-store.ts (imported above)

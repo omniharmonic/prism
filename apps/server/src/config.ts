@@ -233,6 +233,16 @@ export const config = {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
+  // ── The limited connector (/mcp/limited, routes/limited-connector.ts, docs/limited-connector.md) ──
+  // A file (mode 600) with a Parachute key limited to certain types. Empty = the connector is off.
+  limitedConnectorKeyFile: (process.env.LIMITED_CONNECTOR_KEY_FILE ?? "").trim(),
+  // What the key opens, in the owner's words: "It will be able to read <label>".
+  limitedConnectorLabel: (process.env.LIMITED_CONNECTOR_LABEL ?? "").trim() || "part of your notes",
+  // Sign-in return addresses beyond Claude's and apps on the owner's own computer (exact, comma-separated).
+  limitedConnectorRedirectUris: (process.env.LIMITED_CONNECTOR_REDIRECT_URIS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => /^https:\/\/[^\s#]+$/.test(s)),
   // Per-credential request budget on /mcp (per minute), and the per-IP budget of
   // FAILED authentications (per 10 minutes) before the IP is refused outright.
   // How long `GET /health` (and `/api/health`) waits for the vault's own /health

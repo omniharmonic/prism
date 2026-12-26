@@ -37,6 +37,7 @@ import { adminApi } from "./routes/admin";
 import { mountOmni } from "./routes/omni";
 import { mcp } from "./routes/mcp";
 import { pats } from "./routes/pats";
+import { mountLimitedConnector } from "./routes/limited-connector";
 import { mountPrismMcp } from "./mcp/router";
 import { mountAppSiteAssociation } from "./routes/app-links";
 import { media, map as mapProxy } from "./routes/media";
@@ -213,6 +214,8 @@ export function createApp(): Hono {
   // One shared bucket for the collection AND /auth/pats/:id (revoke). Hono's
   // `/auth/pats/*` matches both, so a single registration covers them.
   app.use("/auth/pats/*", rateLimit({ max: 30, windowMs: 10 * 60_000, name: "auth-pats" }));
+  // /mcp/limited + its sign-in: an AI app connects to part of the vault. Off without a key file.
+  mountLimitedConnector(app);
   app.route("/auth", pats);
   app.route("/auth", auth);
   // Public, anonymous publication JSON (Horizon B) and peer federation (Horizon

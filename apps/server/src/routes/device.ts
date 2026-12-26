@@ -33,6 +33,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { config } from "../config";
 import { cookieSecure } from "../auth/origin";
 import { checkPassword } from "../auth/password";
+import { LIMITED_CONTINUE_PATH, forgetLimitedRequest, pendingLimitedRequest } from "./limited-connector";
 import { CHANGE_PASSWORD_FAILURES, CHANGE_PASSWORD_WINDOW_MS, changePasswordKeys } from "../auth/password-budget";
 import { consumeRateLimit, rateLimited, rateLimitClientKey } from "../middleware/ratelimit";
 import { readSession } from "../auth/session";
@@ -271,6 +272,7 @@ deviceAuth.get("/device/authorize", (c) => {
   };
   insertDeviceAuthRequest(req);
   setReqCookie(c, req.id);
+  forgetLimitedRequest(c);
   // A new attempt: an earlier decision in this browser says nothing about this one.
   clearDoneCookie(c);
 
@@ -283,6 +285,8 @@ deviceAuth.get("/device/authorize", (c) => {
 deviceAuth.get("/device/continue", (c) => {
   const req = pendingDeviceRequest(c);
   if (!req) {
+    // The one fixed place the login returns to: an AI app's request (routes/limited-connector.ts) goes on from here.
+    if (pendingLimitedRequest(c)) return c.redirect(LIMITED_CONTINUE_PATH);
     // Nothing is parked. If this browser just decided (the consent was answered in another
     // tab, or this is a reload / Back after it), say what happened — it is not a failure.
     const done = getCookie(c, DONE_COOKIE);

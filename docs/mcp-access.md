@@ -1,11 +1,13 @@
 # Agent (MCP) access
 
-There are two ways to give an AI agent access to a vault:
+There are three ways to give an AI agent access to a vault:
 
 1. **Prism MCP** (`/mcp` on the Prism Server) — **the recommended path.** The agent acts as *your Prism
    account*: it sees and changes only what you can in Prism (per-note grants, private notes, caps), in
    one vault. Authenticated with a **Prism access token** (`pp_…`) you create in Settings → Account.
-2. **Whole-vault hub tokens** (legacy, frozen) — a hub JWT straight at the Parachute vault's own MCP,
+2. **The limited connector** (`/mcp/limited`) — for apps that sign in with OAuth, such as claude.ai connectors: a
+   chosen part of the vault, and nothing else. See [limited-connector.md](limited-connector.md).
+3. **Whole-vault hub tokens** (legacy, frozen) — a hub JWT straight at the Parachute vault's own MCP,
    bypassing every Prism permission. See [the legacy section](#legacy-member-whole-vault-hub-tokens).
 
 ---
@@ -72,7 +74,7 @@ or in a project's `.mcp.json`:
 ```
 
 **Any other MCP client:** server URL `https://<APP_ORIGIN>/mcp`, header `Authorization: Bearer pp_…`.
-claude.ai *custom connectors* need OAuth, which Prism MCP does not offer yet (see *Not yet* below).
+claude.ai *custom connectors* need OAuth, which `/mcp` does not offer; use the [limited connector](limited-connector.md).
 
 Then ask the agent to call `prism_whoami` — it reports your account, role, vault, whether the token
 is read-only, and a summary of your capabilities.
@@ -256,7 +258,7 @@ edit, a suggestion, a reviewed proposal, or read-only).
 
 - Governance/sharing/dashboards and collab-safe edits/comments are above (WP6.4, WP6.3); revoking a share, listing tag access and applying/publishing proposals stay web-only.
 - **Accept/reject suggestions, canvas element tools, comment deletion** — later (owner review stays in the app).
-- **OAuth / claude.ai connectors** — waits on hub per-surface audiences (or Prism as a hub module).
+- **OAuth on `/mcp` itself** — waits on hub per-surface audiences (or Prism as a hub module). For claude.ai connectors to part of a vault, see [limited-connector.md](limited-connector.md).
 - **Mounting behind the hub** at `/surface/prism/api/mcp` — the router supports it (`mountPrismMcp(app, path)`), not wired.
 
 ---

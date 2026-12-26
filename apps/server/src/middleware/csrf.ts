@@ -64,6 +64,30 @@ export const SIMPLE_BODY_EXEMPTIONS: readonly Exemption[] = [
   },
   {
     method: "POST",
+    path: /^\/auth\/limited\/approve$/,
+    type: "application/x-www-form-urlencoded",
+    why: "the limited connector's server-rendered pages: each form carries its own HMAC CSRF token bound to the session, and connecting also takes the password (routes/limited-connector.ts)",
+  },
+  {
+    method: "POST",
+    path: /^\/auth\/limited\/end$/,
+    type: "application/x-www-form-urlencoded",
+    why: "the limited connector's server-rendered pages: each form carries its own HMAC CSRF token bound to the session, and connecting also takes the password (routes/limited-connector.ts)",
+  },
+  {
+    method: "POST",
+    path: /^\/auth\/limited\/token$/,
+    type: "application/x-www-form-urlencoded",
+    why: "RFC 6749/7009 endpoints post form bodies; they need a single-use code with its PKCE verifier, or the token itself; no cookie is involved",
+  },
+  {
+    method: "POST",
+    path: /^\/auth\/limited\/revoke$/,
+    type: "application/x-www-form-urlencoded",
+    why: "RFC 6749/7009 endpoints post form bodies; they need a single-use code with its PKCE verifier, or the token itself; no cookie is involved",
+  },
+  {
+    method: "POST",
     path: /^\/api\/notes\/[^/]+\/attachments$/,
     type: "multipart/form-data",
     when: (c) => c.req.header("x-prism-upload") === "1",

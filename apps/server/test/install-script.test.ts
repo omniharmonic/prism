@@ -218,13 +218,16 @@ test("Intel, old macOS and an unknown option are refused in plain words", async 
 });
 
 test("a bad checksum, signature or publisher: refused, nothing unpacked", async () => {
+  // Another archive that unpacks: GNU gzip calls one with a stray byte damaged, before the signature is looked at.
+  const swapped = release("0.8.0", { withSkills: true });
+  const evil = files.get(`${swapped.at}/${swapped.name}.tar.gz`)!;
   const { at, name } = release("0.8.0");
   const good = new Map([...files].filter(([k]) => k.startsWith(at)));
   const sums = `${at}/SHA256SUMS`;
   const tar = `${at}/${name}.tar.gz`;
   const other = generateKeyPairSync("ed25519").privateKey;
   const comment = `prism-host 0.8.0 ${COMMIT}`;
-  const evil = Buffer.concat([good.get(tar)!, Buffer.from("x")]);
+  assert.notEqual(sha256(evil), sha256(good.get(tar)!));
   const evilSums = Buffer.from(`${sha256(evil)}  ${name}.tar.gz\n`);
   const cases: Array<[string, () => void, RegExp, Mac?]> = [
     ["another tarball", () => files.set(tar, evil), /checksum/],

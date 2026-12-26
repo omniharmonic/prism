@@ -21,6 +21,7 @@ import { consumeRateLimit, rateLimited } from "../middleware/ratelimit";
 import { isHostKey, localOrigin, localSigninEnabled, loopbackRefusal, mintLocalLink, redeemLocalLink, LOCAL_LINK_TTL_MS } from "../auth/local-signin";
 import { readSetupStatus, setupUnfinished } from "../setup-facts";
 import { pendingDeviceRequest, DEVICE_CONTINUE_PATH } from "./device";
+import { pendingLimitedRequest } from "./limited-connector";
 
 export const localSignin = new Hono();
 
@@ -140,7 +141,7 @@ localSignin.get("/local/signin", async (c) => {
   startSession(c, spent.email, { secure: false });
   audit("auth.local-signin", "ok", { link: spent.id });
   // A native sign-in waiting in this browser (the app's sign-in sheet) resumes, as after a magic link.
-  if (pendingDeviceRequest(c)) return c.redirect(DEVICE_CONTINUE_PATH);
+  if (pendingDeviceRequest(c) || pendingLimitedRequest(c)) return c.redirect(DEVICE_CONTINUE_PATH);
   const next = (await setupUnfinished()) ? "/setup" : "/";
   if (!getUser(spent.email)?.password_hash) return c.redirect(`/set-password?next=${encodeURIComponent(next)}`);
   return c.redirect(next);
