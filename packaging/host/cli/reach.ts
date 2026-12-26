@@ -93,6 +93,15 @@ export function parseStatus(bin: string, r: ExecResult): TailscaleState {
   };
 }
 
+/** The same sentence for the person who reads it themselves ("Ask the person to open…" → "Open…"). */
+export function forReader(s: string): string {
+  return s
+    .replace(/Ask the person before changing it; /g, "Nothing was changed: ")
+    .replace(/Ask the person to (\w)/g, (_, c: string) => c.toUpperCase())
+    .replace(/\btheir phone\b/g, "your phone")
+    .replace(/\bon the phone\b/g, "on your phone");
+}
+
 /** One plain sentence for the agent to pass on, for every state that is not ready to serve. */
 export function nextStepFor(t: TailscaleState, want: "serve" | "funnel" | null = null): string | null {
   switch (t.state) {

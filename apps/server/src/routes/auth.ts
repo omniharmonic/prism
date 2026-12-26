@@ -30,6 +30,7 @@ import { localSignin } from "./local-signin";
 import { localReach } from "./local-reach";
 import { pairing } from "./pairing";
 import { consumeRateLimit, rateLimited, rateLimitClientKey } from "../middleware/ratelimit";
+import { CHANGE_PASSWORD_FAILURES, CHANGE_PASSWORD_WINDOW_MS, changePasswordKeys } from "../auth/password-budget";
 import type { Context } from "hono";
 
 export const auth = new Hono();
@@ -160,12 +161,7 @@ auth.put("/profile", async (c) => {
 // OTHER device token of the account is revoked ONLY when the change is made from a
 // device (the calling device is kept); a change made with a browser session revokes no
 // device (one door, review C1 — it must not be able to reopen first-device sign-in).
-export const CHANGE_PASSWORD_FAILURES = { account: 5, client: 10 } as const;
-const CHANGE_PASSWORD_WINDOW_MS = 10 * 60_000;
-export const changePasswordKeys = (email: string, client: string) => ({
-  account: `auth-change-password:acct:${norm(email)}`,
-  client: `auth-change-password:ip:${client}`,
-});
+export { CHANGE_PASSWORD_FAILURES, changePasswordKeys } from "../auth/password-budget";
 auth.post("/change-password", async (c) => {
   const who = accountIdentity(c);
   if (!who) return c.json({ error: "unauthorized" }, 401);

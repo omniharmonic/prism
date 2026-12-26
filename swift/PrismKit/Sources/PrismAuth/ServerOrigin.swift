@@ -107,6 +107,21 @@ public struct ServerOrigin: Sendable, Hashable, CustomStringConvertible {
         self.port = port
     }
 
+    /// What a person typed: an address without a scheme gets `https://`, a loopback one `http://`.
+    /// Every rule of ``init(_:)`` still applies. Saved addresses go through `init(_:)`.
+    public init(typed input: String) throws {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains("://"), !text.hasPrefix("//") else {
+            try self.init(text)
+            return
+        }
+        let host = text.prefix { $0 != "/" }.lowercased()
+        let loopback = ["localhost", "127.0.0.1", "[::1]"].contains { host == $0 || host.hasPrefix($0 + ":") }
+        // One word is not an address: say so rather than look for a machine of that name.
+        guard loopback || host.contains(".") || host.hasPrefix("[") else { throw ServerOriginError.notAURL }
+        try self.init((loopback ? "http://" : "https://") + text)
+    }
+
     private static func parsePort(_ s: Substring) throws -> Int {
         guard !s.isEmpty, s.count <= 5, s.allSatisfy({ $0.isASCII && $0.isNumber }), let p = Int(s), (1...65535).contains(p) else {
             throw ServerOriginError.invalidHost

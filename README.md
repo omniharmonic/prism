@@ -44,21 +44,44 @@ Prism's in-app setup checklist ticks off what's done.
 
 ## Get started
 
-You need **Claude Code** and git. The host bundle brings its own Node.js.
+**1. Start with the Prism Server.** On a Mac with Apple silicon and macOS 14 or newer, open
+Terminal and paste:
 
-1. **Download** the [Mac app](https://github.com/omniharmonic/prism/releases/latest) (`Prism-Client_*.dmg`)
-   and the [host bundle](https://github.com/omniharmonic/prism/releases/tag/prism-host-v0.9.6)
-   (`prism-host-*-darwin-arm64.tar.gz` and `SHA256SUMS`).
-2. **Get the setup skills and unpack the bundle beside them:**
+```bash
+curl -fsSL https://prism.pub/install.sh | bash
+```
 
-   ```bash
-   git clone https://github.com/omniharmonic/prism.git
-   cd prism
-   tar xzf ~/Downloads/prism-host-0.9.6-darwin-arm64.tar.gz
-   ```
+It downloads the newest host bundle, checks its signature, unpacks it into `~/Prism` with the
+setup skills beside it, and starts the setup. It never uses `sudo`. To look first: add
+` -s -- --dry-run`, or read [the script](site/install.sh); its first lines say what is checked and what is not.
 
-   To check the download first: `cd ~/Downloads && shasum -a 256 -c SHA256SUMS --ignore-missing`.
-3. **Let the agent set it up:** run `claude` in that folder and ask it to *"set up Prism"*.
+**2. Finish the setup, in one of two equal ways.** Answer its questions in Terminal: your email
+address, whether to install Parachute (which keeps your notes), a password for it, and signing in.
+Or let [Claude Code](https://claude.com/claude-code) walk you through it:
+
+```bash
+cd ~/Prism && claude "set up Prism"
+```
+
+You can stop anywhere; paste the first line again to go on.
+
+**3. Add the apps you want, in any order.** [Download page](https://prism.pub/download/)
+
+| App | Needs |
+|---|---|
+| Prism, the workspace ([Mac](https://github.com/omniharmonic/prism/releases/latest), [iPhone and iPad](https://testflight.apple.com/join/nY74zHwC), or any browser) | a Prism Server |
+| Comms, all your conversations ([iPhone](https://testflight.apple.com/join/vVw4K48q)) | a Prism Server with messaging turned on |
+| Omni, your personal agent ([iPhone and iPad](https://testflight.apple.com/join/BXNUvYJd)) | a Prism Server, a Hermes agent you run, and an AI model |
+| Minutes, meeting notes ([Mac](https://github.com/omniharmonic/minutes-releases/releases/latest), [iPhone](https://testflight.apple.com/join/jWJ68SJV)) | nothing |
+
+`prism status`, and the setup checklist in the app, show what each app still needs.
+
+**By hand:** download `prism-host-*-darwin-arm64.tar.gz` and `SHA256SUMS` from the newest
+*Prism host* [release](https://github.com/omniharmonic/prism/releases), then
+`shasum -a 256 -c SHA256SUMS`, `tar xzf` it, and run
+`./prism-host-*/bin/prism setup --owner-email you@example.com`.
+
+### What the setup does
 
 The `prism-setup` skill runs `prism setup`, one resumable command: the vault, the server's
 secrets, the vault's tag schemas, starting the server under launchd, your first sign-in, the
@@ -68,8 +91,15 @@ a [Parachute](https://parachute.computer) vault; the agent installs Parachute wi
 permission when the setup asks for it. The details are in
 [`docs/host-bundle.md`](docs/host-bundle.md) and [`docs/onboarding.md`](docs/onboarding.md).
 
-Updates are signed: `prism update` verifies the release's minisign signature and checksum,
-keeps a backup, and rolls back if the new version does not come up healthy.
+**Updating:** paste the same install line again. It asks first, checks the release's signature and
+checksum, keeps a backup, and goes back if the new version does not come up healthy. In versions
+after 0.9.6, `prism update` does the same (`prism update --check` only looks).
+
+### Feedback
+
+Something broken, unclear or missing? Open an issue: [Prism](https://github.com/omniharmonic/prism/issues)
+(the server and the setup too), [Comms](https://github.com/omniharmonic/comms-oss/issues),
+[Omni](https://github.com/omniharmonic/omni-oss/issues). Security problems: see [SECURITY.md](SECURITY.md).
 
 ## For developers
 

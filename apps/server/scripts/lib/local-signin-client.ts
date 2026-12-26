@@ -140,9 +140,16 @@ export interface LocalSetupStep {
   detail?: string;
 }
 
+/** One line per app (Prism, Comms, Omni, Minutes): the server's `ecosystem` summary (setup-status.ts). */
+export interface LocalSetupApp {
+  app: string;
+  ready: boolean;
+  detail?: string;
+}
+
 /**
  * POST /auth/local/setup on `base` (loopback) with the host key: the server's setup checklist
- * (`{ready, steps}`), the same answer the app shows. A server that predates the route answers
+ * (`{ready, steps, ecosystem}`), the same answer the app shows. A server that predates the route answers
  * `{ok: false, status: 404}`.
  */
 export async function requestSetupStatus(
@@ -150,7 +157,7 @@ export async function requestSetupStatus(
   base: string,
   key: string,
   timeoutMs = 5000,
-): Promise<{ ok: true; ready: boolean; steps: LocalSetupStep[] } | { ok: false; status?: number; error?: string }> {
+): Promise<{ ok: true; ready: boolean; steps: LocalSetupStep[]; ecosystem: LocalSetupApp[] } | { ok: false; status?: number; error?: string }> {
   let r: { status: number; json(): Promise<unknown> };
   try {
     r = await fetchFn(`${base.replace(/\/+$/, "")}/auth/local/setup`, {
@@ -172,7 +179,10 @@ export async function requestSetupStatus(
     const steps = (b.steps as unknown[]).filter(
       (s): s is LocalSetupStep => !!s && typeof s === "object" && typeof (s as LocalSetupStep).id === "string" && typeof (s as LocalSetupStep).done === "boolean",
     );
-    return { ok: true, ready: b.ready === true, steps };
+    const ecosystem = (Array.isArray(b.ecosystem) ? (b.ecosystem as unknown[]) : []).filter(
+      (a): a is LocalSetupApp => !!a && typeof a === "object" && typeof (a as LocalSetupApp).app === "string" && typeof (a as LocalSetupApp).ready === "boolean",
+    );
+    return { ok: true, ready: b.ready === true, steps, ecosystem };
   }
   return { ok: false, status: r.status, error: typeof b.error === "string" ? b.error : undefined };
 }

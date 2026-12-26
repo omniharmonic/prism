@@ -13,25 +13,30 @@
  * is one sentence to say to the person) · `failed` (its `next` says what went wrong). A blocking
  * step that is not done stops the run; the person-facing steps after the server runs are all
  * reported in one go. Nothing a step reports is a secret: never a token, link or key.
+ *
+ * `detail` and `next` are written for the agent. A step that reads differently to the person
+ * themselves carries `human` as well: shown on a terminal, never part of --json. With a person at
+ * the terminal (`ctx.person`), a waiting step is asked about in place (guided.ts).
  */
 import { accessSync, constants, existsSync, readFileSync, rmdirSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { CliError, EXIT } from "./exit-codes";
 import { bool, int, str, type Parsed } from "./args";
-import { DIR_MODE, SECRET_FILE_MODE, type Layout } from "./paths";
+import { DIR_MODE, SECRET_FILE_MODE, defaultPrefix, type Layout } from "./paths";
 import { acquireRunLock, ensureDir, readTextOrNull, runLockState, writeFileAtomic } from "./fsutil";
 import { readBuildInfo, readState, writeState, type HostState } from "./state";
 import { setKeys, updateEnv } from "./hostenv";
 import { probe, serverBase } from "./health";
 import { runDoctor } from "./doctor";
-import { reachStatus } from "./reach";
+import { forReader, reachStatus } from "./reach";
+import { appsStatus, readChecklist, type Checklist } from "./apps";
+import { GUIDED_TITLES, guide, guidedEnd, type ForReader } from "./guided";
 import { cmdInstall, cmdStart, currentBundle, foreignParachuteUnits, openOwnerSignin, prefixOf, reachDeps, serverPort, startStockHubAgent, type Ctx, type Result } from "./commands";
 import { adminExists, chooseParachuteHome, tightenParachuteModes, vaultExists, STOCK_HUB_ORIGIN, STOCK_VAULT_URL } from "./parachute-stock";
 import { waitForParachute } from "./supervisor";
 import { mintAdminToken, mintIntoEnv, parachuteCallEnv, revokeWithParachute, tokenStatus, installToken, DEFAULT_TOKEN_TTL_S, ROTATE_WITHIN_DAYS } from "./token";
 import { RUN_STEPS, RUN_STEP_IDS, type RunStepDef } from "../../../apps/server/src/setup-steps";
 import { parseEnv } from "../../../apps/server/scripts/lib/env-file";
-import { hostKeyFileFor, readHostKey, requestSetupStatus, type LocalSetupStep, type SigninFetch } from "../../../apps/server/scripts/lib/local-signin-client";
 import { loadCanonicalSchemas, seedTagSchemas, type SeedOptions, type SeedResult, type TagSchemaEntry } from "../../../apps/server/scripts/lib/seed-tag-schemas";
 import { parseCliJson, runParachute } from "../../../apps/server/src/parachute-cli";
 
@@ -57,9 +62,11 @@ export interface StepOutcome {
   commands?: SuggestedCommand[];
   /** The exit code a failed step ends the run with. */
   code?: number;
+  /** `detail` / `next` for the person themselves. Not in the event, so never in --json. */
+  human?: ForReader;
 }
 
-export interface StepEvent extends StepOutcome {
+export interface StepEvent extends Omit<StepOutcome, "human"> {
   event: "step";
   id: string;
   title: string;
@@ -85,11 +92,23 @@ export interface RunSummary {
   next: string | null;
 }
 
+function withoutHuman(out: StepOutcome): Omit<StepOutcome, "human"> {
+  const { human: _human, ...rest } = out;
+  return rest;
+}
+
 export async function runSteps<C>(
   defs: readonly RunStepDef[],
   impls: Record<string, StepImpl<C>>,
   rc: C,
-  o: { from?: string; dryRun: boolean; emit?: (e: StepEvent) => void },
+  o: {
+    from?: string;
+    dryRun: boolean;
+    emit?: (e: StepEvent, human?: ForReader) => void;
+    begin?: (def: RunStepDef) => void;
+    /** Deals with a step that waits for the person; true = look at the step again. */
+    help?: (out: StepOutcome) => Promise<boolean>;
+  },
 ): Promise<RunSummary> {
   let start = 0;
   if (o.from !== undefined) {
@@ -102,16 +121,23 @@ export async function runSteps<C>(
   for (const def of defs.slice(start)) {
     const impl = impls[def.id];
     let out: StepOutcome;
+    o.begin?.(def);
     try {
-      out = impl ? await impl(rc) : { state: "failed", detail: `no implementation for step ${def.id}`, code: EXIT.ERROR };
+      const look = async (): Promise<StepOutcome> => (impl ? impl(rc) : { state: "failed", detail: `no implementation for step ${def.id}`, code: EXIT.ERROR });
+      out = await look();
+      while (o.help && out.state === "needs-person" && (await o.help(out))) {
+        const before = out.changed ?? [];
+        out = await look();
+        out.changed = [...new Set([...before, ...(out.changed ?? [])])];
+      }
     } catch (e) {
       const ce = e instanceof CliError ? e : null;
       out = { state: "failed", detail: (e as Error).message, next: (e as Error).message, code: ce?.code ?? EXIT.ERROR };
     }
-    const ev: StepEvent = { event: "step", id: def.id, title: def.title, blocking: def.blocking, skill: def.skill, ...out, changed: out.changed ?? [] };
+    const ev: StepEvent = { event: "step", id: def.id, title: def.title, blocking: def.blocking, skill: def.skill, ...withoutHuman(out), changed: out.changed ?? [] };
     if (ev.state !== "failed") delete ev.code;
     steps.push(ev);
-    o.emit?.(ev);
+    o.emit?.(ev, out.human);
     if (ev.state === "failed") {
       if (code === EXIT.OK) code = out.code ?? EXIT.ERROR;
       if (!o.dryRun) {
@@ -148,6 +174,7 @@ export const STOCK_PARACHUTE = { hub: "0.7.19", vault: "0.7.9" } as const;
 /** Where the Mac client is published (`PRISM_CLIENT_DOWNLOAD_URL` overrides; owner decision). */
 export const DEFAULT_CLIENT_DOWNLOAD_URL = "https://github.com/omniharmonic/prism/releases/latest";
 export const CLIENT_APP_NAME = "Prism Client.app";
+const ISSUES_URL = "https://github.com/omniharmonic/prism/issues";
 
 export interface SetupDeps {
   seed(opts: SeedOptions): Promise<SeedResult>;
@@ -180,6 +207,15 @@ export interface SetupRc {
   dryRun: boolean;
   /** `.env` changed during this run and the server has not been restarted since. */
   envChanged: boolean;
+  /** The sign-in page this run opened: looking at the step again does not open another. */
+  signin?: StepOutcome;
+}
+
+/** This CLI as a command to paste: the installed one, else the bundle this runs from. */
+function command(rc: Pick<SetupRc, "ctx" | "layout">, words: string): string {
+  const own = join(rc.layout.prefix, "bin", "prism");
+  const prefix = rc.layout.prefix === defaultPrefix(rc.ctx.home) ? "" : ` --prefix "${rc.layout.prefix}"`;
+  return `"${existsSync(own) ? own : join(rc.ctx.bundleRoot, "bin", "prism")}" ${words}${prefix}`;
 }
 
 const installed = (rc: SetupRc): HostState | null => {
@@ -201,16 +237,7 @@ async function serverLive(rc: SetupRc) {
 }
 
 /** The server's checklist, through the host key (`POST /auth/local/setup`). */
-async function checklist(rc: SetupRc): Promise<{ ok: true; steps: LocalSetupStep[] } | { ok: false; why: string }> {
-  const text = envText(rc);
-  const keyFile = hostKeyFileFor(text ? parseEnv(text) : {}, rc.layout.config);
-  if (!keyFile) return { ok: false, why: "this server keeps no host key" };
-  const key = readHostKey(keyFile);
-  if ("problem" in key) return { ok: false, why: key.problem };
-  const r = await requestSetupStatus(rc.ctx.fetch as unknown as SigninFetch, serverBase(serverPort(rc.layout)), key.key);
-  if (r.ok) return { ok: true, steps: r.steps };
-  return { ok: false, why: r.status === 404 ? "this server is older than `prism setup` (no /auth/local/setup)" : r.status ? `the server answered HTTP ${r.status}` : "the server does not answer" };
-}
+const checklist = (rc: SetupRc): Promise<Checklist> => readChecklist(rc.ctx, rc.layout, serverPort(rc.layout));
 
 function parsedFor(command: string, rc: SetupRc, flags: Record<string, string | boolean>): Parsed {
   return { command, positional: [], flags: { prefix: rc.layout.prefix, ...flags } };
@@ -274,6 +301,11 @@ function stockMissing(url: string): StepOutcome {
     detail: `no Parachute here: no \`parachute\` / \`parachute-vault\` command and nothing answers at ${url}`,
     next: "Parachute (the vault Prism keeps your notes in) is not installed. Ask the person whether you may install it (bun and Parachute, the pinned versions); with their yes run the two install commands, then run prism setup --from vault. Prism then runs Parachute itself under its own launchd agent; do not run `parachute init` (it would install Parachute's own launchd unit).",
     commands: stockParachuteCommands(),
+    human: {
+      ask: "install-parachute",
+      detail: "Parachute is not installed on this Mac",
+      next: "Prism keeps your notes in Parachute, a separate program that runs on this Mac. These two commands install it (bun, which runs it, and Parachute), without sudo:",
+    },
   };
 }
 
@@ -316,7 +348,8 @@ async function ensureStock(rc: SetupRc, state: HostState, o: { hub: string; vaul
       ...(needAdmin ? ["the person creates Parachute's admin (auth set-password, in Terminal)"] : []),
       ...(state.launchd ? ["load Prism's hub agent (parachute serve, loopback, ports 1939/1940)"] : []),
     ];
-    return { state: "skipped", detail: `dry run: would ${plan.join("; ")}` };
+    const detail = `dry run: would ${plan.join("; ")}`;
+    return { state: "skipped", detail, human: { detail: detail.replace("the person creates Parachute's admin", "have you create Parachute's admin") } };
   }
 
   const changed: string[] = [];
@@ -352,13 +385,18 @@ async function ensureStock(rc: SetupRc, state: HostState, o: { hub: string; vaul
       detail: `stock Parachute at ${where}; no admin account yet`,
       next: "Parachute needs an admin account before Prism starts it. The person runs the command below in Terminal: it asks for a password twice (they type it there, never in this conversation), then asks to confirm creating the admin \"owner\" (they answer y). Then run prism setup --from vault.",
       commands: [setPasswordCommand(o.hub, home)],
+      human: {
+        ask: "admin-password",
+        detail: "Parachute is installed; it has no admin password yet",
+        next: 'Parachute needs an admin password of its own. This command asks for a new one twice, then whether to create the admin "owner" (answer y):',
+      },
     };
   }
 
   const ready = () => waitForParachute("stock", { hub: STOCK_HUB_ORIGIN, vault: o.url }, { fetch: rc.ctx.fetch, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: () => Date.now() }, { embeddedMs: 0, externalMs: 0 });
   if (!state.launchd) {
     if ((await ready()).ready) return { state: "done", changed, detail: `stock Parachute answers (hub ${STOCK_HUB_ORIGIN}, vault ${o.url}); PARACHUTE_HOME ${where}` };
-    return { state: "needs-person", changed, next: "This install runs without launchd: start Parachute with `prism run hub --foreground` in a Terminal (keep it open), then run prism setup --from vault." };
+    return { state: "needs-person", changed, next: "This install runs without launchd: start Parachute with `prism run hub --foreground` in a Terminal (keep it open), then run prism setup --from vault.", human: { next: `This install starts nothing by itself. Start Parachute in another Terminal window, and keep that window open: ${command(rc, "run hub --foreground")}` } };
   }
   if ((await ready()).ready) return { state: "done", changed, detail: `stock Parachute runs under Prism's hub agent (hub ${STOCK_HUB_ORIGIN}, vault ${o.url}); PARACHUTE_HOME ${where}` };
   try {
@@ -396,6 +434,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
       return {
         state: "needs-person",
         next: "Ask the person which email address their owner account should use (it is their sign-in name, not a secret), then run prism setup --owner-email <email> --from install.",
+        human: { ask: "owner-email", next: "Your email address is needed: it is your sign-in name on your own server, and it is not sent to us. Add it to the command: --owner-email you@example.com" },
       };
     }
     const flags: Record<string, string | boolean> = { "owner-email": email, "no-start": true, "no-signin": true, "skip-checks": true };
@@ -457,6 +496,9 @@ const steps: Record<string, StepImpl<SetupRc>> = {
           detail: `Prism's hub agent and Parachute's own launchd unit (${theirLabels}) are both installed`,
           next: `Two Parachute hubs would fight over port 1939: Prism runs one (stock mode) and Parachute's own unit ${theirLabels} is installed too. Ask the person which to keep. To keep Prism's, the person removes Parachute's unit (launchctl bootout gui/${rc.ctx.uid}/${theirs[0]!.label}, then moves its plist out of ~/Library/LaunchAgents); then run prism setup --from vault.`,
           commands: theirs.map((u) => ({ who: "person" as const, run: `launchctl bootout gui/${rc.ctx.uid}/${u.label}` })),
+          human: {
+            next: `Two Parachutes are set up on this Mac, and both want port 1939: the one Prism runs, and Parachute's own (${theirLabels}). Prism does not choose for you. If you are not sure which one has your notes, change nothing and ask: ${ISSUES_URL}. To keep the one Prism runs, move ${theirs.map((u) => `${u.label}.plist`).join(" and ")} out of the folder ~/Library/LaunchAgents, after this command:`,
+          },
         };
       }
       if (!hub || !vaultBin) return stockMissing(url);
@@ -475,6 +517,11 @@ const steps: Record<string, StepImpl<SetupRc>> = {
             ? `Parachute's own launchd unit is installed but its vault does not answer at ${url}. The person restarts it (launchctl kickstart -k gui/${rc.ctx.uid}/${theirs[0]!.label}) or looks at Parachute's log; then run prism setup --from vault.`
             : `A Parachute hub answers on port 1939 but its vault does not answer at ${url}; Prism will not start a second hub. The person starts or stops that Parachute; then run prism setup --from vault.`,
           ...(theirs.length ? { commands: [{ who: "person" as const, run: `launchctl kickstart -k gui/${rc.ctx.uid}/${theirs[0]!.label}` }] } : {}),
+          human: {
+            next: theirs.length
+              ? `Parachute is already set up on this Mac by itself (${theirLabels}), and Prism uses that one. But it does not answer at ${url}. This restarts it:`
+              : `A Parachute that Prism did not start is running on this Mac (port 1939), but its vault does not answer at ${url}. Prism does not start a second one: restart that Parachute, or stop it.`,
+          },
         };
       }
       return recordBins(rc, env, { hub, vaultBin, flagBin, url, note: who });
@@ -487,6 +534,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
         state: "needs-person",
         detail: `Parachute is installed (${hub}) but its vault does not answer at ${url}`,
         next: `Parachute is installed but nothing answers at ${url}. Prism runs stock Parachute itself only at the default address (${STOCK_VAULT_URL}); start the Parachute at ${url} (or set PARACHUTE_URL back to the default), then run prism setup --from vault.`,
+        human: { next: `Parachute is installed, but nothing answers at ${url}, the address this Prism is told to use. Start the Parachute there.` },
       };
     }
     return ensureStock(rc, state, { hub, vaultBin, vaultName, url });
@@ -568,7 +616,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     const version = readBuildInfo(currentBundle(rc.layout)).version;
     if (!state.launchd) {
       if (pr.live) return { state: "done", detail: `running (not under launchd), version ${pr.version ?? "?"}`, ...(rc.envChanged ? { next: "The .env changed: restart the server (prism run server) so it reads it." } : {}) };
-      return { state: "needs-person", next: "This install runs without launchd: start the server with `prism run server --foreground` in a Terminal, then run prism setup --from server." };
+      return { state: "needs-person", next: "This install runs without launchd: start the server with `prism run server --foreground` in a Terminal, then run prism setup --from server.", human: { next: `This install starts nothing by itself. Start the server in another Terminal window, and keep that window open: ${command(rc, "run server --foreground")}` } };
     }
     if (pr.live && pr.version === version && !rc.envChanged) return { state: "done", detail: `running, version ${version}${pr.vault === false ? " (it cannot reach the vault)" : ""}` };
     if (rc.dryRun) return { state: "skipped", detail: `dry run: would ${pr.live ? "restart" : "start"} the server` };
@@ -584,21 +632,28 @@ const steps: Record<string, StepImpl<SetupRc>> = {
 
   async owner(rc) {
     if (!installed(rc)) return NOT_YET;
-    if (!(await serverLive(rc)).live) return rc.dryRun ? { state: "skipped", detail: "dry run: after the server starts" } : { state: "needs-person", next: "The server is not running, so the owner cannot sign in yet: run prism setup --from server." };
+    if (!(await serverLive(rc)).live) return rc.dryRun ? { state: "skipped", detail: "dry run: after the server starts" } : { state: "needs-person", next: "The server is not running, so the owner cannot sign in yet: run prism setup --from server.", human: { next: "The server is not running, so you cannot sign in yet." } };
     const cl = await checklist(rc);
     const step = cl.ok ? cl.steps.find((s) => s.id === "owner") : undefined;
     if (step?.done) return { state: "done", detail: "the owner has a password" };
-    if (rc.dryRun || bool(rc.p, "no-signin")) return { state: "needs-person", ...(cl.ok ? {} : { detail: `checklist not readable: ${cl.why}` }), next: "The owner signs in on this Mac with `prism signin` and sets a password; then run prism setup --from owner." };
+    if (rc.dryRun || bool(rc.p, "no-signin")) return { state: "needs-person", ...(cl.ok ? {} : { detail: `checklist not readable: ${cl.why}` }), next: "The owner signs in on this Mac with `prism signin` and sets a password; then run prism setup --from owner.", human: { next: `Sign in on this Mac and choose a password: ${command(rc, "signin")}` } };
+    if (rc.signin) return rc.signin;
     const opened = await openOwnerSignin(rc.ctx, rc.layout);
     if (opened.ok) {
-      return {
+      return (rc.signin = {
         state: "needs-person",
         detail: `a one-time sign-in link was opened in the browser (valid until ${opened.expiresAt})`,
         changed: ["signin-link-opened"],
         next: "A one-time sign-in link just opened in the browser on this Mac. Ask the person to sign in there and set a password; then run prism setup --from owner.",
-      };
+        human: { ask: "sign-in", detail: "a sign-in page was opened in your browser", next: "A sign-in page just opened in your browser. Sign in there and choose a password.\nThe page works once, on this Mac only, for 10 minutes." },
+      });
     }
-    return { state: "needs-person", detail: opened.message, next: `Ask the person to run \`prism signin\` on this Mac and set a password (${opened.message}); then run prism setup --from owner.` };
+    return (rc.signin = {
+      state: "needs-person",
+      detail: opened.message,
+      next: `Ask the person to run \`prism signin\` on this Mac and set a password (${opened.message}); then run prism setup --from owner.`,
+      human: { ask: "sign-in", next: `The sign-in page could not be opened (${opened.message}). In another Terminal window, run ${command(rc, "signin")} and choose a password.` },
+    });
   },
 
   async "mac-client"(rc) {
@@ -607,7 +662,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     const at = dirs.map((d) => join(d, CLIENT_APP_NAME)).find((p) => existsSync(p));
     if (at) return { state: "done", detail: `${at} is installed; sign in there to ${appOrigin(rc)}` };
     const url = rc.ctx.env.PRISM_CLIENT_DOWNLOAD_URL || DEFAULT_CLIENT_DOWNLOAD_URL;
-    return { state: "needs-person", next: `Prism Client (the Mac app) is not installed: the person downloads it from ${url}, moves it to Applications, opens it and enters this server's address, ${appOrigin(rc)}.` };
+    return { state: "needs-person", next: `Prism Client (the Mac app) is not installed: the person downloads it from ${url}, moves it to Applications, opens it and enters this server's address, ${appOrigin(rc)}.`, human: { next: `Prism for Mac is not installed. Download it from ${url}, move it to Applications, open it and enter your server's address, ${appOrigin(rc)}.` } };
   },
 
   async device(rc) {
@@ -619,6 +674,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
       state: "needs-person",
       ...(step?.detail ? { detail: step.detail } : {}),
       next: "To add a phone: the person installs Prism on it, then follows the device step of the checklist (Workspace settings → Server on this Mac), which shows how to pair it. A phone needs the https address from the reachable step.",
+      human: { next: "To add a phone, install Prism on it, then follow the device step of the checklist on this Mac (Workspace settings → Server). The phone needs an https address for your server first." },
     };
   },
 
@@ -630,7 +686,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     if (step?.done) return { state: "done", detail: `reachable at ${appOrigin(rc)}` };
     const r = await reachStatus(reachDeps(rc.ctx, rc.layout, state), { dryRun: true, yes: false, port: serverPort(rc.layout) });
     const next = typeof r.next === "string" ? r.next : step?.detail ?? "Run prism reach status to see what is missing.";
-    return { state: "needs-person", ...(step?.detail ? { detail: step.detail } : {}), next };
+    return { state: "needs-person", ...(step?.detail ? { detail: step.detail } : {}), next, human: { next: forReader(next) } };
   },
 
   async integrations(rc) {
@@ -638,7 +694,8 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     const cl = (await serverLive(rc)).live ? await checklist(rc) : null;
     const connected = cl?.ok ? cl.steps.filter((s) => (s.id.startsWith("integration:") || s.id === "email") && s.done).map((s) => s.id) : [];
     const next = "Optional: ask the person whether to connect mail, calendar, messages or meeting transcripts; each is entered in the app (Workspace settings → Server → Connections), never in this chat.";
-    return connected.length ? { state: "done", detail: `connected: ${connected.join(", ")}`, next } : { state: "skipped", detail: "none connected (optional)", next };
+    const human = { next: "Optional: connect mail, calendar, messages or meeting transcripts in Prism, under Workspace settings → Server → Connections." };
+    return connected.length ? { state: "done", detail: `connected: ${connected.join(", ")}`, next, human } : { state: "skipped", detail: "none connected (optional)", next, human };
   },
 
   // Optional apps: the checklist decides; nothing here changes anything.
@@ -650,9 +707,9 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     if (!comms) return { state: "skipped", detail: "this server does not report Comms" };
     if (steps.every((s) => s.done || s.id === "integration:bluebubbles")) return { state: "done", detail: "Comms is on and the Comms app is signed in" };
     const next = "Optional: ask the person whether they want Comms (every conversation in one app). If yes, follow the prism-setup-comms skill; switches are set with `prism config set`, and any SEND switch only after the person says yes to it.";
-    if (/Comms is off/.test(comms.detail ?? "")) return { state: "skipped", detail: "Comms is off (optional)", next };
+    if (/Comms is off/.test(comms.detail ?? "")) return { state: "skipped", detail: "Comms is off (optional)", next, human: { next: `Optional: Comms shows every conversation in one app. This turns messaging on: ${command(rc, "config set COMMS_ENABLED=true")}` } };
     const open = steps.filter((s) => !s.done && s.id !== "integration:bluebubbles");
-    return { state: "needs-person", detail: open.map((s) => s.detail ?? s.id).join(" "), next };
+    return { state: "needs-person", detail: open.map((s) => s.detail ?? s.id).join(" "), next, human: { next: "Comms is optional. To go on with it, follow the Comms part of the checklist in Prism (Workspace settings → Server)." } };
   },
 
   async minutes(rc) {
@@ -661,7 +718,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     const step = cl?.ok ? cl.steps.find((s) => s.id === "minutes") : undefined;
     if (!step) return { state: "skipped", detail: "this server does not report Minutes" };
     if (step.done) return { state: "done", detail: "a meeting from Minutes is in the vault" };
-    return { state: "skipped", detail: "no meeting from Minutes yet (optional)", next: "Optional: if the person records meetings, they install Minutes, connect it to this vault in Minutes' settings and export a meeting (prism-setup-integrations, Minutes)." };
+    return { state: "skipped", detail: "no meeting from Minutes yet (optional)", next: "Optional: if the person records meetings, they install Minutes, connect it to this vault in Minutes' settings and export a meeting (prism-setup-integrations, Minutes).", human: { next: "Optional: if you record meetings, install Minutes, connect it to this vault in its settings and export a meeting." } };
   },
 };
 
@@ -677,7 +734,6 @@ export async function runVaultStep(ctx: Ctx, p: Parsed, layout: Layout): Promise
   return steps.vault!({ ctx, p, layout, deps: realSetupDeps, dryRun: false, envChanged: false });
 }
 
-/** `prism setup [--from STEP] [--owner-email E] [--no-signin] [--dry-run] [--json]`. */
 /**
  * `prism setup [--from STEP] [--owner-email E] [--no-signin] [--dry-run] [--json]`.
  *
@@ -685,10 +741,15 @@ export async function runVaultStep(ctx: Ctx, p: Parsed, layout: Layout): Promise
  * command}) is taken first. Held by a live process → refused, exit 4, the holder in `detail.lock`.
  * Left by a process that is gone → taken over (`lock.tookOver`). Released when the run ends, and
  * on process exit. A dry run takes no lock and reports where it stands (`lock.state`).
+ *
+ * Without --json the result also has `human`: how it ended, for the person (main.ts prints it).
  */
 export async function cmdSetup(ctx: Ctx, p: Parsed, deps: SetupDeps = realSetupDeps): Promise<Result> {
   const layout = prefixOf(ctx, p);
-  const rc: SetupRc = { ctx, p, layout, deps, dryRun: bool(p, "dry-run"), envChanged: false };
+  // A copy: the guided setup adds the email address it asked for.
+  const rc: SetupRc = { ctx, p: { ...p, flags: { ...p.flags } }, layout, deps, dryRun: bool(p, "dry-run"), envChanged: false };
+  const json = bool(p, "json");
+  const person = json || rc.dryRun ? undefined : ctx.person;
   let lock: Record<string, unknown>;
   let release = () => {};
   if (rc.dryRun) {
@@ -712,10 +773,58 @@ export async function cmdSetup(ctx: Ctx, p: Parsed, deps: SetupDeps = realSetupD
       if (madePrefix) rmdirQuiet(layout.prefix);
     };
   }
+  const humans = new Map<string, ForReader | undefined>();
+  const emit = (e: StepEvent, human?: ForReader) => {
+    humans.set(e.id, human);
+    if (!person) ctx.progress?.(e as unknown as Record<string, unknown>, human);
+    // The guided run shows what is done; what still waits is said once, at the end.
+    else if (e.state === "failed") person.say(`✗ ${GUIDED_TITLES[e.id] ?? e.title}: no`);
+    else if (e.state === "done" && GUIDED_TITLES[e.id]) person.say(`✓ ${GUIDED_TITLES[e.id]}`);
+  };
+  const interruptible = person?.atInterrupt?.(`Stopped. Nothing is lost: this goes on where it stopped.\n\n  ${command(rc, "setup")}`);
   try {
-    const summary = await runSteps(RUN_STEPS, steps, rc, { from: str(p, "from"), dryRun: rc.dryRun, emit: ctx.progress ? (e) => ctx.progress!(e as unknown as Record<string, unknown>) : undefined });
-    return { ...summary, prefix: layout.prefix, stepIds: RUN_STEP_IDS, lock };
+    const summary = await runSteps(RUN_STEPS, steps, rc, {
+      from: str(p, "from"),
+      dryRun: rc.dryRun,
+      emit,
+      ...(person
+        ? {
+            begin: (def: RunStepDef) => {
+              if (def.id === "install" && !installed(rc) && str(rc.p, "owner-email")) person.say("Installing Prism. This can take a minute.");
+              if (def.id === "server") person.say("Starting your server. This can take a minute.");
+            },
+            help: guide({ person, versions: STOCK_PARACHUTE, setEmail: (email) => void (rc.p.flags["owner-email"] = email), newSignin: () => void delete rc.signin }),
+          }
+        : {}),
+    });
+    // Where the person stands with each app; nothing before there is an install to ask.
+    const apps = !rc.dryRun && installed(rc) ? { apps: await appsStatus(ctx, layout, serverPort(layout)) } : {};
+    const result = { ...summary, ...apps, prefix: layout.prefix, stepIds: RUN_STEP_IDS, lock };
+    if (json) return result;
+    const at = summary.steps.find((s) => s.next !== undefined && s.next === summary.next);
+    const stop = summary.steps.find((s) => s.id === summary.stoppedAt);
+    const owner = summary.steps.find((s) => s.id === "owner" && s.state === "needs-person");
+    return {
+      ...result,
+      human: {
+        next: (at && humans.get(at.id)?.next) ?? summary.next,
+        resume: summary.resumeFrom ? command(rc, `setup --from ${summary.resumeFrom}`) : null,
+        ...(person
+          ? {
+              guided: guidedEnd({
+                stopped: stop ? { title: stop.title, failed: stop.state === "failed", human: humans.get(stop.id), next: stop.next, commands: stop.commands } : null,
+                ...(owner ? { owner: { human: humans.get("owner"), next: owner.next } } : {}),
+                apps: apps.apps,
+                address: appOrigin(rc),
+                macClientUrl: ctx.env.PRISM_CLIENT_DOWNLOAD_URL,
+                command: (words) => command(rc, words),
+              }),
+            }
+          : {}),
+      },
+    };
   } finally {
+    interruptible?.();
     release();
   }
 }

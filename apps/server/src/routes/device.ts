@@ -32,6 +32,9 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { config } from "../config";
 import { cookieSecure } from "../auth/origin";
+import { checkPassword } from "../auth/password";
+import { CHANGE_PASSWORD_FAILURES, CHANGE_PASSWORD_WINDOW_MS, changePasswordKeys } from "../auth/password-budget";
+import { consumeRateLimit, rateLimited, rateLimitClientKey } from "../middleware/ratelimit";
 import { readSession } from "../auth/session";
 import {
   AUTH_CODE_TTL_MS,
@@ -64,6 +67,7 @@ import {
   getDeviceAuthRequest,
   getDeviceToken,
   getDeviceTokenByHash,
+  getUser,
   insertDeviceAuthCode,
   insertDeviceAuthRequest,
   listLiveDeviceTokens,
@@ -71,6 +75,7 @@ import {
   type DeviceAuthRequestRow,
 } from "../db";
 import { clearConfirmation, confirmationAvailable, confirmationState, matchCodeFor, needsDeviceConfirmation, otherPendingSignIn, requestConfirmation, requestHints } from "../auth/device-confirm";
+
 
 export const deviceAuth = new Hono();
 
@@ -93,7 +98,9 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 .card{max-width:420px;width:100%;background:#1a1d23;border:1px solid #2a2d35;border-radius:14px;padding:28px}
 h1{font-size:20px;margin:0 0 10px}p{font-size:14px;line-height:1.5;margin:8px 0}.muted{color:#9a9aa2;font-size:12.5px}
 .row{display:flex;gap:10px;margin-top:20px}button{flex:1;padding:11px 14px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:1px solid #3a3d45;background:transparent;color:inherit}
-button.primary{background:#6366f1;border-color:#6366f1;color:#fff}code{word-break:break-all;font-size:12px}
+label{display:block;font-size:13px;font-weight:600;margin:18px 0 6px}input[type=password]{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:8px;font-size:16px;border:1px solid #8a8a92;background:transparent;color:inherit}
+.default{position:absolute;left:-9999px;width:1px;height:1px}.problem{color:#ff8078}@media (prefers-color-scheme: light){.problem{color:#b3261e}}
+button.primary{background:#2a62c4;border-color:#2a62c4;color:#fff}code{word-break:break-all;font-size:12px}
 </style></head><body><main class="card">${body}</main></body></html>`,
     status,
   );
@@ -147,7 +154,10 @@ function sessionIdOf(c: Context): string | null {
   return getCookie(c, "prism_session") ?? null;
 }
 
-function consentPage(c: Context, req: DeviceAuthRequestRow, email: string, sessionId: string) {
+/** Must the password be typed again to approve? See auth/device-confirm.ts `confirmationAvailable`. */
+const asksPassword = (email: string): boolean => needsDeviceConfirmation(email) && !confirmationAvailable(email) && !!getUser(email)?.password_hash;
+
+function consentPage(c: Context, req: DeviceAuthRequestRow, email: string, sessionId: string, problem?: string) {
   const csrf = consentCsrf(req.id, sessionId);
   // The label is CLIENT-CHOSEN — present it as a claim, never as fact. The
   // redirect target is the server-validated part, so show it prominently.
@@ -165,9 +175,16 @@ function consentPage(c: Context, req: DeviceAuthRequestRow, email: string, sessi
   } catch {
     /* keep raw */
   }
+  const password = asksPassword(email)
+    ? // Names the account for a password manager; the server never reads it.
+      `<input class="default" type="text" name="username" autocomplete="username" value="${esc(email)}" readonly tabindex="-1" aria-hidden="true">` +
+      `<label for="password">Your Prism password</label>` +
+      `<input id="password" name="password" type="password" autocomplete="current-password"${problem ? ` aria-invalid="true" aria-describedby="problem"` : ""}>` +
+      (problem ? `<p id="problem" class="problem" role="alert">${esc(problem)}</p>` : "")
+    : "";
   return page(
     c,
-    200,
+    problem ? 403 : 200,
     "Sign in Prism",
     `<h1>Allow an app to sign in as you?</h1>` +
       `<p>An app calling itself “${esc(req.label ?? defaultLabelFor(req.client_id))}” wants to sign in to Prism as <strong>${esc(email)}</strong>. ` +
@@ -177,6 +194,9 @@ function consentPage(c: Context, req: DeviceAuthRequestRow, email: string, sessi
       `You can revoke this device anytime in Settings → Account.</p>` +
       `<form method="post" action="/auth/device/approve">` +
       `<input type="hidden" name="req" value="${esc(req.id)}"><input type="hidden" name="csrf" value="${esc(csrf)}">` +
+      password +
+      // Return in the password field presses the form's first submit button: make that Approve.
+      (password ? `<button class="default" type="submit" name="decision" value="approve" tabindex="-1" aria-hidden="true"></button>` : "") +
       `<div class="row"><button type="submit" name="decision" value="deny">Deny</button>` +
       `<button class="primary" type="submit" name="decision" value="approve">Approve</button></div></form>`,
   );
@@ -304,14 +324,33 @@ deviceAuth.post("/device/approve", async (c) => {
       clearReqCookie(c);
       return errorPage(c, 400, "This sign-in request is about to expire. Start again from the app.");
     }
-    // With Omni off there is no device to approve from: refuse rather than fall back to a
-    // session's consent (review round 3, probe F). Bootstrap rules still apply.
-    if (!confirmationAvailable()) {
+    // No Omni app on this account to approve from: the account password, typed again, or a refusal. Never a
+    // session's consent alone (review round 3, probe F). Bootstrap rules still apply.
+    if (!confirmationAvailable(s.email)) {
+      const hash = getUser(s.email)?.password_hash;
+      if (!hash) {
+        deleteDeviceAuthRequest(req.id);
+        clearReqCookie(c);
+        return page(c, 403, "Set a password first",
+          `<h1>Set a password first</h1><p>You already use Prism on another device, so adding one more takes your password, and your account has none yet. ` +
+          `Set one in Prism in your browser, under Settings → Account. Then start again from the app.</p>`);
+      }
+      // The same budget as a password change: a lifted session must not be able to guess.
+      const keys = changePasswordKeys(s.email, rateLimitClientKey(c));
+      const spent = Math.max(rateLimited(keys.account, CHANGE_PASSWORD_FAILURES.account) ?? 0, rateLimited(keys.client, CHANGE_PASSWORD_FAILURES.client) ?? 0);
+      if (spent > 0) return consentPage(c, req, s.email, sid, "Too many wrong passwords. Wait 10 minutes, then try again.");
+      if (!f.password) return consentPage(c, req, s.email, sid, "Type your password to approve.");
+      if (!(await checkPassword(f.password, hash))) {
+        consumeRateLimit(keys.account, CHANGE_PASSWORD_FAILURES.account, CHANGE_PASSWORD_WINDOW_MS);
+        consumeRateLimit(keys.client, CHANGE_PASSWORD_FAILURES.client, CHANGE_PASSWORD_WINDOW_MS);
+        return consentPage(c, req, s.email, sid, "That password is not right.");
+      }
+      // The check takes a moment: the request must still be there (one approval, one code).
+      if (!getDeviceAuthRequest(req.id)) return errorPage(c, 400, "This sign-in request expired or was already used.");
       deleteDeviceAuthRequest(req.id);
       clearReqCookie(c);
-      return page(c, 403, "Approve from a device",
-        `<h1>This sign-in needs approval from a device you already use</h1><p>New devices are approved in the Omni app, which is switched off on this server. ` +
-        `Sign in from a device you already use, or ask the server's operator.</p>`);
+      setDoneCookie(c, "approved");
+      return mintCodeAndRedirect(c, req, s.email);
     }
     // One at a time (review I1): a second request would look just like the owner's own.
     if (otherPendingSignIn(req.id)) {

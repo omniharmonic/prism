@@ -32,9 +32,11 @@ export function layoutKeys(layout: Layout): Array<[string, string]> {
   ];
 }
 
+export const isEmail = (s: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
 /** The `.env` body of a fresh install. */
 export function freshEnv(layout: Layout, input: EnvInputs): string {
-  if (!input.ownerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.ownerEmail)) throw new Error("a valid --owner-email is required for a new install");
+  if (!input.ownerEmail || !isEmail(input.ownerEmail)) throw new Error("a valid --owner-email is required for a new install");
   const port = input.port ?? DEFAULT_PORT;
   const appOrigin = input.appOrigin ?? `http://localhost:${port}`;
   const s = generatedSecrets();

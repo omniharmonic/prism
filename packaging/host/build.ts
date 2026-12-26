@@ -230,6 +230,11 @@ copyFileSync(join(here, "bin/prism"), join(stage, "bin/prism"));
 chmodSync(join(stage, "bin/prism"), 0o755);
 cpSync(join(here, "launchd"), join(stage, "share/launchd"), { recursive: true });
 cpSync(join(here, "parachute"), join(stage, "parachute"), { recursive: true });
+// The setup skills Claude Code reads, so site/install.sh gets them from the signed bundle.
+const skillsDir = join(repo, ".claude", "skills");
+const skills = readdirSync(skillsDir).filter((d) => /^prism-setup(-|$)/.test(d) && existsSync(join(skillsDir, d, "SKILL.md")));
+if (!skills.includes("prism-setup")) throw new Error("no .claude/skills/prism-setup to put in the bundle");
+for (const d of skills) cpSync(join(skillsDir, d), join(stage, "share/skills", d), { recursive: true });
 // The release public key `prism update` verifies SHA256SUMS.minisig against (cli/commands.ts
 // releaseKeyPath). Absent until the owner commits it: such a build refuses unsigned updates
 // unless `--allow-unsigned` (development builds).

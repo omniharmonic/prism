@@ -25,9 +25,9 @@ const TOKEN = "ab".repeat(32);
  * Inject the host hook as the iOS shell does (ORIGIN = "", the live origin in a <head> meta)
  * over a scripted IPC. `window.ipc.on[cmd]` answers a command; unanswered ones resolve null.
  */
-async function installIosShell(page: Page, serverOrigin: string) {
+async function installIosShell(page: Page, serverOrigin: string, platform = "ios") {
   await page.addInitScript(
-    ({ source, serverOrigin }) => {
+    ({ source, serverOrigin, platform }) => {
       if (window.top !== window) return;
       const w = window as any;
       w.ipc = { calls: [] as Call[], on: {} as Record<string, (args: any) => unknown> };
@@ -49,9 +49,9 @@ async function installIosShell(page: Page, serverOrigin: string) {
       const put = () => document.head.appendChild(meta);
       if (document.head) put();
       else new MutationObserver((_, o) => { if (document.head) { put(); o.disconnect(); } }).observe(document, { childList: true, subtree: true });
-      new Function(source.replace("__PRISM_ORIGIN__", JSON.stringify("")).replace("__PRISM_PLATFORM__", JSON.stringify("ios")))();
+      new Function(source.replace("__PRISM_ORIGIN__", JSON.stringify("")).replace("__PRISM_PLATFORM__", JSON.stringify(platform)))();
     },
-    { source: HOST_JS, serverOrigin },
+    { source: HOST_JS, serverOrigin, platform },
   );
 }
 const calls = (page: Page, cmd?: string) => page.evaluate((cmd) => ((window as any).ipc.calls as Call[]).filter((c) => !cmd || c.cmd === cmd), cmd);
@@ -478,6 +478,46 @@ test("iOS embeds: before a server is configured the hook advertises no player (t
 // ── QR pairing (pairing.rs): the shell tells the page what to show, nothing more ─
 
 const pairView = (page: Page, view: unknown) => page.evaluate((v) => (window as any).__PRISM_SHELL__.pairing(v), view);
+
+test("iOS setup: someone without a server is told where to get one, and only the shell opens the link", async ({ page }) => {
+  await setup(page);
+  await answer(page, "open_external", `return Promise.resolve(true);`);
+  await openSetup(page);
+  await page.getByRole("link", { name: "How to set one up" }).click();
+  await expect.poll(() => calls(page, "open_external")).toEqual([{ cmd: "open_external", args: { url: "https://prism.pub/download/" } }]);
+  await expect(page.getByRole("heading", { name: "Enter your server" })).toBeVisible();
+  // The phone is never the Mac the server runs on.
+  await expect(page.getByRole("button", { name: "My server runs on this Mac" })).toHaveCount(0);
+});
+
+test("setup: this computer's own address without a scheme is http, everything else https", async ({ page }) => {
+  await setup(page);
+  await answer(page, "set_server_origin", `return Promise.reject("Couldn't reach it.");`);
+  await openSetup(page);
+  const cases = [
+    ["localhost:8787", "http://localhost:8787"],
+    ["127.0.0.1:8787/", "http://127.0.0.1:8787/"],
+    ["localhost.example.com", "https://localhost.example.com"],
+  ];
+  for (const [typed] of cases) {
+    await field(page).fill(typed!);
+    await go(page).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+  }
+  expect((await calls(page, "set_server_origin")).map((c) => c.args.origin)).toEqual(cases.map(([, sent]) => sent));
+});
+
+test("Mac setup: the field is ready to type in, and one click fills in a server running on this Mac", async ({ page }) => {
+  await installIosShell(page, "", "macos");
+  await answer(page, "set_server_origin", `return Promise.resolve("http://localhost:8787");`);
+  await openSetup(page);
+  await expect(field(page)).toBeFocused();
+  await page.getByRole("button", { name: "My server runs on this Mac" }).click();
+  await expect(field(page)).toHaveValue("http://localhost:8787");
+  expect(await calls(page, "set_server_origin")).toEqual([]); // filling in is not connecting
+  await go(page).click();
+  await expect.poll(async () => (await calls(page, "set_server_origin")).map((c) => c.args.origin)).toEqual(["http://localhost:8787"]);
+});
 
 test("iOS setup: the first-run screen points at pairing", async ({ page }) => {
   await setup(page);

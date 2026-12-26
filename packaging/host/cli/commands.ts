@@ -3,10 +3,11 @@
  * prints it as one JSON object) and exits with `result.code`. Every effect on the machine
  * goes through `Ctx`, so tests run the commands against a scratch prefix with fakes.
  */
-import { copyFileSync, constants as fsConstants, cpSync, createReadStream, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, constants as fsConstants, cpSync, createReadStream, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { CliError, EXIT, type ExitCode } from "./exit-codes";
 import { bool, int, str, type Parsed } from "./args";
 import { DIR_MODE, PLIST_MODE, SECRET_FILE_MODE, defaultPrefix, launchAgentsDir, layoutFor, prefixProblem, privateDirs, versionDir, type Layout } from "./paths";
@@ -19,10 +20,13 @@ import { ExitWatch, probe, serverBase, waitHealthy, type Fetch } from "./health"
 import { runDoctor, type MachineProbes } from "./doctor";
 import { runBackup, databasesToBackUp, type OpenSqlite } from "./backup";
 import { parsePublicKey, verifyMinisign } from "./minisign";
-import { runUpdate, nextDataVersion, type StagedBundle, type UpdateDeps } from "./update";
+import { runUpdate, nextDataVersion, type StagedBundle, type UpdateDeps, type UpdateResult } from "./update";
 import { runParachutePlaceholder, runServer } from "./supervisor";
-import { versionGate } from "./semver";
+import { compareVersions, versionGate } from "./semver";
+import { curlDownload, downloadHost, findNewestHost, type Download } from "./releases";
 import { hostKeyFileFor, readHostKey, requestLocalLink, requestReachRecord, PRINTED_LINK_WARNING, type SigninFetch } from "../../../apps/server/scripts/lib/local-signin-client";
+import type { Person } from "./guided";
+import { appsStatus } from "./apps";
 import { reachOff, reachOn, reachStatus, type ReachDeps } from "./reach";
 import { chooseParachuteHome, detectParachuteUnits, runStockHub, stockVaultMessage, type ForeignUnit } from "./parachute-stock";
 import { parseEnv } from "../../../apps/server/scripts/lib/env-file";
@@ -50,9 +54,14 @@ export interface Ctx {
   /**
    * Progress of a long command (`prism setup`): one event per step as it finishes. With `--json`
    * main.ts writes each as one JSON line on stdout before the final object; otherwise one line on
-   * stderr. Absent = nothing is reported until the end.
+   * stderr, in `human`'s words where there are any (they are never part of --json). Absent =
+   * nothing is reported until the end.
    */
-  progress?(event: Record<string, unknown>): void;
+  progress?(event: Record<string, unknown>, human?: { detail?: string; next?: string }): void;
+  /** The person at the terminal, for `prism setup` (guided.ts). Absent = nothing is ever asked. */
+  person?: Person;
+  /** How `prism update` without a file fetches a release (absent = macOS's curl, HTTPS only). */
+  download?: Download;
 }
 
 export interface Result {
@@ -443,6 +452,7 @@ export async function cmdStatus(ctx: Ctx, p: Parsed): Promise<Result> {
     agents,
     server: { port: facts.port, live: pr.live, vault: pr.vault, version: pr.version },
     config: { envFile: layout.envFile, vaultTokenSet: facts.vaultTokenSet, ownerEmailSet: facts.ownerEmailSet },
+    apps: await appsStatus(ctx, layout, facts.port),
   };
 }
 
@@ -769,7 +779,8 @@ export function realUpdateDeps(ctx: Ctx, layout: Layout, state: HostState, p: Pa
 
 export async function cmdUpdate(ctx: Ctx, p: Parsed, deps?: UpdateDeps): Promise<Result> {
   const tarball = p.positional[0];
-  if (!tarball) throw new CliError(EXIT.USAGE, "usage: prism update <prism-host-…tar.gz> [--sums SHA256SUMS] [--sig SHA256SUMS.minisig] [--force] [--dry-run] [--allow-unsigned]");
+  if (!tarball) return updateToNewest(ctx, p, deps);
+  if (bool(p, "check")) throw new CliError(EXIT.USAGE, "--check looks for a newer published version; it takes no file");
   const layout = prefixOf(ctx, p);
   const state = requireInstalled(layout);
   const dryRun = bool(p, "dry-run");
@@ -779,6 +790,52 @@ export async function cmdUpdate(ctx: Ctx, p: Parsed, deps?: UpdateDeps): Promise
     return { ...r };
   } finally {
     release();
+  }
+}
+
+/**
+ * `prism update` without a file: the newest published host, downloaded to a folder of its own and
+ * handed to the same update as any file. Nothing here can loosen that update: the flags that skip
+ * a check belong to a file the person chose.
+ */
+async function updateToNewest(ctx: Ctx, p: Parsed, deps?: UpdateDeps): Promise<Result> {
+  const fileOnly = ["force", "allow-unsigned", "sums", "sig", "sha256"].filter((f) => bool(p, f) || str(p, f) !== undefined);
+  if (fileOnly.length) throw new CliError(EXIT.USAGE, `--${fileOnly[0]} needs a file: prism update <prism-host-…tar.gz> --${fileOnly[0]}. Without a file, prism update installs the newest published version, always checked.`);
+  const installed = requireInstalled(prefixOf(ctx, p)).current!;
+  const download = ctx.download ?? curlDownload;
+  const dir = mkdtempSync(join(tmpdir(), "prism-update-"));
+  try {
+    const newest = await findNewestHost(download, dir);
+    const c = compareVersions(newest, installed);
+    if (c <= 0) {
+      const message = c === 0 ? `Prism ${installed} is the newest version.` : `Prism ${installed} is newer than the newest published version (${newest}). Nothing to update.`;
+      return { code: EXIT.OK, status: "unchanged", from: installed, to: newest, message };
+    }
+    if (bool(p, "check")) return { code: EXIT.OK, status: "available", from: installed, to: newest, message: `Prism ${newest} is out; this Mac has ${installed}. To update: prism update` };
+    ctx.log(`Downloading Prism ${newest} (about 80 MB); this Mac has ${installed}`);
+    const file = await downloadHost(download, newest, dir);
+    const r = await cmdUpdate(ctx, { ...p, positional: [file] }, deps);
+    return { ...r, message: updateMessage(r as unknown as UpdateResult) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function updateMessage(r: UpdateResult): string {
+  const backup = r.backup ? `\nBackup from before the update: ${r.backup}` : "";
+  switch (r.status) {
+    case "updated":
+      return `Prism is updated: ${r.from} to ${r.to}.${backup}`;
+    case "swapped_unmanaged":
+      return `Prism ${r.to} is in place of ${r.from}. Restart the server yourself: prism run server${backup}`;
+    case "dry_run":
+      return `Dry run: Prism ${r.to} was downloaded and checked; nothing was changed.`;
+    case "rolled_back":
+      return `Prism ${r.to} did not start properly, so this Mac is back on ${r.from}, which is running.\nWhy: ${r.reason}${backup}`;
+    case "rollback_failed":
+      return `Prism ${r.to} did not start properly, and neither did ${r.from} after going back. See: prism logs\nWhy: ${r.reason}${backup}`;
+    default:
+      return `Prism was not updated; this Mac still has ${r.from}.\nWhy: ${r.reason}`;
   }
 }
 

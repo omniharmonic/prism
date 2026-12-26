@@ -12,14 +12,18 @@
  * could ever sign in a first device). Revoking devices with a browser session is refused
  * (routes/device.ts), so a stolen session cannot empty the account to reopen bootstrap.
  *
+ * Without an Omni app nothing can approve: then the account password is asked for again
+ * (`confirmationAvailable`), so that a second app can be signed in on a server without Omni.
+ *
  * Exception: a demo server that can send nothing (`demoSignIn`).
  *
- * Applies to the server owner's account while Omni is enabled (the approval queue is the
- * owner's; other accounts have no Omni device to confirm from).
+ * Applies to the server owner's account (the approval queue is the owner's; other accounts have
+ * no Omni device to confirm from).
  */
 import { createHmac } from "node:crypto";
 import { config } from "../config";
-import { deviceBootstrapOpen, type DeviceAuthRequestRow } from "../db";
+import { deviceBootstrapOpen, everHadDevice, type DeviceAuthRequestRow } from "../db";
+import { OMNI_CLIENT_ID } from "./device";
 import { createApproval, expireApprovals, getApproval } from "../omni/approvals";
 import { omniConfig } from "../omni/config";
 import { publishNotice, pushOmni } from "../omni/bus";
@@ -52,8 +56,15 @@ export function demoSignIn(): boolean {
     config.actionsEmailEnabled || config.actionsCalendarEnabled || config.actionsMatrixEnabled;
   return !canAct;
 }
-/** Confirmation is only possible while Omni (the approval queue) is on. */
-export const confirmationAvailable = (): boolean => omniConfig.enabled();
+/**
+ * Is a device's approval the way in? Only the Omni app shows the request, so: Omni is on and its
+ * app has been signed in on this account (also when that device is gone now: then the cool-down
+ * above decides, nothing shorter). Otherwise (no Omni on this server, or the Omni app itself is
+ * what is being signed in for the first time) the account password, typed again, takes its place
+ * (routes/device.ts): a mail reader or a stolen session does not have it, and neither can replace
+ * one that exists (routes/auth.ts). An account without a password is refused.
+ */
+export const confirmationAvailable = (email: string): boolean => omniConfig.enabled() && everHadDevice(email, OMNI_CLIENT_ID);
 
 /**
  * The short code shown on BOTH the waiting page and the Omni card (review I1): the owner

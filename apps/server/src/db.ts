@@ -2129,6 +2129,10 @@ export function deviceBootstrapOpen(email: string): boolean {
   const ended = Math.max(r.ended ?? 0, h?.last_live_until ?? 0);
   return t - ended >= DEVICE_BOOTSTRAP_COOLDOWN_MS;
 }
+/** Was this app ever signed in on this account (live, revoked or expired)? */
+export function everHadDevice(email: string, clientId: string): boolean {
+  return !!db.prepare("SELECT 1 FROM device_tokens WHERE email = ? AND client_id = ? LIMIT 1").get(email, clientId);
+}
 /** Live (unrevoked, unexpired) devices — for one user, or every user when email is null. */
 export function listLiveDeviceTokens(email: string | null): DeviceTokenRow[] {
   const t = now();

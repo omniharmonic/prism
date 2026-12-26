@@ -771,6 +771,8 @@ test("install --no-launchd: 0700 dirs, 0600 .env, versioned app + current, idemp
     const st = await cmdStatus(ctx, parseArgs(["status", "--prefix", prefix], { bool: [], value: ["prefix"] }));
     assert.equal(st.code, EXIT.NOT_RUNNING);
     assert.equal((st.config as { vaultTokenSet: boolean }).vaultTokenSet, true);
+    assert.deepEqual((st.apps as Array<{ app: string; ready: boolean }>).map((x) => [x.app, x.ready]), [["prism", false], ["comms", false], ["omni", false], ["minutes", true]]);
+    assert.equal((st.apps as Array<{ says: string }>)[0]!.says, "not ready: the server has not started yet.");
 
     // uninstall: --delete-data needs --yes; plain uninstall keeps config + data
     const ua = (extra: string[]) => parseArgs(["uninstall", "--prefix", prefix, ...extra], { bool: ["delete-data", "yes", "dry-run"], value: ["prefix"] });

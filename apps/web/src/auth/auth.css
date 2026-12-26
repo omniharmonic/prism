@@ -35,6 +35,7 @@
 .auth-submit:active:not(:disabled) { background: var(--action-active); }
 .auth-submit:disabled { opacity: .5; cursor: default; }
 .auth-submit[aria-busy="true"] { opacity: .8; }
+.auth-note a { color: var(--action-bg); text-decoration: underline; text-underline-offset: 2px; }
 .auth-secondary {
   min-height: 44px; margin: -8px 0 -12px; border: 0; border-radius: var(--control-radius); background: none;
   color: var(--text-secondary); font-size: var(--text-sm); text-align: center; cursor: pointer;

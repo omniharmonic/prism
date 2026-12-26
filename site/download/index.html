@@ -52,42 +52,68 @@
       <div class="wrap hero-inner">
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span>Free and open source</span></p>
         <h1 id="hero-title"><span class="h1-line">Get the apps.</span></h1>
-        <p class="lede">Start with Prism Server on a Mac you own, then add the apps you want on your Mac and iPhone. App Store versions come later.</p>
+        <p class="lede">Start with a Prism Server on a Mac you own, then add the apps you want on your Mac and iPhone. App Store versions come later.</p>
       </div>
     </section>
-    <section class="section section-tight" aria-label="Downloads">
+    <section class="section section-tight start-section" id="server" aria-labelledby="server-title">
       <div class="wrap">
+        <div class="start reveal">
+          <p class="step-n">1 · Start here</p>
+          <h2 id="server-title">Prism Server</h2>
+          <p>The program that keeps your data, on your own Mac. Prism, Comms and Omni all connect to it. On the Mac that will run it, open <b>Terminal</b> and paste this:</p>
+          <pre tabindex="0" aria-label="Install command"><code>curl -fsSL https://prism.pub/install.sh | bash</code></pre>
+          <p class="needs"><b>Needs:</b> a Mac with Apple silicon and macOS 14 or newer.</p>
+          <p>It downloads the newest version, checks its signature, unpacks it into a <i>Prism</i> folder in your home folder and starts the setup. It never asks for your Mac's password.</p>
+          <p>Then there are two ways, and both do the same. <b>Answer the questions in Terminal:</b> your email address, whether to install <a href="https://parachute.computer">Parachute</a> (the program Prism keeps your notes in), a password for it, and signing in. <b>Or let <a href="https://claude.com/claude-code">Claude Code</a> walk you through it.</b> You can stop at any question: paste the line again to go on.</p>
+          <p><b>Updating:</b> paste the same command again. It asks first, makes a backup, and goes back to your version if the new one does not start.</p>
+          <details>
+            <summary>Prefer to do it by hand?</summary>
+            <ol>
+              <li>Read <a href="../install.sh">the script</a> first if you like: it is short. With <code>bash -s -- --dry-run</code> at the end it only says what it would do, and with <code>bash -s -- --no-setup</code> it downloads and checks, but starts nothing.</li>
+              <li>Or, on the <a href="https://github.com/omniharmonic/prism/releases">releases page</a>, open the newest <b>Prism host</b> and download <code>prism-host-…-darwin-arm64.tar.gz</code> and <code>SHA256SUMS</code>.</li>
+              <li>Check and unpack them in Terminal, then start the setup with your own email address:
+                <pre tabindex="0" aria-label="Commands to install by hand"><code>cd ~/Downloads
+shasum -a 256 -c SHA256SUMS
+tar xzf prism-host-*-darwin-arm64.tar.gz
+./prism-host-*/bin/prism setup --owner-email you@example.com</code></pre></li>
+            </ol>
+            <p>Every step is in the <a href="https://github.com/omniharmonic/prism/blob/main/docs/onboarding.md">setup guide</a>.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="section section-tight" id="apps" aria-labelledby="apps-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">2 · Add the apps you want</p>
+          <h2 id="apps-title" class="section-title">Install them in any order.</h2>
+          <p class="section-lede">An app that needs a server asks for its address and tells you if something is missing. On your server, the setup checklist (Workspace settings → Server) shows what each app still needs.</p>
+        </div>
         <div class="dl-wrap reveal">
           <table class="dl">
             <caption class="visually-hidden">Downloads for each app and platform</caption>
             <thead><tr><th scope="col">App</th><th scope="col">Mac</th><th scope="col">iPhone &amp; iPad</th><th scope="col">Web</th></tr></thead>
             <tbody>
-              <tr>
-                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-prism.png" alt="" width="96" height="96"><span>Prism Server<small>the host bundle: server + setup</small></span></span></th>
-                <td data-label="Mac"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/prism/releases">Host bundle</a><small>Apple silicon, macOS 14+. Start with the <a href="https://github.com/omniharmonic/prism/blob/main/docs/onboarding.md">setup guide</a>.</small></td>
-                <td data-label="iPhone &amp; iPad"><span class="none">—</span></td>
-                <td data-label="Web" class="none-row"><span class="none">—</span></td>
-              </tr>
-              <tr>
-                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-prism.png" alt="" width="96" height="96"><span><a href="../prism/">Prism</a><small>the workspace</small></span></span></th>
+              <tr id="prism">
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-prism.png" alt="" width="96" height="96"><span><a href="../prism/">Prism</a><small>the workspace</small></span></span><p class="needs"><b>Needs:</b> <a href="#server">a Prism Server</a>.</p></th>
                 <td data-label="Mac"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/prism/releases/latest">Download DMG</a><small>Apple silicon. Notarized, updates itself.</small></td>
-                <td data-label="iPhone &amp; iPad"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/nY74zHwC">Join the TestFlight beta</a><small>iPhone and iPad. Needs a Prism Server.</small></td>
+                <td data-label="iPhone &amp; iPad"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/nY74zHwC">Join the TestFlight beta</a><small>iPhone and iPad.</small></td>
                 <td data-label="Web"><span>Served by your Prism Server</span><small>Open it in any browser and install it as an app.</small></td>
               </tr>
-              <tr>
-                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-comms.png" alt="" width="96" height="96"><span><a href="../comms/">Comms</a><small>an omni-messenger</small></span></span></th>
+              <tr id="comms">
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-comms.png" alt="" width="96" height="96"><span><a href="../comms/">Comms</a><small>an omni-messenger</small></span></span><p class="needs"><b>Needs:</b> <a href="#server">a Prism Server</a> with <a href="https://github.com/omniharmonic/prism/blob/main/docs/onboarding.md#add-the-apps">messaging turned on</a>.</p></th>
                 <td data-label="Mac"><span class="pill pill-soon">Coming soon</span></td>
-                <td data-label="iPhone &amp; iPad"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/vVw4K48q">Join the TestFlight beta</a><small>iPhone. Needs a Prism Server with messaging switched on.</small></td>
+                <td data-label="iPhone &amp; iPad"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/vVw4K48q">Join the TestFlight beta</a><small>iPhone.</small></td>
                 <td data-label="Web" class="none-row"><span class="none">—</span></td>
               </tr>
-              <tr>
-                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-omni.png" alt="" width="96" height="96"><span><a href="../omni/">Omni</a><small>your personal agent</small></span></span></th>
+              <tr id="omni">
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-omni.png" alt="" width="96" height="96"><span><a href="../omni/">Omni</a><small>your personal agent</small></span></span><p class="needs"><b>Needs:</b> <a href="#server">a Prism Server</a>, a <a href="https://github.com/omniharmonic/omni-oss#set-up-the-agent">Hermes agent</a> and an AI model.</p></th>
                 <td data-label="Mac"><span class="pill pill-soon">Coming soon</span></td>
-                <td data-label="iPhone &amp; iPad"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/BXNUvYJd">Join the TestFlight beta</a><small>iPhone and iPad. Needs a Prism Server and your own Hermes agent.</small></td>
+                <td data-label="iPhone &amp; iPad"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/BXNUvYJd">Join the TestFlight beta</a><small>iPhone and iPad.</small></td>
                 <td data-label="Web" class="none-row"><span class="none">—</span></td>
               </tr>
-              <tr>
-                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-minutes.png" alt="" width="96" height="96"><span><a href="../minutes/">Minutes</a><small>meeting notes, on device</small></span></span></th>
+              <tr id="minutes">
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="../assets/img/app-minutes.png" alt="" width="96" height="96"><span><a href="../minutes/">Minutes</a><small>meeting notes, on device</small></span></span><p class="needs"><b>Needs:</b> nothing. It works on its own.</p></th>
                 <td data-label="Mac"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/minutes-releases/releases/latest">Download for Mac</a><small>Apple silicon, macOS 15+. Notarized, updates itself.</small></td>
                 <td data-label="iPhone &amp; iPad"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/jWJ68SJV">Join the TestFlight beta</a><small>iPhone. Free, needs Apple&rsquo;s TestFlight app.</small></td>
                 <td data-label="Web" class="none-row"><span class="none">—</span></td>
@@ -96,6 +122,7 @@
           </table>
         </div>
         <p class="footnote">TestFlight is Apple's beta app: install it from the App Store, then open a beta link on your iPhone. The Mac apps for Comms and Omni come later. Older Prism versions are on the <a href="https://github.com/omniharmonic/prism/releases">releases page</a>.</p>
+        <p class="footnote">Something doesn't work, or you have an idea? Open an issue: <a href="https://github.com/omniharmonic/prism/issues">Prism</a>, <a href="https://github.com/omniharmonic/comms-oss/issues">Comms</a>, <a href="https://github.com/omniharmonic/omni-oss/issues">Omni</a> or <a href="https://github.com/omniharmonic/minutes-releases/issues">Minutes</a>.</p>
       </div>
     </section>
   </main>

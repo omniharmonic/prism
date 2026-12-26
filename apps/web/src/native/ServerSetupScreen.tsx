@@ -16,12 +16,22 @@ import { AuthCard, AuthSubmit } from "../auth/AuthCard";
 import { useState, type FormEvent } from "react";
 import { isIosApp, serverSetupShell, shellError } from "./ios";
 
-/** What a person types → what the shell is asked to save (it validates again). */
+/** Where someone without a server starts. Opened by the shell, after its own confirmation. */
+const GET_SERVER_URL = "https://prism.pub/download/";
+/** Prism Server's address on the Mac it runs on, as `prism setup` installs it. */
+const THIS_MAC = "http://localhost:8787";
+
+/**
+ * What a person types → what the shell is asked to save (it validates again).
+ * An address without a scheme gets https — except this computer's own, which a
+ * Prism Server answers over plain http ("localhost:8787", as `prism setup` prints it).
+ */
 export function normalizeServerInput(raw: string): string {
   const t = raw.trim();
   if (!t) return t;
   // "prism.example.com" → https://prism.example.com ; keep an explicit scheme.
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
+  return `${/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/i.test(t) ? "http" : "https"}://${t}`;
 }
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -63,6 +73,7 @@ export function ServerSetupScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const setUp = serverSetupShell();
+  const onMac = !isIosApp();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -107,6 +118,7 @@ export function ServerSetupScreen() {
               if (error) setError(null);
             }}
             disabled={busy || !setUp}
+            autoFocus={onMac}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "server-setup-error" : undefined}
             className="auth-field"
@@ -123,12 +135,29 @@ export function ServerSetupScreen() {
         >
           {busy ? "Checking…" : "Continue"}
         </AuthSubmit>
+        {onMac && (
+          <button
+            type="button"
+            className="auth-secondary focus-ring"
+            disabled={busy || !setUp}
+            onClick={() => {
+              setValue(THIS_MAC);
+              setError(null);
+            }}
+          >
+            My server runs on this Mac
+          </button>
+        )}
         <p className="auth-note">
           Use the https:// address you open Prism with in a browser. The app talks only to this server.
         </p>
         {isIosApp() && <p className="auth-note" data-pair-hint="">
           Setting Prism up on your own computer? Choose “Pair a phone” in its setup checklist and scan the code with the Camera — no address or password to type.
         </p>}
+        <p className="auth-note" data-get-server="">
+          No server yet? Prism needs one, on a Mac you own.{" "}
+          <a href={GET_SERVER_URL} target="_blank" rel="noreferrer">How to set one up</a>
+        </p>
     </AuthCard>
   );
 }

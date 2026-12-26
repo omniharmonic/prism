@@ -16,7 +16,9 @@ agree to, and run it again from where it stopped.
 ## The loop
 
 1. Find the CLI. A host install has `~/Library/Application Support/Prism/Host/bin/prism`.
-   Before the install, use the unpacked bundle's `./prism-host-*/bin/prism`.
+   Before the install, use the unpacked bundle's `./prism-host-*/bin/prism` (the installer at
+   <https://prism.pub/install.sh> puts it in `~/Prism`, with these skills). No bundle here? Offer
+   to run that installer with `--no-setup` (`curl -fsSL https://prism.pub/install.sh | bash -s -- --no-setup`).
 2. Preview once: `prism setup --dry-run --json`. Nothing is written, spawned or opened.
 3. Run: `prism setup --json` (add `--owner-email <email>` when the install step asks for it).
 4. Read stdout: **one JSON line per step**, then one final object.
@@ -118,4 +120,6 @@ The step ids and checks are the same.
 ## Finished
 
 `prism setup --json` ends with `complete: true`, and the only `pending` steps are ones the person
-chose to leave. A second run reports every step `done` (or `skipped`) with nothing `changed`.
+chose to leave. Its `apps` (also in `prism status --json`) says for Prism, Comms, Omni and Minutes
+whether it is ready and the next step: tell the person in one line each, and turn on nothing they
+did not ask for. A second run reports every step `done` (or `skipped`) with nothing `changed`.

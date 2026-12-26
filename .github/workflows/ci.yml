@@ -2,7 +2,8 @@ name: CI
 
 # Lean CI (2026-11-27): this private repository's Actions minutes are billed, so CI runs once per
 # pull request update and once per merge to main — not on every branch push (which also doubled
-# every PR push). Docs-only changes skip CI; the site has its own Pages workflow.
+# every PR push). Docs-only changes skip CI; the site has its own Pages workflow
+# (but site/install.sh is a program with tests, so it does run CI).
 on:
   push:
     branches: [main]
@@ -10,13 +11,15 @@ on:
       - "docs/**"
       - "qa/**"
       - "**/*.md"
-      - "site/**"
+      - "site/**/*.html"
+      - "site/assets/**"
   pull_request:
     paths-ignore:
       - "docs/**"
       - "qa/**"
       - "**/*.md"
-      - "site/**"
+      - "site/**/*.html"
+      - "site/assets/**"
   workflow_dispatch:
 
 # Cancel superseded runs on the same ref.

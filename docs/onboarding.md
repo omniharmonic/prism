@@ -9,22 +9,51 @@ For the runtime architecture, see [`CLAUDE.md`](../CLAUDE.md) → *Prism Server 
 Sharing*. For publishing public Wikis see [`publishing.md`](./publishing.md); for
 Parachute-to-Parachute federation see [`federation.md`](./federation.md).
 
-There are two paths. **Have your agent do it** (a host install on a Mac) is the one for
-everyone; **By hand** (a checkout of this repository) is for developing Prism itself.
+There are two paths. **On a Mac** (a host install) is the one for everyone: answer the questions
+in Terminal, or have Claude Code do it with you. **By hand** (a checkout of this repository) is for
+developing Prism itself.
 
 ---
 
-## Have your agent do it (recommended)
+## On a Mac (recommended)
 
-Download the host bundle (`prism-host-<version>-darwin-arm64.tar.gz`), unpack it, and ask
-Claude Code (or another agent with this repository's skills) to "set up Prism". The
-`prism-setup` skill drives one command:
+On the Mac that will run the server (Apple silicon, macOS 14 or newer), in Terminal:
+
+```bash
+curl -fsSL https://prism.pub/install.sh | bash      # download, check, unpack to ~/Prism, start the setup
+```
+
+Then there are two equal ways. Both run the same steps, and you can change from one to the other.
+
+**Answer the questions in Terminal.** The setup asks for your email address (your sign-in name),
+says what Parachute is and asks before it installs it, lets Parachute ask you for its admin
+password (Prism never sees it), and opens a sign-in page where you choose your own password. At the
+end it lists the apps with their links. Stop at any question with Ctrl-C; to go on, paste the
+line again or run `prism setup`.
+
+**With Claude Code**, which explains each step and asks before it installs anything:
+
+```bash
+cd ~/Prism && claude "set up Prism"
+```
+
+[`install.sh`](../site/install.sh) takes the newest `prism-host-v*` release. It checks the
+bundle's SHA-256, that its Node.js carries the publisher's Apple signature, and that `SHA256SUMS`
+is signed by Prism's release key, before anything is unpacked into place. It never uses `sudo`,
+and over an older install it asks before it updates (see [Updating](#updating)). Options:
+`bash -s -- --dry-run`, `bash -s -- --no-setup`; `PRISM_DIR` and `PRISM_VERSION` choose the folder
+and the version. By hand, it is the same bundle from the
+[releases page](https://github.com/omniharmonic/prism/releases), unpacked with `tar xzf`.
+
+The `prism-setup` skill (in `~/Prism/.claude/skills`) drives one command:
 
 ```bash
 ./prism-host-*/bin/prism setup --dry-run --json     # what it would do; changes nothing
 ./prism-host-*/bin/prism setup --json               # do it
 prism setup --json --from <step>                    # resume after doing what a step asked
 ```
+
+Once installed, `prism` is `~/Library/Application Support/Prism/Host/bin/prism`.
 
 `prism setup` is one resumable run. Every step checks before it acts, so it is safe to stop at
 any point and to run again; a second run changes nothing. The steps, in order:
@@ -66,6 +95,33 @@ From step 8 on, the run reads the same checklist the app shows (Workspace settin
 under the same step ids, so the agent and the app always agree. Each step that needs you says
 exactly what to do; the agent asks you only there. Commands, the JSON events and exit codes:
 [`host-bundle.md` § Setup run](host-bundle.md#setup-run-prism-setup).
+
+### Updating
+
+Paste the same install line again. It asks "Update Prism X to Y now?", and after a yes downloads
+and checks the new version, backs up, switches, and goes back if the new version does not start.
+Without a terminal it changes nothing and prints the commands. In versions after 0.9.6,
+`prism update` does the same without the script, and `prism update --check` only looks.
+
+### Add the apps
+
+Install them in any order, before or after the server ([downloads](https://prism.pub/download/)).
+`prism setup` ends with what each one still needs, and `prism status` shows it again.
+
+| App | Needs | How |
+|---|---|---|
+| Prism | a Prism Server | enter the server's address and sign in |
+| Comms | a Prism Server with messaging turned on | `prism config set COMMS_ENABLED=true`, connect your messages, or ask Claude Code to "set up Comms" ([`prism-setup-comms`](../.claude/skills/prism-setup-comms/SKILL.md)) |
+| Omni | a Prism Server, a [Hermes](https://github.com/NousResearch/hermes-agent) agent on the same Mac, an AI model for it | ask Claude Code to "set up Omni" ([`prism-setup-omni`](../.claude/skills/prism-setup-omni/SKILL.md)) |
+| Minutes | nothing | optional: connect it to your vault in Minutes' settings |
+
+A phone also needs the https address from the `reachable` step.
+
+### Feedback
+
+Open an issue: [Prism](https://github.com/omniharmonic/prism/issues) (the server and setup too),
+[Comms](https://github.com/omniharmonic/comms-oss/issues),
+[Omni](https://github.com/omniharmonic/omni-oss/issues). Leave out private notes and passwords.
 
 ---
 

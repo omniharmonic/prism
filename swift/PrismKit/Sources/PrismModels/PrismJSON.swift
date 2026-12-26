@@ -19,7 +19,8 @@ public enum PrismJSON {
             var c = encoder.singleValueContainer()
             try c.encode(date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
         }
-        e.outputFormatting = [.withoutEscapingSlashes]
+        // Sorted: the same request twice is the same bytes (Swift's own key order varies per run).
+        e.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
         return e
     }
 

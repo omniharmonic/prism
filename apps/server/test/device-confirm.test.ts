@@ -57,7 +57,7 @@ function pkce() {
 }
 
 /** A magic-link-style browser session asks to sign in a new app and presses Approve. */
-async function consent(decision = "approve") {
+async function consent(decision = "approve", password?: string) {
   const { verifier, challenge } = pkce();
   const sid = makeSession(OWNER);
   const q = new URLSearchParams({ client_id: "prism-native", redirect_uri: REDIRECT, code_challenge_method: "S256", code_challenge: challenge, state: "st", label: "Evil Laptop" });
@@ -68,8 +68,8 @@ async function consent(decision = "approve") {
   const req = html.match(/name="req" value="([^"]+)"/)![1]!;
   const csrf = html.match(/name="csrf" value="([^"]+)"/)![1]!;
   const cookie = `${sessionCookie(sid)}; prism_device_req=${reqCookie}`;
-  const r = await app.request("/auth/device/approve", { method: "POST", headers: { ...FORM_H, cookie, ...tunnel() }, body: new URLSearchParams({ req, csrf, decision }).toString() });
-  return { r, cookie, verifier };
+  const r = await app.request("/auth/device/approve", { method: "POST", headers: { ...FORM_H, cookie, ...tunnel() }, body: new URLSearchParams({ req, csrf, decision, ...(password === undefined ? {} : { password }) }).toString() });
+  return { r, cookie, verifier, html, req, csrf };
 }
 const wait = (cookie: string) => app.request("/auth/device/wait", { headers: { cookie, ...tunnel() } });
 const pendingSignIns = async (dev: string) =>
@@ -248,6 +248,62 @@ test("with Omni off and a live device, a session's consent is refused (no fallba
   assert.equal((db.prepare("SELECT count(*) n FROM device_auth_codes").get() as { n: number }).n, 0);
 });
 
+const codes = () => (db.prepare("SELECT count(*) n FROM device_auth_codes").get() as { n: number }).n;
+
+test("no Omni app to approve from: the password, typed again, adds the next app; a session alone never does", async () => {
+  setAccount(OWNER, "Owner", hashPassword("the owners passphrase"));
+  // Omni off, and Omni on with nobody signed in to its app (it is what is being signed in).
+  for (const omni of [undefined, "true"]) {
+    if (omni) process.env.OMNI_ENABLED = omni;
+    else delete process.env.OMNI_ENABLED;
+    issueDeviceToken(OWNER, "phone", "prism-native");
+    const before = codes();
+    const none = await consent();
+    assert.match(none.html, /type="password"/, "the consent page asks for it");
+    assert.equal(none.r.status, 403);
+    assert.match(await none.r.text(), /Type your password to approve/);
+    const wrong = await consent("approve", "not the passphrase");
+    assert.equal(wrong.r.status, 403);
+    assert.match(await wrong.r.text(), /That password is not right/);
+    assert.equal(codes(), before, "nothing minted");
+    // The same request can be answered again after a slip.
+    const again = await app.request("/auth/device/approve", { method: "POST", headers: { ...FORM_H, cookie: wrong.cookie, ...tunnel() }, body: new URLSearchParams({ req: wrong.req, csrf: wrong.csrf, decision: "approve", password: "the owners passphrase" }).toString() });
+    assert.equal(again.status, 302);
+    assert.ok(new URL(again.headers.get("location")!).searchParams.get("code"));
+    assert.equal(codes(), before + 1);
+    assert.equal((await consent("deny")).r.status, 302, "denying takes no password");
+  }
+});
+
+test("a signed-in Omni app is never replaced by the password", async () => {
+  setAccount(OWNER, "Owner", hashPassword("the owners passphrase"));
+  issueDeviceToken(OWNER, "phone", "omni-native");
+  const { r, html } = await consent("approve", "the owners passphrase");
+  assert.doesNotMatch(html, /type="password"/);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /Approve this sign-in on a device you already use/);
+  assert.equal(codes(), 0);
+});
+
+test("wrong passwords share the password-change budget: spent, even the right one waits", async () => {
+  delete process.env.OMNI_ENABLED;
+  setAccount(OWNER, "Owner", hashPassword("the owners passphrase"));
+  issueDeviceToken(OWNER, "phone", "prism-native");
+  for (let i = 0; i < 5; i++) await consent("approve", `guess ${i}`);
+  const { r } = await consent("approve", "the owners passphrase");
+  assert.equal(r.status, 403);
+  assert.match(await r.text(), /Too many wrong passwords/);
+  assert.equal(codes(), 0);
+});
+
+test("an account without a password cannot add a device this way, and is told what to do", async () => {
+  delete process.env.OMNI_ENABLED;
+  issueDeviceToken(OWNER, "phone", "prism-native");
+  const { r } = await consent("approve", "anything at all");
+  assert.equal(r.status, 403);
+  assert.match(await r.text(), /Set a password first/);
+  assert.equal(codes(), 0);
+});
 
 // ── review round 4 ───────────────────────────────────────────────────────────
 

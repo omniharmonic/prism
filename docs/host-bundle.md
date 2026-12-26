@@ -87,6 +87,7 @@ prism-host-<version>-darwin-arm64/
 │   ├── packages/core/         @prism/core (TypeScript; the server imports it)
 │   └── node_modules/          production modules, pruned; @prism/core is a symlink
 ├── share/launchd/             server/hub/vault.plist.in + identity.json (the label prefix)
+├── share/skills/              the prism-setup* skills (install.sh puts them in ~/Prism/.claude/skills)
 ├── parachute/                 the Parachute payload slot — EMPTY in this bundle (README.md)
 ├── build-info.json            version, commit, build time, Node version + sha256, paths
 ├── LICENSE.md  NOTICE.md
@@ -233,12 +234,13 @@ runs). Every command is safe to run twice.
 | `prism install --owner-email E [--port N] [--app-origin URL] [--parachute external\|stock\|none\|embedded] [--parachute-url URL] [--parachute-vault NAME] [--parachute-hub-origin URL] [--parachute-token-file F] [--parachute-bin P] [--parachute-vault-bin P] [--parachute-home DIR] [--no-launchd] [--no-start] [--no-signin] [--skip-checks] [--force]` | Doctor → folders (0700) → copy this bundle to `app/<version>` → `current` → `bin/prism` → `.env` (0600) → `state.json` → plist → `launchctl bootout` + `bootstrap` → wait for health (when a vault token is set) → **`prism signin`** (opens the owner's one-time sign-in link in the browser; `--no-signin` skips it). The result carries `signin: {opened, expiresAt}` or `{next: "prism signin", why}` — never a link. `--no-launchd` writes no plist and runs no launchctl (tests, or running it yourself). Refuses a different version over an install (use `update`). **Over kept data** (a prefix with a `.env` but no `state.json`, i.e. after `prism uninstall`) and without an explicit `--parachute`, install first runs `prism setup`'s own `vault` step (the same code), so stock Parachute's hub agent comes back — or a Parachute that runs is reused — before the server starts; the result carries `parachute: {step: "vault", state, detail, changed, next?, commands?}`. Exit codes: **0** = running and the vault answers; **11** = running but the server cannot reach the vault (`next: "prism setup --from vault"`, with the vault step's own `next`/`commands` when it needs the person); **11** with `next: "prism logs --lines 50"` = the server did not become healthy. |
 | `prism signin [--print]` | Sign in as the owner without email: asks the running server (over loopback, proving host control with the host key the server wrote to `data/host-signin.key`) for a **one-time link** — single use, 10 minutes, `OWNER_EMAIL` only, usable only from this Mac — and opens it in the default browser (handed to `osascript` on stdin, never on a command line). Nothing secret is printed; `--json` gives `{opened, expiresAt}`. `--print` writes the link to stdout instead (headless Macs only; a warning on stderr: the link is a credential until used or expired). Exit 10 = server not running, 4 = refused / rate-limited / no host key. See [Owner sign-in](#owner-sign-in). |
 | `prism reach status\|tailscale\|funnel\|off [--yes]` | Make the server reachable from the person's phone with Tailscale, and check it. See [Reachability](#reachability-prism-reach). `status` changes nothing in Tailscale; `funnel` needs `--yes` (public internet); exit 4 carries a `next` step for the person (install / sign in to Tailscale, turn on HTTPS certificates) or a conflict on port 443 it will not overwrite. |
-| `prism status` | launchd state (pid, state, last exit), `/health?live=1`, `/health` (vault reachable), `/api/version`, versions, whether the vault token is set. |
+| `prism status` | launchd state (pid, state, last exit), `/health?live=1`, `/health` (vault reachable), `/api/version`, versions, whether the vault token is set, and `apps`: for Prism, Comms, Omni and Minutes whether it is ready, where it stands and the next step (`cli/apps.ts`: the server's checklist, plus whether a Hermes agent is on this Mac and answers). Reads only. |
 | `prism start` / `prism restart [--timeout S] [--no-wait]` | `bootstrap` if not loaded, else `kickstart` (`-k` for restart); then wait for health. |
 | `prism stop` | `launchctl bootout` of the agents (server first), **then waits until launchd no longer lists each one** (up to 30 s; the plist's ExitTimeOut is 20 s). `bootout` returns while a job is still stopping, so a `prism start` straight after used to find it "loaded", skip the bootstrap and leave nothing running (the demo server's `reset.sh` failed every time). They start again at the next login; `uninstall` removes them. |
 | `prism config get [KEY…]` / `prism config set KEY=VALUE… [--confirm-send] [--no-restart]` | The server switches an agent may change (`apps/server/src/host-config.ts`: Comms, BlueBubbles, ingest and send switches) — written into `.env` (0600, every other line kept), then a running server is restarted. Never a secret, the vault token or sign-in routing. **A send switch** (one that lets the server send to other people — the one door) is refused without `--confirm-send` (exit **9**, nothing changed); the setup skills pass it only after the owner said yes to that exact switch. Turning a switch off never needs it. |
 | `prism logs [--lines N] [--follow] [--file server\|launchd\|hub\|hub-launchd]` | Last N lines across the rotated files; `--follow` follows rotation. `hub` = stock Parachute's output (`logs/hub.log`). |
 | `prism backup [--label L] [--keep N] [--parachute-home DIR]` | Online SQLite backup (the `.backup` API, then made a single file and `integrity_check`ed) of `prism-server.db`, and — when Prism owns Parachute, or `--parachute-home` names it — `hub.db` and every `vault/data/*/vault.db` together; plus `.env`, `state.json`, `DATA_VERSION`, `vault.yaml`. Folder 0700, `MANIFEST.json` with sizes, SHA-256 and integrity. Retention (only after a verified backup): newest 5 (`--keep`), plus any label containing `keep` or `baseline`. |
+| `prism update [--check]` | The newest published host: looks at GitHub's releases (`prism-host-v*`, never a draft or pre-release), downloads the tarball, `SHA256SUMS` and its signature over HTTPS into a temporary folder, then does exactly what `prism update <tarball>` does. Already the newest, or newer than it → `unchanged` (0). `--check` only reports `available` or `unchanged` (0). It takes none of `--force`, `--allow-unsigned`, `--sums`, `--sig`, `--sha256` (2), so it never skips a check and never goes back to an older version. A lookup or download that fails → 1, nothing changed. **Not in 0.9.6 and older**: there, paste the install line again (`site/install.sh` offers the update) or pass a file. |
 | `prism update <tarball> [--sums FILE] [--sig FILE] [--force] [--timeout S] [--allow-unsigned]` | See [Update and rollback](#update-and-rollback). |
 | `prism uninstall [--delete-data --yes]` | `bootout` + remove the plists, `app/`, `bin/`, `state.json`. **Keeps `config/`, `data/`, `logs/`, `backups/`, `parachute/`.** To put it back: `prism install` from a bundle. `state.json` (which said "stock") is gone, so install runs setup's `vault` step itself and restores Prism's hub agent before the server (exit 0, vault reachable); if Parachute cannot be brought back (its CLI was removed, say), install ends **11** with `next: "prism setup --from vault"` and the step's own instructions. Then `prism setup` as usual for anything else. An older bundle than the data's `DATA_VERSION` is refused (6). `--delete-data` removes the whole prefix and needs `--yes`; a folder without the `.prism-host` marker is never removed. |
 | `prism run server\|hub\|vault [--foreground]` | What the launchd agents run. `--foreground`: output to the terminal, no log files. In stock mode `run hub` runs `parachute serve` (`--dry-run` prints the command and the file modes it would tighten) and `run vault` exits 0 (the hub runs the vault). |
@@ -307,6 +309,21 @@ crash leaves it stale, which the next run takes over. The result carries `lock: 
 removes it again if it wrote nothing else there. The lock is separate from `<prefix>/.lock`, which
 each changing command (`install`, `update`, `backup`, `reach`) takes for its own duration.
 
+**A person at the terminal (the guided run).** When stdin and stderr are terminals, and there is
+no `--json` or `--dry-run`, a waiting step is asked about in place and the run goes on by itself
+(`packaging/host/cli/guided.ts`): the owner's email (three tries); "Install it now? [y/N]" for
+Parachute, where a yes runs exactly the commands of the table above through `/bin/bash -o pipefail`;
+Parachute's own `auth set-password`, with the terminal as its input, so Prism never sees the
+password; and the sign-in page (Return looks again, `new` opens another page, `later` goes on). Two
+Parachutes, or one that is not Prism's and does not answer, are explained and left alone. The steps
+after `owner` are not asked about: the run ends with one summary and the apps' links. Ctrl-C at a
+question ends the run with exit 12 and the lock released; anywhere else with 130. Without a
+terminal nothing is ever asked.
+
+`detail` and `next` are the agent's words. Where the person's differ, the step carries them as
+`human`: shown on a terminal, never part of `--json` (`host-setup-golden.test.ts` holds every byte
+of that).
+
 States: `done` · `skipped` (a dry run, nothing to do, optional) · `needs-person` · `failed`. A
 blocking step that is not done stops the run (exit 12 for `needs-person`, the step's own code for
 `failed`); the non-blocking steps after the server runs are reported together and the run ends 0.
@@ -318,6 +335,8 @@ With `--json`, stdout carries **one JSON line per finished step**, then the fina
 {"event":"step","id":"vault","title":"…","blocking":true,"skill":"prism-setup-vault","state":"needs-person","detail":"…","next":"…","changed":[],"commands":[{"who":"agent-with-consent","run":"…"},{"who":"person","run":"…"}]}
 {"ok":false,"command":"setup","code":12,"dryRun":false,"steps":[…],"complete":false,"stoppedAt":"vault","resumeFrom":"vault","pending":["vault"],"next":"…","prefix":"…","stepIds":[…]}
 ```
+
+After an install, the final object also carries `apps`, the same summary as `prism status`.
 
 `next` is one sentence for the agent to say. `changed` names what the step changed (env key names,
 `started`, tag names) — never a value. No event carries a token, a link or a key.
@@ -580,7 +599,7 @@ the same boundary as `.env` and the database; a LAN client cannot (the socket mu
 
 ## Update and rollback
 
-`prism update <tarball>` (`packaging/host/cli/update.ts`):
+`prism update <tarball>`, and `prism update` once it has downloaded the newest release (`packaging/host/cli/update.ts`, `cli/releases.ts`):
 
 1. **Verify the signature, then the checksum.** `SHA256SUMS.minisig` (beside `SHA256SUMS`, or
    `--sig`) must verify against the release public key **shipped in the running bundle**
@@ -726,6 +745,13 @@ create --draft`, and the runner's timings.
 
 ## Tests
 
+- `apps/server/test/install-script.test.ts`: `site/install.sh` against a local release signed with
+  a test key (scratch HOME; stand-ins for `uname`, `sw_vers`, `codesign` on its PATH): newest
+  version, checksum, signature and publisher refusals, Intel, old macOS, no terminal,
+  updating an existing install (yes, no, already newest, never older, a failed or bad download,
+  a rollback), a terminal (`expect`), and the script cut off at many points.
+  `apps/server/test/host-update-newest.test.ts`: `prism update` without a file.
+  `apps/server/test/host-apps.test.ts`: what each app still needs, from the server's own checklist.
 - `apps/server/test/host-bundle.test.ts` (in `npm test`): plist generation (escaping, labels,
   no secret, `plutil -lint`), the version gate, every branch of the update/rollback state machine
   with injected effects, prefix and permission rules, the `.env` rules, the lock, backups (a real
@@ -752,6 +778,11 @@ create --draft`, and the runner's timings.
   only), end to end against the real app (serve → restart → hairpin check → a phone's request ticks
   the step → `off`); the route (loopback + host key only, origin must be APP_ORIGIN); the request
   classifier; the checklist step; password sign-in on the tailnet origin.
+- `apps/server/test/host-setup-golden.test.ts`: every line and exit code of `prism setup --json` in
+  21 situations, against a recording from before the guided run existed.
+- `apps/server/test/host-setup-guided.test.ts`: the guided run, each question and answer with a
+  stand-in person, then whole runs in a real terminal (`expect`) on a made-up Mac
+  (`setup-world.ts`): nothing real is installed, asked or started.
 - `apps/server/test/host-setup.test.ts`: the step runner as a state machine (order, blocking
   stop → exit 12, person steps reported together, failures, `--from`, dry run, idempotency); the
   shared step ids (the checklist emits exactly `CHECKLIST_STEP_IDS`, run steps reuse them, the
