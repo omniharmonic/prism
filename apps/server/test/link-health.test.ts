@@ -4,12 +4,15 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { config } from "../src/config";
 import {
   buildTargets,
   floorsFromEnv,
   lastLinkHealthOutcome,
   LINK_MEASURES,
+  linkHealthDue,
   measureLinks,
+  personMail,
   projectValueResolves,
   runLinkHealthOnce,
   wikilinkTarget,
@@ -130,7 +133,7 @@ test("link-health: levels, the drop rule, floors, persistence and errors (inject
   assert.equal(first.measures["email.person"]!.level, null, "no sample, no level");
   // Bounded, lean: three capped target listings without links, then one sample listing per tag with links.
   assert.deepEqual(calls.slice(0, 3).map((c) => [c.tag, c.limit, c.withLinks]), [["person", 5000, false], ["project", 5000, false], ["organization", 5000, false]]);
-  assert.ok(calls.slice(3).every((c) => c.limit === (c.tag === "task" ? 5000 : 20) && c.withLinks));
+  assert.ok(calls.slice(3).every((c) => c.limit === (c.tag === "task" ? 5000 : c.tag === "email" ? 200 : 20) && c.withLinks));
   assert.ok(calls.every((c) => c.keys.length > 0), "never the whole metadata blob");
 
   linked = 15; // a small dip: not low, the level follows slowly
@@ -203,4 +206,41 @@ test('link-health: archived updates do not crowd out active tasks or inherit the
   assert.equal(capped.failureStreak, 2);
   assert.match(capped.error!, /coverage is incomplete/);
   assert.equal(capped.measures['task.project']!.level, .667, 'incomplete scans cannot reset or train baselines');
+});
+
+test("link-health: only mail written by a person counts, whichever way its source marks it", () => {
+  const mail = (id: string, source: string, labels: string[]): LinkRow => ({ id, tags: ["email"], metadata: { source, labels } });
+  const kept = personMail([
+    mail("a", "proton", ["DIRECT"]), mail("b", "proton", ["BULK"]), mail("c", "proton", []), mail("d", "proton", ["DIRECT", "TRANSACTIONAL"]),
+    mail("e", "gmail", ["INBOX"]), mail("f", "gmail", ["CATEGORY_PROMOTIONS"]), { id: "g", tags: ["email"], metadata: {} },
+  ]);
+  assert.deepEqual(kept.map((r) => r.id), ["a", "d", "e", "g"]);
+});
+
+test("link-health: a wave of newsletters is no alarm, a linker that stops is, and the old mixed level is dropped once", async () => {
+  let stored = JSON.stringify({ at: "2026-12-26T06:00:00Z", status: "failing", taskCohortVersion: 2, measures: { "email.person": { n: 150, hit: 9, share: 0.06, level: 0.27 } } });
+  let newsletters = 100;
+  let linkedOf = 40;
+  const orders = new Map<string, string>();
+  const deps = {
+    sample: 150, minSample: 20, maxDrop: 0.2, targetCap: 5000, floors: {},
+    getCursor: () => stored, setCursor: (_v: string, _n: string, raw: string) => void (stored = raw),
+    list: async (tag: string, _keys: readonly string[], limit: number, withLinks: boolean, orderBy: string): Promise<LinkRow[]> => {
+      orders.set(tag, orderBy);
+      if (tag === "person") return withLinks ? [] : PEOPLE;
+      if (tag !== "email") return [];
+      return [
+        ...Array.from({ length: newsletters }, (_, i): LinkRow => ({ id: `n${i}`, tags: ["email"], metadata: { source: "proton", labels: ["BULK"] }, links: [] })),
+        ...Array.from({ length: 60 }, (_, i): LinkRow => ({ id: `d${i}`, tags: ["email"], metadata: { source: "proton", labels: ["DIRECT"] }, links: i < linkedOf ? [link(`d${i}`, "p1", "email-from")] : [] })),
+      ].slice(0, limit);
+    },
+  };
+  assert.equal(linkHealthDue("primary", Date.parse("2026-12-26T06:01:00Z"), deps.getCursor), config.linkHealthEnabled, "measured again at once, not a day later");
+  const first = await runLinkHealthOnce("primary", deps);
+  assert.deepEqual([first.status, first.measures["email.person"]], ["ok", { n: 50, hit: 40, share: 0.8, level: 0.8 }]);
+  assert.equal(orders.get("email"), "created_at");
+  newsletters = 900;
+  assert.equal((await runLinkHealthOnce("primary", deps)).status, "ok");
+  linkedOf = 20;
+  assert.deepEqual((await runLinkHealthOnce("primary", deps)).low, ["email.person"]);
 });

@@ -331,14 +331,22 @@ ways_on() {
 
 have_terminal() { [ -t 1 ] && (: </dev/tty) 2>/dev/null; }
 
+# The terminal's own device → $terminal. Parachute's password question runs in bun, which cannot
+# read from the alias /dev/tty on a Mac (EINVAL: kqueue).
+find_terminal() {
+  { terminal=$(tty <&3 2>/dev/null) || terminal=""; } 3>&1
+  if [ -z "$terminal" ] || ! (: <"$terminal") 2>/dev/null; then terminal=/dev/tty; fi
+}
+
 # The setup, with the terminal as its input, so that it can ask. "$@" is the command.
 start_setup() {
   say ""
   code=0
+  find_terminal
   # Ctrl-C there stops what the setup is doing, not this script.
   trap : INT
   # With the person's own PATH: the setup looks for programs they may already have.
-  PATH="$user_path" "$@" </dev/tty || code=$?
+  PATH="$user_path" "$@" <"$terminal" || code=$?
   trap 'exit 130' INT
   if [ "$code" = 0 ]; then ways_on finished; else ways_on; fi
   # 12: the setup is waiting for the person, which is normal.

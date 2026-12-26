@@ -22,7 +22,9 @@
  *   task.project               active tasks with a resolvable project
  *   task.project.resolved      of the task `project` VALUES, the share that resolve
  *   task.history.project       terminal task coverage (report-only)
- *   email.person               emails linked to a person note
+ *   email.person               mail WRITTEN BY A PERSON (personMail) that is linked to a
+ *                              person note, newest by arrival: a newsletter has no person to link
+ *                              to, and linking an old mail moves its `updated_at`
  *   thread.person              message threads linked to a person note
  *   person.linked              person notes with ≥ 1 link of any kind (not orphans)
  *   dangling                   LOWER IS BETTER: of the wikilinks in relation fields
@@ -62,7 +64,7 @@ const SAMPLE_KEYS: Readonly<Record<string, readonly string[]>> = {
   meeting: ["attendees", "projects", "organizations", "transcriptNoteId", "transcriptNoteIds"],
   transcript: ["attendees", "projects", "meetingNoteId"],
   task: ["project", "projects", "status"],
-  email: ["source"],
+  email: ["source", "labels"],
   "message-thread": ["platform"],
   person: ["type"],
 };
@@ -89,6 +91,8 @@ export interface LinkHealthOutcome {
   at: string;
   /** Version 2 separates active tasks from terminal history. */
   taskCohortVersion?: 2;
+  /** Version 2 measures only mail written by a person. */
+  emailCohortVersion?: 2;
   failureStreak?: number;
   lastSuccessAt?: string | null;
   status: "ok" | "failing" | "error";
@@ -102,7 +106,7 @@ export interface LinkHealthOutcome {
 
 export interface LinkHealthDeps {
   /** A lean listing of one tag: newest first, no bodies, only `keys` of the metadata. */
-  list?: (tag: string, keys: readonly string[], limit: number, withLinks: boolean) => Promise<LinkRow[]>;
+  list?: (tag: string, keys: readonly string[], limit: number, withLinks: boolean, orderBy: "updated_at" | "created_at") => Promise<LinkRow[]>;
   now?: () => number;
   sample?: number;
   minSample?: number;
@@ -192,6 +196,29 @@ export function projectValueResolves(v: unknown, t: Targets): boolean {
 
 const TERMINAL_TASK_STATUSES = new Set(["archived", "cancelled", "canceled", "completed", "complete", "done"]);
 export const isHistoricalTask = (row: LinkRow): boolean => TERMINAL_TASK_STATUSES.has(String(row.metadata?.status ?? "").trim().toLowerCase());
+
+/** Newest mail from people that is measured: about two weeks, so a linker that stops shows within days. */
+const PERSON_MAIL_SAMPLE = 50;
+/** Emails read to find them, as a multiple of the sample (most mail is not from a person). */
+const MAIL_SCAN_FACTOR = 10;
+const MACHINE_LABELS = new Set([
+  "BULK", "AUTOMATED", "PROMOTIONS", "SOCIAL", "CHAT", "TRANSACTIONAL",
+  "CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES", "CATEGORY_FORUMS",
+]);
+const labelsOf = (row: LinkRow): string[] => values(row.metadata?.labels).filter((v): v is string => typeof v === "string").map((v) => v.toUpperCase());
+
+/**
+ * The mail a person wrote. Proton ingest marks it DIRECT (worker/proton-parse.ts), so for a source
+ * that uses that label only DIRECT counts; for another source, whatever carries no machine label.
+ */
+export function personMail(rows: readonly LinkRow[]): LinkRow[] {
+  const source = (row: LinkRow) => String(row.metadata?.source ?? "");
+  const marks = new Set(rows.filter((row) => labelsOf(row).includes("DIRECT")).map(source));
+  return rows.filter((row) => {
+    const labels = labelsOf(row);
+    return marks.has(source(row)) ? labels.includes("DIRECT") : !labels.some((l) => MACHINE_LABELS.has(l));
+  });
+}
 
 const otherEnds = (row: LinkRow): string[] => (row.links ?? []).map((l) => (l.sourceId === row.id ? l.targetId : l.sourceId));
 
@@ -290,8 +317,8 @@ export async function runLinkHealthOnce(vaultId = "primary", deps: LinkHealthDep
   const setCursor = deps.setCursor ?? setWorkerCursor;
   const list =
     deps.list ??
-    ((tag: string, keys: readonly string[], limit: number, withLinks: boolean) =>
-      vaultClient(vaultId, { timeoutMs: 30_000 }).listNotes({ tags: [tag], limit, orderBy: "updated_at", includeMetadata: [...keys], includeLinks: withLinks }) as Promise<LinkRow[]>);
+    ((tag: string, keys: readonly string[], limit: number, withLinks: boolean, orderBy: "updated_at" | "created_at") =>
+      vaultClient(vaultId, { timeoutMs: 30_000 }).listNotes({ tags: [tag], limit, orderBy, includeMetadata: [...keys], includeLinks: withLinks }) as Promise<LinkRow[]>);
 
   const previous = lastLinkHealthOutcome(vaultId, getCursor);
   const measures: Record<string, MeasureResult> = {};
@@ -299,17 +326,22 @@ export async function runLinkHealthOnce(vaultId = "primary", deps: LinkHealthDep
   let truncated: string[] = [];
   let error: string | undefined;
   try {
-    const people = await list("person", ["type"], cap, false);
-    const projects = await list("project", ["title", "slug", "aliases"], cap, false);
-    const orgs = await list("organization", ["type"], cap, false);
+    const people = await list("person", ["type"], cap, false, "updated_at");
+    const projects = await list("project", ["title", "slug", "aliases"], cap, false, "updated_at");
+    const orgs = await list("organization", ["type"], cap, false, "updated_at");
     const targets = buildTargets(people, projects, orgs, cap);
     truncated = targets.truncated;
     const samples: Record<string, LinkRow[]> = {};
     for (const [tag, keys] of Object.entries(SAMPLE_KEYS)) {
-      if (tag !== "task") { samples[tag] = await list(tag, keys, sample, true); continue; }
+      if (tag === "email") {
+        const mail = await list(tag, keys, Math.min(cap, sample * MAIL_SCAN_FACTOR), true, "created_at");
+        samples.email = personMail(mail).slice(0, Math.min(sample, PERSON_MAIL_SAMPLE));
+        continue;
+      }
+      if (tag !== "task") { samples[tag] = await list(tag, keys, sample, true, "updated_at"); continue; }
       // A bulk archive/migration must not crowd active tasks out of the sample.
       // Scan a bounded lean task population, then sample each lifecycle separately.
-      const tasks = await list(tag, keys, cap, true);
+      const tasks = await list(tag, keys, cap, true, "updated_at");
       if (tasks.length >= cap) {
         truncated.push("task");
         throw new Error("task population reached the link-health cap; lifecycle coverage is incomplete");
@@ -323,7 +355,8 @@ export async function runLinkHealthOnce(vaultId = "primary", deps: LinkHealthDep
     for (const m of LINK_MEASURES) {
       const c = counted[m] ?? { n: 0, hit: 0 };
       const share = c.n ? round3(c.hit / c.n) : 0;
-      const before = m.startsWith("task.") && previous?.taskCohortVersion !== 2 ? null : previous?.measures?.[m]?.level;
+      const otherCohort = (m.startsWith("task.") && previous?.taskCohortVersion !== 2) || (m === "email.person" && previous?.emailCohortVersion !== 2);
+      const before = otherCohort ? null : previous?.measures?.[m]?.level;
       let level: number | null = typeof before === "number" && Number.isFinite(before) ? before : null;
       let isLow = false;
       if (c.n >= minSample) {
@@ -354,6 +387,7 @@ export async function runLinkHealthOnce(vaultId = "primary", deps: LinkHealthDep
     status,
     // An unsuccessful scan must not mark old mixed-cohort levels as migrated.
     taskCohortVersion: error ? previous?.taskCohortVersion : 2,
+    emailCohortVersion: error ? previous?.emailCohortVersion : 2,
     failureStreak: status === "ok" ? 0 : (previous?.failureStreak ?? 0) + 1,
     lastSuccessAt: status === "ok" ? at : previous?.lastSuccessAt ?? (previous?.status === "ok" ? previous.at : null),
     ...(error ? { error } : {}),
@@ -374,5 +408,5 @@ export function linkHealthDue(vaultId = "primary", nowMs = Date.now(), getCursor
   if (!config.linkHealthEnabled || config.linkHealthIntervalMs <= 0) return false;
   const last = lastLinkHealthOutcome(vaultId, getCursor);
   const at = last ? Date.parse(last.at) : NaN;
-  return (!last?.taskCohortVersion && last?.status !== "error") || !Number.isFinite(at) || nowMs - at >= config.linkHealthIntervalMs;
+  return ((!last?.taskCohortVersion || !last.emailCohortVersion) && last?.status !== "error") || !Number.isFinite(at) || nowMs - at >= config.linkHealthIntervalMs;
 }

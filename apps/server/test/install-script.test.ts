@@ -42,7 +42,7 @@ function release(version: string, o: { withSkills?: boolean } = {}) {
   mkdirSync(join(b, "runtime/node/bin"), { recursive: true });
   mkdirSync(join(b, "bin"));
   exe(join(b, "runtime/node/bin/node"), `#!/bin/sh\nexec "${process.execPath}" "$@"\n`);
-  exe(join(b, "bin/prism"), `#!/bin/sh\n[ -t 0 ] && t=terminal || t=none\necho "FAKE-SETUP stdin=$t $*"\nexit 12\n`);
+  exe(join(b, "bin/prism"), `#!/bin/sh\n[ -t 0 ] && t=terminal || t=none\necho "FAKE-SETUP stdin=$t $*"\necho "DEVICE $(tty)"\nexit 12\n`);
   writeFileSync(join(b, "build-info.json"), JSON.stringify({ version }));
   if (o.withSkills) {
     mkdirSync(join(b, "share/skills/prism-setup"), { recursive: true });
@@ -187,6 +187,8 @@ test("a terminal: asks for the email and starts the setup with the terminal as i
   const script = `set timeout 60\nspawn /bin/sh -c "cat '${m.dir}/install.sh' | /bin/bash"\nexpect "Your email address: "\nsend "nonsense\\r"\nexpect "Your email address: "\nsend "ana@example.com\\r"\nexpect eof\nexit [lindex [wait] 3]\n`;
   const r = await run("/usr/bin/expect", ["-c", script], { HOME: m.home, TMPDIR: m.tmp, PATH: "/usr/bin:/bin", TERM: "dumb" });
   assert.match(r.out, /FAKE-SETUP stdin=terminal setup --owner-email ana@example\.com/);
+  // Not the alias /dev/tty: bun, which asks for Parachute's password, cannot read from it.
+  assert.match(r.out, /DEVICE \/dev\/ttys\d+/);
   assert.match(r.out, /set up Prism/);
   assert.equal(r.code, 0, "a setup that waits for the person (12) is not a failed install");
 });
