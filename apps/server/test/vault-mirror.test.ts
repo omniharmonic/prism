@@ -425,7 +425,8 @@ test("an orphaned mirror (vault gone from the registry) refuses to run", async (
   const callsBefore = fv.calls.length;
   const res = await runVaultMirrorOnce(m, { force: true });
   assert.equal(res, null, "refused");
-  assert.equal(fv.calls.length, callsBefore, "no vault was touched");
+  // Names the request: this failed once on public CI (2026-12-26) and never locally, and a count said nothing.
+  assert.deepEqual(fv.calls.slice(callsBefore).map((c) => `${c.method} ${c.path}${c.search}`), [], "no vault was touched");
 });
 
 test("concurrent runs of the same mirror cannot double-create (in-flight guard)", async () => {

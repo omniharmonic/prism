@@ -542,7 +542,7 @@ export function replaceFailure(owner: string, id: string, sourceKey: string): Ca
 function threadPostGuard(card: Card): void {
   if (card.state === "sent" || card.state === "done" || card.state === "dismissed") throw new CardError("card_not_open", 409, `the card is ${card.state}`);
   if (resolvedPending(card)) throw new CardError("card_resolved", 409, "the item was answered elsewhere");
-  if (card.state === "draft-ready") throw new CardError("draft_waiting", 409, "a draft is waiting for Benjamin's decision");
+  if (card.state === "draft-ready") throw new CardError("draft_waiting", 409, "a draft is waiting for the owner's decision");
 }
 
 /** omni_card: the card's own turn offers new options. Fields it leaves out are kept. Sends nothing.

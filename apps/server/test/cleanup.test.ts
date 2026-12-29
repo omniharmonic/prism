@@ -15,6 +15,7 @@ import { resetCleanupRoutesForTests } from "../src/routes/cleanup";
 import * as store from "../src/cleanup-store";
 import { resolveVaultEntry } from "../src/db";
 import type { Note } from "../src/parachute";
+import { resetLabelReviewForTests } from "../src/label-review";
 import { deviceAuth, grantUser, installFakeVault, makeSession, resetDb, sessionCookie, type FakeVault } from "./helpers";
 
 let fv: FakeVault;
@@ -114,6 +115,17 @@ test("a conversation with one important message stays whole", async () => {
   const m = await findMatches(entry(), low);
   assert.deepEqual(m.items.map((i) => i.id), ["c", "d"]);
   assert.deepEqual(m.kept, { thread: 1 });
+});
+
+test("a classifier's label does not protect a note, whatever it is called; any other tag does", async () => {
+  resetLabelReviewForTests();
+  mail("sorted", 60, { mood_by: "anything/1" }, ["email", "low", "triaged", "mood-calm"]);
+  mail("client", 60, {}, ["email", "low", "triaged", "client-north"]);
+  fv.tags = [{ name: "mood-calm", count: 1 }, { name: "mood-loud", count: 1 }, { name: "client-north", count: 1 }, { name: "client-south", count: 1 }];
+  try {
+    const m = await findMatches(entry(), low);
+    assert.deepEqual([m.items.map((i) => i.id), m.otherTags], [["sorted"], { "client-north": 1 }]);
+  } finally { resetLabelReviewForTests(); }
 });
 
 test("failed receipts stay 90 days; links that were not read mean keep", async () => {

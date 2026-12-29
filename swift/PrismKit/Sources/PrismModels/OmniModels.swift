@@ -54,6 +54,8 @@ public struct OmniThread: Codable, Sendable, Equatable, Identifiable {
     /// The model chosen for THIS conversation in the app (sent on each turn); nil = the agent's
     /// default. Nil from a server that predates the picker.
     public var modelChoice: ModelChoice?
+    /// On Auto: where its last turn went. Nil before the first turn, off Auto, and from an older server.
+    public var autoDecision: ModelChoice?
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -76,6 +78,8 @@ public struct OmniThread: Codable, Sendable, Equatable, Identifiable {
         source = try c.decodeIfPresent(String.self, forKey: .source)
         gone = try c.decodeIfPresent(Bool.self, forKey: .gone) ?? false
         modelChoice = try c.decodeIfPresent(ModelChoice.self, forKey: .modelChoice)
+        // Only for show: whatever a server puts here must never keep a conversation from opening.
+        autoDecision = try? c.decodeIfPresent(ModelChoice.self, forKey: .autoDecision)
     }
 }
 

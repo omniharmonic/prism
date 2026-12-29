@@ -96,6 +96,12 @@ export async function runtimeForTurn(
   return null;
 }
 
+/** The model Hermes names in `run.completed.runtime`, when it names both parts. */
+export function runtimeOf(runtime: unknown): ModelChoice | null {
+  const r = (runtime && typeof runtime === "object" ? runtime : {}) as Record<string, unknown>;
+  return typeof r.model === "string" && r.model && typeof r.provider === "string" && r.provider ? { provider: r.provider, model: r.model } : null;
+}
+
 /**
  * What Hermes says a finished turn ran on (`run.completed.runtime`), checked against what was
  * asked. A difference is logged: a model switch must never be ignored silently again.

@@ -9,8 +9,9 @@ Prism has no classifier of its own and knows no label by itself: the owner makes
 | Labels | 2 to 5 tags of which a note should have one, each with a name to show |
 | Prefix | The word the classifier's properties start with |
 
-If the vault holds `scope-work` and `scope-personal`, that set is offered ready-made. Removing a set leaves
-every label on its note.
+Prism offers a set ready-made when it finds one: 2 to 5 tags that begin alike (`mood-calm`, `mood-loud`), on notes that
+carry a classifier's property of that name (`mood_by`). Clean-up does not count these labels, or those of your sets, as
+tags that protect a note. Removing a set leaves every label on its note.
 
 ## What a classifier writes
 

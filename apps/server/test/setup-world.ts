@@ -98,7 +98,7 @@ function writeBundle(dir: string) {
   writeFileSync(join(dir, "bin", "prism"), "#!/bin/sh\n", { mode: 0o755 });
   writeFileSync(
     join(dir, "build-info.json"),
-    JSON.stringify({ name: "prism-host", version: "0.9.7", platform: "darwin", arch: "arm64", commit: "x", builtAt: "2026-10-20", node: { version: "22.0.0", sha256: "x" }, parachute: { bundled: false, version: null }, paths: { node: "runtime/node/bin/node", cli: "libexec/prism.mjs", server: "x", tsxLoader: "x", web: "x", webNative: "x", launchd: "share/launchd" } }),
+    JSON.stringify({ name: "prism-host", version: "0.9.8", platform: "darwin", arch: "arm64", commit: "x", builtAt: "2026-10-20", node: { version: "22.0.0", sha256: "x" }, parachute: { bundled: false, version: null }, paths: { node: "runtime/node/bin/node", cli: "libexec/prism.mjs", server: "x", tsxLoader: "x", web: "x", webNative: "x", launchd: "share/launchd" } }),
   );
   symlinkSync(LAUNCHD_DIR, join(dir, "share", "launchd"));
 }
@@ -113,18 +113,18 @@ export function world(o: WorldOptions = {}, root = mkdtempSync(join(tmpdir(), "p
   const home = join(root, "home");
   mkdirSync(join(home, "Library", "LaunchAgents"), { recursive: true });
   const layout = layoutFor(join(root, "Host"));
-  const bundle = join(root, "Prism", "prism-host-0.9.7-darwin-arm64");
+  const bundle = join(root, "Prism", "prism-host-0.9.8-darwin-arm64");
   writeBundle(bundle);
   const w: World = { root, home, layout, bundle, loaded: new Set(), hubUp: false, vaultUp: false, serverUp: false, checklist: structuredClone(CHECKLIST), opened: [], macos: "15.1", fetches: [] };
   if (o.parachute || o.ready) installParachute(home);
   if (o.installed || o.ready) {
     for (const d of privateDirs(layout)) mkdirSync(d, { recursive: true, mode: 0o700 });
     const s = emptyState(NOW.toISOString(), o.launchd ?? true, o.ready ? "stock" : "external");
-    s.current = "0.9.7";
-    s.installed = ["0.9.7"];
+    s.current = "0.9.8";
+    s.installed = ["0.9.8"];
     writeState(layout, s);
-    writeBundle(join(layout.appRoot, "0.9.7"));
-    symlinkSync("0.9.7", layout.current);
+    writeBundle(join(layout.appRoot, "0.9.8"));
+    symlinkSync("0.9.8", layout.current);
     mkdirSync(join(layout.prefix, "bin"), { recursive: true });
     writeFileSync(join(layout.prefix, "bin", "prism"), "#!/bin/sh\n", { mode: 0o755 });
     let env = freshEnv(layout, { ownerEmail: EMAIL, port: PORT });
@@ -168,7 +168,7 @@ export function fakeFetch(w: World): Fetch {
     if (url.startsWith(`http://127.0.0.1:${PORT}/`) && (w.serverUp || w.loaded.has(`${LABELS}.server`))) {
       if (!existsSync(join(w.layout.data, "host-signin.key"))) hostKey(w);
       if (url.includes("/health")) return json(200, { ok: true });
-      if (url.endsWith("/api/version")) return json(200, { version: "0.9.7" });
+      if (url.endsWith("/api/version")) return json(200, { version: "0.9.8" });
       if (url.endsWith("/auth/local/setup")) return json(200, { ready: true, steps: w.checklist, ecosystem: [{ app: "prism", ready: w.checklist.find((s) => s.id === "owner")!.done }] });
       if (url.endsWith("/auth/local/link")) return json(201, { url: `http://localhost:${PORT}/auth/local/signin?token=${"t".repeat(43)}`, expiresAt: "2026-10-20T00:10:00.000Z", expiresInSeconds: 600, email: EMAIL, appOrigin: `http://localhost:${PORT}`, appOriginIsLocal: true });
     }

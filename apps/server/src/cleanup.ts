@@ -23,6 +23,7 @@ import { ensureTree, treeRemoveNote, treeUpsertNote } from "./tree";
 import { purgeAttachmentsForNote } from "./attachments";
 import "./pages"; // page_preferences
 import "./notifications"; // comment_participants
+import { labelTags } from "./label-review";
 import * as store from "./cleanup-store";
 import type { CleanupRule, RuleDef } from "./cleanup-store";
 
@@ -36,8 +37,6 @@ export const MAIL_MIN_DAYS = 14;
 export const MAX_DAYS = 3650;
 export const MAX_RULES = 50;
 
-/** Labels that say who may read a note, not that it matters. */
-const SCOPE_TAGS = ["scope-work", "scope-personal"];
 const MAIL_NOISE = ["email", "triaged", "low", "informational", "spam", "social"];
 /** Notes Prism itself runs on, and chats, which go on in the same note for years: no rule may be about these, and they always keep a note. */
 const RESERVED = new Set(["agent-skill", "agent-session", "person", "template", "dashboard", "message-thread", "message-archive"]);
@@ -81,6 +80,8 @@ export interface Protections {
   sharedPages: string[];
   /** Paths (lower case) that have a page below them: moving one would leave its sub-pages behind. */
   parents: Set<string>;
+  /** A classifier's labels (label-review.ts): they sort a note, they do not say that it matters. */
+  labels: ReadonlySet<string>;
 }
 /** Throws when anything cannot be read: a run that does not know what is protected must not go on. */
 export async function loadProtections(entry: VaultEntry): Promise<Protections> {
@@ -110,6 +111,7 @@ export async function loadProtections(entry: VaultEntry): Promise<Protections> {
   }
   return {
     parents,
+    labels: await labelTags(entry),
     kept: store.keptIds(vaultId),
     favourites,
     // A saved live document exists only for a note somebody typed in.
@@ -144,8 +146,8 @@ export const inRule = (rule: RuleDef, n: Note): boolean =>
   !!n.path && (!rule.folder || n.path.startsWith(rule.folder)) && (rule.match === "all" ? rule.tags.every((t) => n.tags?.includes(t)) : rule.tags.some((t) => n.tags?.includes(t)));
 
 /** The tags on a note that protect it from this rule. */
-export const protectingTags = (rule: RuleDef, n: Note): string[] =>
-  (n.tags ?? []).filter((t) => t !== TRASH_TAG && !SCOPE_TAGS.includes(t) && !rule.tags.includes(t) && !rule.okTags.includes(t));
+export const protectingTags = (rule: RuleDef, n: Note, labels: ReadonlySet<string>): string[] =>
+  (n.tags ?? []).filter((t) => t !== TRASH_TAG && !labels.has(t) && !rule.tags.includes(t) && !rule.okTags.includes(t));
 
 const CLOSED_TASK = new Set(["completed", "complete", "done", "resolved", "cancelled", "canceled", "archived", "closed"]);
 
@@ -158,7 +160,7 @@ export function keepReason(rule: RuleDef, n: Note, p: Protections, now: number, 
   if (time === null) return "no-date";
   if (m[LOCK_KEY]) return "locked";
   if (n.path?.split("/").at(-2) === TEMPLATES_FOLDER) return "template"; // a database's row template
-  if (protectingTags(rule, n).length) return "tags";
+  if (protectingTags(rule, n, p.labels).length) return "tags";
   if (tags.includes("task") && !CLOSED_TASK.has(String(m.status ?? "").toLowerCase())) return "open-task";
   if (tags.includes("email") && now - time < MAIL_MIN_DAYS * DAY) return "recent-mail";
   if (n.path && p.parents.has(n.path.toLowerCase())) return "subpages";
@@ -184,11 +186,11 @@ export interface Matches {
 }
 
 /** Conversations holding a message that matters (any tag that is neither the rule's nor mail noise). */
-export function importantThreadsOf(rule: RuleDef, listed: Note[]): Set<string> {
+export function importantThreadsOf(rule: RuleDef, listed: Note[], labels: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
   for (const n of listed) {
     const t = n.metadata?.threadId;
-    if (typeof t === "string" && !out.has(t) && protectingTags(rule, n).some((x) => !MAIL_NOISE.includes(x))) out.add(t);
+    if (typeof t === "string" && !out.has(t) && protectingTags(rule, n, labels).some((x) => !MAIL_NOISE.includes(x))) out.add(t);
   }
   return out;
 }
@@ -202,7 +204,7 @@ async function listFor(entry: VaultEntry, rule: RuleDef): Promise<Listing> {
   const notes = [...byId.values()];
   // The rest of a conversation may carry other tags or sit elsewhere: read all mail for that.
   const mail = notes.some((n) => typeof n.metadata?.threadId === "string") ? await vc.listNotes({ tags: ["email"], includeMetadata: ["threadId"] }) : [];
-  return { notes, threads: importantThreadsOf(rule, [...notes, ...mail]) };
+  return { notes, threads: importantThreadsOf(rule, [...notes, ...mail], await labelTags(entry)) };
 }
 
 /** The notes a rule would move now, oldest first, and how many old ones it keeps and why. */
@@ -217,7 +219,7 @@ export function matchNotes(rule: RuleDef, { notes: listed, threads }: Listing, p
     const why = keepReason(rule, n, p, now, threads);
     if (!why) hits.push({ n, t: t! });
     else kept[why] = (kept[why] ?? 0) + 1;
-    if (why === "tags") for (const x of protectingTags(rule, n)) if (!reservedTag(x)) otherTags[x] = (otherTags[x] ?? 0) + 1;
+    if (why === "tags") for (const x of protectingTags(rule, n, p.labels)) if (!reservedTag(x)) otherTags[x] = (otherTags[x] ?? 0) + 1;
   }
   hits.sort((a, b) => a.t - b.t || a.n.id.localeCompare(b.n.id));
   return {

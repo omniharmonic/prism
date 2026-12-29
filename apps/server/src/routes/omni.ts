@@ -101,7 +101,9 @@ import { echoOmniSentEmail } from "../comms/email-send";
 import { replyRecipientsCheck, warmOriginalRecipients } from "../omni/recipients";
 import { labelRoomIdsIn, warmRoomLabels } from "../omni/room-labels";
 import { isAllowed, modelForAttachments, modelMenu, parseChoice, readsImages, reportUnavailable } from "../omni/models";
-import { autoConfigured, autoDecisionView, autoMenuEntry, autoModelForAttachments, isAuto } from "../omni/auto-model";
+import { resolveVaultEntry } from "../db";
+import * as access from "../omni/model-access";
+import { PERSONAL_ABOUT, autoConfigured, autoDecisionView, autoMenuEntry, autoModelForAttachments, configuredRoutes, isAuto, privateRoute } from "../omni/auto-model";
 import { UploadError, isImage, attachmentDataUrls, attachmentIdsOf, attachmentViews, deleteUnsentUpload, getUpload, isUploadId, markAttached, receiveUpload, resolveAttachments, splitAttachments, startUploadSweeper, stripAttachmentsPreview, uploadPath, uploadView, withAttachments, type UploadRow } from "../omni/uploads";
 import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -638,6 +640,43 @@ omniApi.put("/models/default", async (c) => {
   } catch (e) {
     return hermesFailure(c, e);
   }
+});
+
+// ── model access (omni/model-access.ts, docs/model-access.md) ───────────────
+
+/** The policy, and the AIs to fill it in for, by provider. */
+omniApi.get("/model-access", async (c) => {
+  const options = await hermes.modelOptions().catch(() => null);
+  const ais = new Map<string, { provider: string; name: string; models: string[] }>();
+  for (const m of [...omniConfig.modelAllowlist(), ...(options?.current ? [options.current] : [])]) {
+    const ai = ais.get(m.provider) ?? { provider: m.provider, name: options?.providers.find((p) => p.slug === m.provider)?.name ?? m.provider, models: [] };
+    if (!ai.models.includes(m.model)) ai.models.push(m.model);
+    ais.set(m.provider, ai);
+  }
+  const keepOn = privateRoute()?.choice;
+  c.header("Cache-Control", "private, no-store");
+  return c.json({
+    policy: access.policy(), ais: [...ais.values()], keepDays: access.KEEP_DAYS,
+    // Without Auto nothing judges a conversation, so there is nothing to say about private ones.
+    auto: autoConfigured() ? { about: PERSONAL_ABOUT, keepOn: keepOn ?? null, choices: configuredRoutes().map((r) => r.choice).filter((m, i, all) => all.findIndex((x) => x.provider === m.provider && x.model === m.model) === i) } : null,
+  });
+});
+omniApi.put("/model-access", async (c) => {
+  const o = humanOrigin(c);
+  if (!o.human) return c.json({ error: "human_origin_required" }, 403);
+  const p = access.parsePolicy(await jsonBody(c));
+  if (typeof p === "string") return bad(c, p);
+  // Prism's own words, saved unchanged, stay Prism's own.
+  if (p.privateChats.about === PERSONAL_ABOUT) p.privateChats.about = null;
+  access.savePolicy(p);
+  omniAudit({ actor: omniConfig.ownerEmail(), via: o.via, action: "model.access", digest: null, status: "ok", error: null });
+  return c.json({ policy: p });
+});
+/** What the policy as it is now would have held back in the last days. Nothing was held back. */
+omniApi.get("/model-access/report", async (c) => {
+  const p = access.policy();
+  c.header("Cache-Control", "private, no-store");
+  return c.json(p ? await access.report(p, privateRoute()?.choice ?? null) : { days: access.REPORT_DAYS, since: null, models: [], examples: [] });
 });
 
 omniApi.get("/version", (c) => c.json({ api: OMNI_API_VERSION, minClient: OMNI_MIN_CLIENT }));

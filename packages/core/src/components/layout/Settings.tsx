@@ -15,6 +15,7 @@ import { ServerAiModels } from "./ServerAiModels";
 import { SearchIndexSettings } from "./SearchIndexSettings";
 import { CleanupSettings } from "./CleanupSettings";
 import { LabelReview } from "./LabelReview";
+import { ModelAccessSettings } from "./ModelAccessSettings";
 import { ServiceHealth } from "./ServiceHealth";
 import { ClientErrorLog } from "./ClientErrorLog";
 import { AboutPrism } from "./AboutPrism";
@@ -34,7 +35,7 @@ const EDITOR_FONT_OPTIONS = ["Newsreader", "Georgia", "Merriweather", "Lora", "S
 const MONO_FONT_OPTIONS = ["JetBrains Mono", "SF Mono", "Fira Code", "Source Code Pro", "IBM Plex Mono", "Cascadia Code", "Menlo"];
 
 
-type SectionId = "account" | "appearance" | "inputs" | "ai" | "notifications" | "search" | "cleanup" | "labels" | "advanced";
+type SectionId = "account" | "appearance" | "inputs" | "ai" | "notifications" | "search" | "cleanup" | "labels" | "access" | "advanced";
 const SECTION_INTRO: Record<SectionId, string> = {
   account: "Your sign-in and personal account preferences.",
   appearance: "A comfortable place to read and write. Changes apply immediately on this device.",
@@ -44,6 +45,7 @@ const SECTION_INTRO: Record<SectionId, string> = {
   search: "Keep search up to date for this vault.",
   cleanup: "Clear out old, unimportant notes on their own. Everything here is off until you turn it on.",
   labels: "Check the labels a classifier put on your notes, and correct them.",
+  access: "Choose what each AI may see in your notes.",
   advanced: "Start-up and details of this install.",
 };
 const selectStyle = { background: "var(--glass)", border: "1px solid var(--glass-border)", color: "var(--text-primary)" } as const;
@@ -188,6 +190,7 @@ export function Settings({ open, onClose }: SettingsProps) {
     ...(host?.searchIndex ? [{ id: "search" as const, label: "Search index" }] : []),
     ...(host?.cleanup ? [{ id: "cleanup" as const, label: "Clean-up" }] : []),
     ...(host?.labelReview ? [{ id: "labels" as const, label: "Label review" }] : []),
+    ...(host?.modelAccess ? [{ id: "access" as const, label: "Model access" }] : []),
     { id: "advanced", label: "Advanced" },
   ];
   // Guard against a stale `tab` if the active section is hidden in this shell.
@@ -580,6 +583,7 @@ export function Settings({ open, onClose }: SettingsProps) {
 
           {activeTab === "cleanup" && host?.cleanup && <CleanupSettings host={host} onOpenNote={onClose} />}
           {activeTab === "labels" && host?.labelReview && <LabelReview host={host} onOpenNote={onClose} />}
+          {activeTab === "access" && host?.modelAccess && <ModelAccessSettings host={host} onOpenNote={onClose} />}
 
           {activeTab === "advanced" && <ServiceHealth />}
           {/* L-1: host services are provided to the server owner only — the server's report list is theirs. */}

@@ -6,14 +6,16 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app";
+import { resolveVaultEntry } from "../src/db";
 import { resetTreeForTests } from "../src/tree";
 import { resetPagesForTests } from "../src/pages";
-import { SUGGESTED, parseSet, resetLabelReviewForTests, type LabelRow, type Listing, type Outcome } from "../src/label-review";
+import { foundSets, parseSet, resetLabelReviewForTests, type LabelRow, type Listing, type Outcome } from "../src/label-review";
 import { deviceAuth, installFakeVault, makeSession, resetDb, sessionCookie, type FakeVault } from "./helpers";
 
 let fv: FakeVault;
 const app = createApp();
 const W = "scope-work", P = "scope-personal";
+const SET = { id: "scope", name: "Work or personal", prefix: "scope", labels: [{ tag: W, name: "Work" }, { tag: P, name: "Personal" }] };
 const at = (day: number) => `2026-01-${String(day).padStart(2, "0")}T00:00:00.000Z`;
 const put = (id: string, tags: string[], m: Record<string, unknown> = {}, path = `vault/messages/email/${id}`) =>
   fv.put({ id, path, content: "body", tags, links: [], createdAt: at(1), metadata: { subject: `S ${id}`, ...m } });
@@ -45,7 +47,7 @@ beforeEach(async () => {
   put("mine", [W], { ...verdict("person", 1, 7) }, "vault/meetings/mine");
   put("new", ["email"]);
   put("binned", ["email", P, "prism-trashed"], { ...verdict("fail-safe", 0.9, 2, true), prism_trashed_at: at(9) });
-  assert.equal((await call("POST", "/sets", SUGGESTED[0])).status, 201);
+  assert.equal((await call("POST", "/sets", SET)).status, 201);
 });
 afterEach(() => { fv.restore(); resetTreeForTests(); });
 
@@ -140,7 +142,7 @@ test("fifty at once and no more, each once", async () => {
 });
 
 test("only the owner in person: not a guest, not an agent, not another site", async () => {
-  const paths: Array<[string, unknown]> = [["/sets/scope/list", { view: "check" }], ["/sets/scope/decide", { items: [{ id: "sure", seen: [P] }], label: W }], ["/sets/scope/undo", { ids: ["sure"] }], ["/sets", SUGGESTED[0]]];
+  const paths: Array<[string, unknown]> = [["/sets/scope/list", { view: "check" }], ["/sets/scope/decide", { items: [{ id: "sure", seen: [P] }], label: W }], ["/sets/scope/undo", { ids: ["sure"] }], ["/sets", SET]];
   const guest = { cookie: sessionCookie(makeSession("x@test.local")) };
   for (const [p, b] of paths) {
     assert.equal((await call("POST", p, b, guest)).status, 403, p);
@@ -164,7 +166,10 @@ test("sets are the owner's own: any tags, checked, changed and removed without t
   fv.tags = [{ name: W, count: 1 }];
   assert.deepEqual(((await (await call("GET", "/status")).json()) as typeof s).suggestions, [], "not offered without its tags");
   fv.tags = [{ name: W, count: 1 }, { name: P, count: 1 }];
-  assert.equal(((await (await call("GET", "/status")).json()) as typeof s).suggestions.length, 1);
+  const offered = async () => ((await (await call("GET", "/status")).json()) as typeof s).suggestions;
+  assert.deepEqual(await offered(), [], "looked up once, then kept for a while");
+  resetLabelReviewForTests();
+  assert.deepEqual(await offered(), [SET]);
   for (const wrong of [{ ...own, name: "" }, { ...own, labels: own.labels.slice(1) }, { ...own, labels: [own.labels[0], own.labels[0]] }, { ...own, labels: [{ tag: "person", name: "P" }, own.labels[1]] },
     { ...own, labels: [{ tag: "prism-trashed", name: "P" }, own.labels[1]] }, { ...own, prefix: "prism_x" }, { ...own, prefix: "A b" }, null]) assert.equal(typeof parseSet(wrong as never), "string");
 });
@@ -174,4 +179,14 @@ test("a vault that does not answer is an error, not an empty queue", async () =>
   globalThis.fetch = (async () => new Response("down", { status: 503 })) as typeof fetch;
   try { assert.equal((await call("POST", "/sets/scope/list", { view: "check", fresh: true })).status, 502); } finally { globalThis.fetch = vault; }
   assert.deepEqual(ids(await list()), ["both", "sure", "unsure"], "and it recovers by itself");
+});
+
+test("a set is found by what a classifier left, whatever it is called", async () => {
+  resetLabelReviewForTests();
+  const entry = resolveVaultEntry();
+  put("m1", ["mood-calm"], { mood_by: "anything/1" });
+  put("m2", ["mood-loud"]);
+  put("c1", ["client-north"]); put("c2", ["client-south"]);
+  fv.tags = [{ name: "client-north", count: 90 }, { name: "client-south", count: 80 }, { name: "mood-loud", count: 7 }, { name: "mood-calm", count: 9 }, { name: "single-one", count: 5 }];
+  assert.deepEqual(await foundSets(entry), [{ id: "mood", prefix: "mood", name: "Calm or loud", labels: [{ tag: "mood-calm", name: "Calm" }, { tag: "mood-loud", name: "Loud" }] }], "tags that only look alike are no label set");
 });

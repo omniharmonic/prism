@@ -16,8 +16,6 @@ import { VaultConflictError, VaultError, vaultClient, type Note } from "./parach
 import { ensureTree, treeUpsertNote } from "./tree";
 
 export interface LabelSet { id: string; name: string; prefix: string; labels: Array<{ tag: string; name: string }> }
-/** Offered when the vault has these tags and no set uses them. */
-export const SUGGESTED: LabelSet[] = [{ id: "scope", name: "Work or personal", prefix: "scope", labels: [{ tag: "scope-work", name: "Work" }, { tag: "scope-personal", name: "Personal" }] }];
 
 export const MAX_SETS = 10;
 export const MAX_AT_ONCE = 50;
@@ -62,6 +60,50 @@ export function deleteSet(vaultId: string, id: string): void {
   db.prepare("DELETE FROM label_decisions WHERE vault_id = ? AND set_id = ?").run(vaultId, id);
   forget(vaultId, id);
 }
+
+// ── what a classifier left in the vault ─────────────────────────────────────
+
+const MAX_TRIED = 12;
+const PROBE = 5;
+const found = new Map<string, { at: number; sets: Promise<LabelSet[]> }>();
+/**
+ * Label sets nobody told Prism about: 2 to 5 tags that begin alike (`mood-calm`, `mood-loud`) on notes
+ * that carry a classifier's property of that name (`mood_by`). Only the most used are tried. Throws
+ * when the vault does not answer.
+ */
+export function foundSets(entry: VaultEntry): Promise<LabelSet[]> {
+  const have = found.get(entry.id);
+  if (have && Date.now() - have.at < TTL_MS) return have.sets;
+  const next = { at: Date.now(), sets: findSets(entry) };
+  found.set(entry.id, next);
+  next.sets.catch(() => { if (found.get(entry.id) === next) found.delete(entry.id); });
+  return next.sets;
+}
+async function findSets(entry: VaultEntry): Promise<LabelSet[]> {
+  const vault = vaultClient(entry.id);
+  const groups = new Map<string, Array<{ tag: string; rest: string; count: number }>>();
+  for (const { tag, count } of await vault.getTags()) {
+    const m = /^([a-z][a-z0-9]{0,29})[-_/](.+)$/.exec(tag);
+    if (m && count > 0 && !reservedTag(tag)) groups.set(m[1]!, [...(groups.get(m[1]!) ?? []), { tag, rest: m[2]!, count }]);
+  }
+  const uses = (g: Array<{ count: number }>) => g.reduce((n, t) => n + t.count, 0);
+  const tries = [...groups].filter(([, g]) => g.length >= 2 && g.length <= 5).sort((a, b) => uses(b[1]) - uses(a[1])).slice(0, MAX_TRIED);
+  const nice = (w: string) => { const t = w.replace(/[-_/]+/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const out = await Promise.all(tries.map(async ([prefix, g]) => {
+    g.sort((a, b) => b.count - a.count);
+    for (const { tag } of g) {
+      const some = await vault.listNotes({ tags: [tag], limit: PROBE, includeMetadata: [`${prefix}_by`] });
+      if (!some.some((n) => typeof n.metadata?.[`${prefix}_by`] === "string")) continue;
+      const labels = g.map((t) => ({ tag: t.tag, name: nice(t.rest).slice(0, 40) }));
+      return { id: prefix, prefix, labels, name: labels.map((l, i) => (i ? l.name.charAt(0).toLowerCase() + l.name.slice(1) : l.name)).join(" or ").slice(0, 60) };
+    }
+    return null;
+  }));
+  return out.filter((s): s is LabelSet => !!s);
+}
+/** Every tag that is a classifier's or a reviewed label: it says what a note is about, not that it matters. */
+export const labelTags = async (entry: VaultEntry): Promise<Set<string>> =>
+  new Set([...sets(entry.id), ...(await foundSets(entry))].flatMap((s) => s.labels.map((l) => l.tag)));
 
 const text = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() && v.trim().length <= max ? v.trim() : null);
 /** A set as the owner wrote it, tidied, or what is wrong with it. */
@@ -109,7 +151,7 @@ export function rowOf(s: LabelSet, n: Note): LabelRow {
 interface Index { at: number; rows: Map<string, LabelRow> }
 const indexes = new Map<string, Promise<Index>>();
 const forget = (vaultId: string, id: string) => void indexes.delete(`${vaultId}:${id}`);
-export const resetLabelReviewForTests = (): void => { indexes.clear(); db.exec("DELETE FROM label_sets; DELETE FROM label_decisions;"); };
+export const resetLabelReviewForTests = (): void => { indexes.clear(); found.clear(); db.exec("DELETE FROM label_sets; DELETE FROM label_decisions;"); };
 
 /** Every labelled note, without its body. Read once, then kept in step with the decisions taken here. */
 async function indexFor(entry: VaultEntry, s: LabelSet, fresh: boolean): Promise<Index> {

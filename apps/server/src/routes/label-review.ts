@@ -7,7 +7,6 @@ import { Hono, type Context } from "hono";
 import { config } from "../config";
 import { resolveActor, requestVia } from "../auth/actor";
 import { resolveVaultEntry } from "../db";
-import { vaultClient } from "../parachute";
 import { actionOrigin, csrfRefusal } from "./actions";
 import * as lr from "../label-review";
 
@@ -34,10 +33,10 @@ const setOf = (c: Context) => lr.sets(entry().id).find((s) => s.id === c.req.par
 
 async function status(c: Context) {
   const have = lr.sets(entry().id);
-  const open = lr.SUGGESTED.filter((s) => !have.some((h) => h.id === s.id));
-  const tags = open.length ? new Set((await vaultClient(entry().id).getTags()).filter((t) => t.count > 0).map((t) => t.tag)) : new Set<string>();
+  const taken = new Set(have.flatMap((h) => h.labels.map((l) => l.tag)));
+  const suggestions = (await lr.foundSets(entry())).filter((s) => !s.labels.some((l) => taken.has(l.tag)));
   priv(c);
-  return c.json({ atOnce: lr.MAX_AT_ONCE, sets: have, suggestions: open.filter((s) => s.labels.every((l) => tags.has(l.tag))) });
+  return c.json({ atOnce: lr.MAX_AT_ONCE, sets: have, suggestions });
 }
 
 labelReview.get("/status", async (c) => ownerOnly(c) ?? (await status(c).catch(() => down(c))));
@@ -50,7 +49,7 @@ labelReview.post("/sets", async (c) => {
   if (typeof def === "string") return bad(c, def);
   const have = lr.sets(entry().id);
   if (have.length >= lr.MAX_SETS) return bad(c, `There can be ${lr.MAX_SETS} at most.`);
-  const id = lr.SUGGESTED.some((s) => s.id === b!.id) && !have.some((s) => s.id === b!.id) ? (b!.id as string) : randomUUID();
+  const id = typeof b!.id === "string" && /^[a-z][a-z0-9]{0,29}$/.test(b!.id) && !have.some((s) => s.id === b!.id) ? b!.id : randomUUID();
   lr.saveSet(entry().id, { ...def, id });
   return c.json({ id }, 201);
 });

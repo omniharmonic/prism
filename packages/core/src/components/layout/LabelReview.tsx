@@ -225,7 +225,7 @@ function Peek({ id, onOpen }: { id: string; onOpen: () => void }) {
   </div>;
 }
 
-/** `scope-work` and `scope-personal` share `scope`; then "work" and "personal" name them. */
+/** `mood-calm` and `mood-loud` share `mood`; then "calm" and "loud" name them. */
 export function guessNames(tags: string[]): { prefix: string; names: string[] } {
   const parts = tags.map((t) => t.split(/[-_/]/));
   let same = 0;
@@ -252,13 +252,13 @@ function SetEditor({ host, scope, from, existing, onDone }: { host: HostServices
   const ready = name.trim() && prefix.trim() && labels.length >= 2 && labels.length <= 5 && labels.every((l) => l.name.trim());
   return <section aria-label={existing ? `Change ${from.name}` : "Labels to review"} className="space-y-3 rounded-xl border border-[var(--glass-border)] p-4 text-sm">
     <label className="flex flex-col gap-1.5 text-xs">Name
-      <input className={`${input} w-full`} value={name} maxLength={60} placeholder="Work or personal" onChange={(e) => setName(e.target.value)} /></label>
+      <input className={`${input} w-full`} value={name} maxLength={60} placeholder="For example: Mood" onChange={(e) => setName(e.target.value)} /></label>
     <Tags host={host} scope={scope} label="Labels: 2 to 5 tags, of which a note should have one" chosen={labels.map((l) => l.tag)} onChange={pick} />
     {labels.map((l, i) => <label key={l.tag} className="flex flex-col gap-1.5 text-xs">What to call {l.tag}
       <input className={`${input} w-full`} value={l.name} maxLength={40} onChange={(e) => setLabels(labels.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></label>)}
     <label className="flex flex-col gap-1.5 text-xs">Properties start with
-      <input className={`${input} w-full`} value={prefix} maxLength={30} placeholder="scope" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => { setOwn(true); setPrefix(e.target.value); }} /></label>
-    <p className={muted}>The classifier keeps its verdict in properties like {prefix.trim() || "scope"}_by, {prefix.trim() || "scope"}_confidence and {prefix.trim() || "scope"}_review. Your decisions are saved in the same ones.</p>
+      <input className={`${input} w-full`} value={prefix} maxLength={30} placeholder="mood" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => { setOwn(true); setPrefix(e.target.value); }} /></label>
+    <p className={muted}>The classifier keeps its verdict in properties like {prefix.trim() || "mood"}_by, {prefix.trim() || "mood"}_confidence and {prefix.trim() || "mood"}_review. Your decisions are saved in the same ones.</p>
     {error && <p role="alert">{error}</p>}
     <div className="flex flex-wrap gap-2">
       {removing ? <><Button size="sm" disabled={!!busy} onClick={() => void act("remove", async () => { await api.remove(from.id!); await onDone(); })}>Yes, stop reviewing these</Button><Button size="sm" onClick={() => setRemoving(false)}>Keep it</Button></>

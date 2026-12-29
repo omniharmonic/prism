@@ -1,6 +1,6 @@
 /**
  * Routine chats (spec docs/superpowers/specs/2026-10-18-omni-routines-design.md). Each run of a
- * daily routine — morning briefing, evening review, tweet draft — publishes into its own chat,
+ * daily routine — morning briefing, midday and afternoon scans, evening review, tweet draft — publishes into its own chat,
  * `omni-routine-<routine>-<day>`, through `POST /api/omni/hooks/routine` (loopback + service token).
  *
  *  - A message is stored ONCE per `postId`: a replay appends nothing, creates no approval and
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS omni_routine_posts (
 CREATE INDEX IF NOT EXISTS omni_routine_posts_thread ON omni_routine_posts(owner_email, thread_id, created_at);
 `);
 
-export const ROUTINES = ["morning", "evening", "tweet"] as const;
+export const ROUTINES = ["morning", "evening", "tweet", "scan"] as const;
 export type Routine = (typeof ROUTINES)[number];
 export const ROUTINE_BODY_MAX = 20_000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;

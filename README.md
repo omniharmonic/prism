@@ -28,7 +28,7 @@ vault on your Mac; Prism is the server and apps on top of it.
 
 ## Status
 
-Prism is a **public preview** (v0.9.7). It is for people who are comfortable installing
+Prism is a **public preview** (v0.9.8). It is for people who are comfortable installing
 things but don't write code, and it is set up **by an agent**: you run
 [Claude Code](https://claude.com/claude-code), and it walks you through every step while
 Prism's in-app setup checklist ticks off what's done.

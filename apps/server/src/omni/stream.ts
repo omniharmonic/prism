@@ -276,7 +276,8 @@ export class HermesNormalizer {
   private held: string | null = null;
   private readonly started = Date.now();
   /** Hermes' own clock at `run.started` (seconds): its rows from before are not this run's. */
-  private runStartSec: number | undefined;
+  /** When Hermes started the run, a little early: rows from before it are another turn's. */
+  runStartSec: number | undefined;
   runId: string | null = null;
   ended = false;
   /** Verified successful writes, for the card builder. */

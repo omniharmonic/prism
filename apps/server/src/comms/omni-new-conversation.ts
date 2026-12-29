@@ -85,7 +85,7 @@ export async function bindNewConversation(payload: Record<string, unknown>): Pro
   if (!newConversationAvailable()) throw new ApprovalInputError("newConversation: starting an iMessage/SMS conversation is not available on this server (Omni in Comms or the iMessage connector is off)");
   const o = raw as Record<string, unknown>;
   const h = parseHandle(o.handle);
-  if (!h) throw new ApprovalInputError("newConversation.handle: a phone number WITH its country code (+1 …) or an email address, exactly as it is in the person's note or as Benjamin gave it");
+  if (!h) throw new ApprovalInputError("newConversation.handle: a phone number WITH its country code (+1 …) or an email address, exactly as it is in the person's note or as the owner gave it");
   if (o.network !== undefined && o.network !== null && o.network !== "imessage" && o.network !== "sms") throw new ApprovalInputError("newConversation.network: imessage or sms");
   const network: StartNetwork = o.network === "sms" ? "sms" : "imessage";
   if (network === "sms" && h.kind !== "phone") throw new ApprovalInputError("newConversation: an SMS needs a phone number");

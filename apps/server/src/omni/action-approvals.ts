@@ -24,7 +24,7 @@ export function actionPrompt(a: Approval): string {
   const permissions = list(p.permissions).length ? list(p.permissions) : list(p.grants);
   const fence = (s: string) => s.replace(/`{3,}/g, "'''");
   return [
-    `Benjamin approved this action on his device (approval ${a.id}). Do it now, exactly as approved: nothing more, nothing different.`,
+    `The owner approved this action on their device (approval ${a.id}). Do it now, exactly as approved: nothing more, nothing different.`,
     "```approved-action",
     `What: ${fence(text(p.title))}`,
     `Reaches: ${fence(text(p.reaches))}`,

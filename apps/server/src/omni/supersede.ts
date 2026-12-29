@@ -48,10 +48,10 @@ export function planSupersede(owner: string, threadId: string | null, raw: unkno
     const a = getApproval(owner, id);
     // One answer for "no such draft" and "not yours": nothing is learned about other drafts.
     if (!a || a.threadId !== threadId || a.kind === "command" || a.kind === "device-sign-in" || a.revises !== null || !proposedByAgent(id)) {
-      throw new ApprovalInputError(`supersedes: ${id} is not a draft you proposed in this conversation (or Benjamin has edited it). Nothing was proposed`);
+      throw new ApprovalInputError(`supersedes: ${id} is not a draft you proposed in this conversation (or the owner has edited it). Nothing was proposed`);
     }
     if (a.status === "approved" || a.status === "sent" || a.status === "unknown") {
-      throw new ApprovalInputError(`supersedes: ${id} was already approved (status ${a.status}); it has gone out or may have. It cannot be withdrawn, and nothing was proposed. Tell Benjamin instead of drafting a replacement`);
+      throw new ApprovalInputError(`supersedes: ${id} was already approved (status ${a.status}); it has gone out or may have. It cannot be withdrawn, and nothing was proposed. Tell the owner instead of drafting a replacement`);
     }
     if (a.status === "pending") plan.withdraw.push(a);
     else plan.skipped.push({ id, status: a.status });

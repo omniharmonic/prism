@@ -13,14 +13,15 @@
  * re-attach with `?after=<seq>`. A server restart ends running turns as `interrupted`
  * (sweepRunningTurns at boot); Hermes keeps whatever it already wrote to the session.
  */
-import { hermes, HermesError } from "./hermes-client";
-import { HermesNormalizer, toolRowsOf, type OmniEvent, type WriteSignal } from "./stream";
+import { hermes, HermesError, type ModelChoice } from "./hermes-client";
+import { HermesNormalizer, toolRowsOf, type OmniEvent, type ToolRow, type WriteSignal } from "./stream";
 import { cardForWrite, watchPendingCreates, buildCard, type PendingCreate } from "./records";
 import { appendEvent, bumpUnread, claimTurn, endTurn, getThread, markThreadModelLocked, omniAudit, saveCard, setThreadState, setTurnRun, touchThread, type ThreadState, type TurnRow } from "./store";
 import { publishNotice, publishThread, pushOmni } from "./bus";
 import { approvalView, closeApproval, listApprovals, pendingTurnCommands } from "./approvals";
 import { omniConfig } from "./config";
-import { reportRuntimeMismatch, runtimeForTurn } from "./models";
+import { reportRuntimeMismatch, runtimeForTurn, runtimeOf } from "./models";
+import { watchTurn, watching } from "./model-access";
 import { AutoRefused, autoConfigured, decideAuto, isAuto } from "./auto-model";
 
 interface Live {
@@ -174,6 +175,9 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
   let errorCode: string | null = null;
   let timedOut = false;
   let completedReply: string | undefined;
+  /** For the model access watcher: what ran, and what its tools answered. */
+  let ran: ModelChoice | null = null;
+  let toolRows: ToolRow[] | null = null;
   let drain: NodeJS.Timeout | undefined;
   const handle = (ev: OmniEvent) => {
     if (ev.t === "init" && norm.runId && !entry.runId) {
@@ -213,8 +217,13 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
         })).choice
       : await runtimeForTurn(thread, () => hermes.modelOptions());
     if (runtime) markThreadModelLocked(threadId);
+    ran = runtime;
     for await (const frame of hermes.chatStream(threadId, message, entry.ac.signal, undefined, runtime, images)) {
-      if (frame.event === "run.completed") reportRuntimeMismatch(threadId, runtime, frame.data.runtime);
+      if (frame.event === "run.completed") {
+        reportRuntimeMismatch(threadId, runtime, frame.data.runtime);
+        ran = runtimeOf(frame.data.runtime) ?? ran;
+        if (watching()) toolRows = toolRowsOf(frame.data.messages, norm.runStartSec);
+      }
       if (norm.ended) continue; // draining to Hermes' own end of stream
       const events = norm.push(frame);
       // Only terminal normalized text, never commentary, deltas or tool summaries.
@@ -291,5 +300,10 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
   if (!cancelled && t && t.source !== "comms") pushOmni("OMNI_THREAD", threadId, !errorCode ? completedReply : undefined);
   } finally {
     notifyTurnEnded(threadId, turnStatus);
+    // After everything else, on its own: it only takes notes (omni/model-access.ts). A turn Hermes refused
+    // before it ran showed no model anything.
+    if (entry.runId && watching()) watchTurn(async () => ({ threadId, turnId, model: ran ?? (await hermes.modelOptions()).current, rows: toolRows ?? (await rowsOfTurn(threadId, norm.runStartSec)) }));
   }
 }
+/** The tool rows of a turn that ended without its transcript (stopped, cut off). */
+const rowsOfTurn = async (threadId: string, sinceSec: number | undefined): Promise<ToolRow[]> => toolRowsOf(await hermes.getMessages(threadId, { limit: 60, timeoutMs: VERIFY_TIMEOUT_MS }), sinceSec);

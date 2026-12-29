@@ -1,7 +1,7 @@
 /**
  * `prism setup --json` is a contract: an agent (the prism-setup skill) reads its lines. Every byte
  * it writes, and its exit code, against fixtures/setup-json-golden.json, which was recorded from
- * 0.9.7 before the guided setup existed. A deliberate change: SETUP_GOLDEN=write, and read the diff.
+ * 0.9.8 before the guided setup existed. A deliberate change: SETUP_GOLDEN=write, and read the diff.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

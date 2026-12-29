@@ -323,7 +323,42 @@ export interface LabelReviewHost {
   decide(id: string, items: Array<{ id: string; seen: string[] }>, label: string | null): Promise<LabelOutcome>;
   undo(id: string, ids: string[]): Promise<LabelOutcome>;
 }
+/** What an AI may see: everything; notes with at least one of these tags (none = nothing); or notes with none of them. */
+export type ModelAccess = "all" | { only: string[] } | { except: string[] };
+export interface ModelRef { provider: string; model: string }
+export interface ModelAccessPolicy {
+  watching: boolean;
+  /** `model` "*": every model of that provider without a rule of its own. */
+  rules: Array<ModelRef & { access: ModelAccess }>;
+  /** Every AI without a rule: what is added later. */
+  other: ModelAccess;
+  /** null: Prism's own words, and Auto's local model. */
+  privateChats: { about: string | null; keepOn: ModelRef | null };
+}
+export interface ModelAccessStatus {
+  policy: ModelAccessPolicy | null;
+  ais: Array<{ provider: string; name: string; models: string[] }>;
+  keepDays: number;
+  /** What Auto goes by while the owner says nothing else; null without Auto. */
+  auto: { about: string; keepOn: ModelRef | null; choices: ModelRef[] } | null;
+}
+export interface ModelAccessReport {
+  days: number; since: string | null;
+  models: Array<ModelRef & {
+    access: ModelAccess; turns: number;
+    notes: number; notesHeld: number; notesUnknown: number; turnsHeld: number; turnsUnsorted: number; chats: number; chatsHeld: number;
+    tools: Array<{ name: string; count: number }>;
+  }>;
+  examples: Array<ModelRef & { kind: "note" | "chat"; id: string; title: string | null; tags: string[]; private: boolean; unsorted: boolean; at: string }>;
+}
+export interface ModelAccessHost {
+  status(): Promise<ModelAccessStatus>;
+  save(policy: ModelAccessPolicy): Promise<{ policy: ModelAccessPolicy }>;
+  report(): Promise<ModelAccessReport>;
+}
 export interface HostServices {
+  /** Which notes each of the assistant's AIs may see, by tag (server owner only). */
+  modelAccess?: ModelAccessHost;
   /** Check a classifier's labels (server owner only). */
   labelReview?: LabelReviewHost;
   /** Vault clean-up rules (server owner only; everything is off until turned on). */
@@ -457,6 +492,11 @@ export function createHttpHostServices(opts: HttpHostServicesOptions): HostServi
       resume: id => call("POST", `/api/index/jobs/${enc(id)}/resume`),
     },
     githubSync,
+    modelAccess: {
+      status: () => call("GET", "/api/omni/model-access"),
+      save: (policy) => call("PUT", "/api/omni/model-access", policy),
+      report: () => call("GET", "/api/omni/model-access/report"),
+    },
     notionDbSync,
     calendarSyncRange: (from, to) => {
       if (!ISO_DAY.test(from) || !ISO_DAY.test(to)) return Promise.reject(new HostServiceError(400, "bad_request", "dates must be YYYY-MM-DD"));
