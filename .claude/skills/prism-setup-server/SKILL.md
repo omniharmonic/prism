@@ -71,7 +71,7 @@ The owner signs in on the server's own computer without email:
   prints nothing secret.
 - A checkout: `npm run signin -w @prism/server` while the server runs. Same thing.
 
-The browser lands on the setup checklist (Workspace settings → Server). If the owner has no
+The browser lands on the setup checklist (Workspace settings → Connections). If the owner has no
 password yet, it asks for one first. A password is what signs a phone or another computer in.
 
 **Never paste a sign-in link, a token or the host key into this conversation**, and never print
@@ -111,7 +111,7 @@ The server's `.env` (0600). Required: `PARACHUTE_TOKEN`, `SESSION_SECRET`, `CAPA
 - Host install: `prism status --json` exits 0; `prism setup --json` reports `server` done.
 - Checkout: `cd apps/server && npm run typecheck` is clean and the server starts with no
   `assertConfig()` throw; `curl -fsS http://localhost:8787/api/version` answers.
-- Signed in as the owner, **Workspace settings → Server** shows the checklist with every "Your
+- Signed in as the owner, **Workspace settings → Connections** shows the checklist with every "Your
   workspace" step ticked.
 - Security e2e (checkout, self-provisioning, safe on any vault):
   `cd apps/server && node --env-file=.env --import tsx scripts/verify-gateway.ts` →

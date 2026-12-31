@@ -35,6 +35,8 @@ export interface HostState {
   createdAt: string;
   updatedAt: string;
   history: HistoryEntry[];
+  /** The apps the person chose in the setup (choice.ts); absent = never asked. */
+  apps?: string[];
   /**
    * The last update that did not become healthy (and was rolled back), until a later update
    * succeeds. Never also `previous`: `prism status` reports it here, as failed. `treeKept` =

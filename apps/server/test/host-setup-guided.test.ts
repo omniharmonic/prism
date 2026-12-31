@@ -51,6 +51,7 @@ async function setup(w: World, who: ReturnType<typeof person> | null, args: stri
   const h = (r.human ?? {}) as { next?: string; resume?: string; guided?: string };
   return { r, h, out, all: [who?.text() ?? "", out, h.guided ?? [h.next, h.resume].join("\n")].join("\n") };
 }
+const APPS_QUESTION = "Type the numbers, like 2 or 2 3, or press Return for all four:";
 const NEW = ["--port", String(PORT)];
 
 /** The commands as they would go: Parachute appears, and its password is set. */
@@ -63,12 +64,12 @@ const signIn = (w: World) => void (w.checklist.find((s) => s.id === "owner")!.do
 
 test("guided, from nothing: the questions are asked here, the pinned commands run as they are, and one run ends signed in", async () => {
   const w = mac();
-  const who = person([EMAIL, "y", ""], works(w));
+  const who = person(["", EMAIL, "y", ""], works(w));
   const ask = who.p.ask;
   who.p.ask = (q) => (/signed in/.test(q) && signIn(w), ask(q));
   const { r, h, out } = await setup(w, who, NEW);
   assert.equal(r.code, EXIT.OK, who.text());
-  assert.deepEqual(who.asked, ["Your email address:", "Install it now? [y/N]", "Press Return here when you have signed in:"]);
+  assert.deepEqual(who.asked, [APPS_QUESTION, "Your email address:", "Install it now? [y/N]", "Press Return here when you have signed in:"]);
   assert.deepEqual(who.ran, [...INSTALL, setPasswordCommand(join(w.home, ".bun/bin/parachute"), w.layout.parachuteHome).run]);
   assert.match(who.text(), /hub 0\.7\.19 and @openparachute\/vault 0\.7\.9/);
   assert.match(readFileSync(w.layout.envFile, "utf8"), new RegExp(`^OWNER_EMAIL=${EMAIL}$`, "m"));
@@ -127,14 +128,14 @@ test("guided: a password that is not set (failed or cancelled) can be tried agai
 
 test("guided: the email is asked until it is one, three times at most; none = nothing is installed", async () => {
   const bad = mac();
-  const three = person(["nonsense", "a b@c.d", "x@y"]);
+  const three = person(["", "nonsense", "a b@c.d", "x@y"]);
   const r = await setup(bad, three, NEW);
-  assert.deepEqual([r.r.code, r.r.stoppedAt, three.asked.length], [EXIT.NEEDS_PERSON, "install", 3]);
+  assert.deepEqual([r.r.code, r.r.stoppedAt, three.asked.length], [EXIT.NEEDS_PERSON, "install", 4]);
   assert.equal(existsSync(bad.layout.prefix), false);
   assert.ok(r.h.guided!.includes(`"${bad.bundle}/bin/prism" setup`), "not installed yet: the unpacked CLI");
 
   const w = mac();
-  const second = person(["nonsense", EMAIL, "n"]);
+  const second = person(["", "nonsense", EMAIL, "n"]);
   await setup(w, second, NEW);
   assert.match(second.text(), /does not look like an email address/);
   assert.match(readFileSync(w.layout.envFile, "utf8"), new RegExp(`^OWNER_EMAIL=${EMAIL}$`, "m"));
@@ -254,6 +255,7 @@ function terminal(steps: string[], o: { files?: string[]; root?: string } = {}):
 
 test("in a terminal, from nothing to signed in: email, the install, Parachute's own password questions, the sign-in", needsExpect, async () => {
   const r = await terminal([
+    "want {all four: }", "send \"\\r\"",
     "want {Your email address: }", "send \"nonsense\\r\"",
     "want {Your email address: }", `send "${EMAIL}\\r"`,
     "want {Install it now? [y/N] }", "send \"y\\r\"",
@@ -272,18 +274,18 @@ test("in a terminal, from nothing to signed in: email, the install, Parachute's 
 });
 
 test("in a terminal: Ctrl-C at the question, and at Parachute's password, leaves no lock and says how to go on", needsExpect, async () => {
-  const q = await terminal([`want {Your email address: }`, `send "${EMAIL}\\r"`, "want {Install it now? [y/N] }", "send \"\\003\""]);
+  const q = await terminal(["want {all four: }", "send \"\\r\"", `want {Your email address: }`, `send "${EMAIL}\\r"`, "want {Install it now? [y/N] }", "send \"\\003\""]);
   assert.equal(q.code, EXIT.NEEDS_PERSON, q.out);
   assert.match(q.out, /Nothing was installed\.[\s\S]*Nothing is lost/);
   assert.equal(existsSync(join(q.root, "Host/.setup.lock")), false);
 
-  const pw = await terminal([`want {Your email address: }`, `send "${EMAIL}\\r"`, "want {Install it now? [y/N] }", "send \"y\\r\"", "want {New password: }", "send \"\\003\"", "want {Try again? [y/N] }", "send \"n\\r\""]);
+  const pw = await terminal(["want {all four: }", "send \"\\r\"", `want {Your email address: }`, `send "${EMAIL}\\r"`, "want {Install it now? [y/N] }", "send \"y\\r\"", "want {New password: }", "send \"\\003\"", "want {Try again? [y/N] }", "send \"n\\r\""]);
   assert.equal(pw.code, EXIT.NEEDS_PERSON, pw.out);
   assert.equal(existsSync(join(pw.root, "Host/.setup.lock")), false);
 });
 
 test("in a terminal: no network is not taken for an install", needsExpect, async () => {
-  const r = await terminal([`want {Your email address: }`, `send "${EMAIL}\\r"`, "want {Install it now? [y/N] }", "send \"y\\r\""], { files: ["offline"] });
+  const r = await terminal(["want {all four: }", "send \"\\r\"", `want {Your email address: }`, `send "${EMAIL}\\r"`, "want {Install it now? [y/N] }", "send \"y\\r\""], { files: ["offline"] });
   assert.equal(r.code, EXIT.NEEDS_PERSON, r.out);
   assert.match(r.out, /Could not resolve host[\s\S]*That did not work/);
 });

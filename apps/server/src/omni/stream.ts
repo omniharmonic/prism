@@ -112,6 +112,8 @@ export function errorCodeOf(data: Record<string, unknown>, text = ""): string {
   const code = typeof data.code === "string" ? data.code : typeof data.turn_exit_reason === "string" ? data.turn_exit_reason : "";
   const msg = typeof data.message === "string" ? data.message : "";
   const s = `${code}\n${msg}\n${text}`.slice(0, 4000);
+  // The model's provider would not answer this conversation (Hermes' own words for it).
+  if (/content[_ ]policy|safety filter refused|declined to respond/i.test(s)) return "model_refused";
   if (/\b(401|403)\b|\bauth\b|auth_|authenticat|authoriz|unauthori[sz]ed|oauth|credential|api[ _-]?key|forbidden/i.test(s)) return "auth";
   if (/\b429\b|quota|usage[ _-]?limit|rate[ _-]?limit|too many requests/i.test(s)) return "usage_limit";
   if (/\b402\b|budget|billing|insufficient (credit|fund|balance)|out of credit/i.test(s)) return "budget";

@@ -46,6 +46,8 @@ export const omniConfig = {
   /** How long a cancel keeps asking Hermes to stop the run (it cannot be stopped until its
    *  agent exists, a few seconds after the run starts). */
   stopRetryMs: (): number => int("OMNI_HERMES_STOP_RETRY_MS", 30_000),
+  /** How long the notification for an answer waits for the watch that asked to show it. */
+  watchPushHoldMs: (): number => int("OMNI_WATCH_PUSH_HOLD_MS", 20_000),
   /** Hard ceiling for one turn's stream. */
   turnMaxMs: (): number => int("OMNI_TURN_MAX_MS", 60 * 60_000),
   /** Default lifetime of a proposed approval. */
@@ -158,11 +160,21 @@ export const omniConfig = {
     return out;
   },
   /** The decision model's endpoint (LM Studio's `systemone`). Plain http on loopback only; anything else = no router. */
+  /**
+   * `OMNI_PRIVATE_CHATS`: what Prism does with chats and notes an AI may not see (`omni/left-out.ts`).
+   * `off` (default): nothing. `record`: judge after each turn whether private notes were missed, and only
+   * write the verdict down. `on`: offer the other model in the app, label chats, keep private ones off
+   * the models that may not read them. For `on`, the agent's vault key must follow the model too.
+   */
+  privateChats: (): "off" | "record" | "on" => {
+    const v = (env("OMNI_PRIVATE_CHATS") ?? "").trim().toLowerCase();
+    return v === "on" || v === "record" ? v : "off";
+  },
   autoRouterUrl: (): string => env("OMNI_AUTO_ROUTER_URL") ?? "http://127.0.0.1:1234/v1/systemone",
   /** The decision model (a `local/` LM Studio name). */
   autoRouterModel: (): string => env("OMNI_AUTO_ROUTER_MODEL") ?? "local/nemotron-decision-8b",
   /** The most an Auto decision may hold a turn up, everything included (history, inventory, the model). */
-  autoRouterTimeoutMs: (): number => int("OMNI_AUTO_ROUTER_TIMEOUT_MS", 1_500),
+  autoRouterTimeoutMs: (): number => int("OMNI_AUTO_ROUTER_TIMEOUT_MS", 3_000),
   /** How sure the router must be (0–1) to move an Auto thread OFF the model it is on. */
   autoSwitchThreshold: (): number => {
     const n = Number(env("OMNI_AUTO_SWITCH_P"));

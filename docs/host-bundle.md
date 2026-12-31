@@ -2,7 +2,7 @@
 
 **Status:** released. Built by the tag-triggered CI release job ([Release](#release)) with
 Developer ID signing, notarization and a minisign-signed `SHA256SUMS`; current release
-[`prism-host-v0.9.8`](https://github.com/omniharmonic/prism/releases/tag/prism-host-v0.9.8).
+[`prism-host-v0.9.9`](https://github.com/omniharmonic/prism/releases/tag/prism-host-v0.9.9).
 No Parachute payload yet: Prism runs agent-installed **stock Parachute** under
 its own hub agent instead ([Stock Parachute](#stock-parachute-the-fallback)).
 
@@ -228,7 +228,7 @@ runs). Every command is safe to run twice.
 
 | Command | What it does |
 |---|---|
-| `prism setup [--from STEP] [--owner-email E] [--no-signin] [--port N] [--parachute-bin P] [--no-launchd] [--dry-run] [--json]` | The whole setup as one resumable, idempotent run (the `prism-setup` skill drives it). See [Setup run](#setup-run-prism-setup). |
+| `prism setup [--for APPS] [--from STEP] [--owner-email E] [--no-signin] [--port N] [--parachute-bin P] [--no-launchd] [--dry-run] [--json]` | The whole setup as one resumable, idempotent run (the `prism-setup` skill drives it). See [Setup run](#setup-run-prism-setup). |
 | `prism token mint\|rotate\|status [--force] [--expires-in S]` | The server's Parachute vault write token, minted by the Parachute CLI **straight into `.env`** and never shown. See [The vault token](#the-vault-token-prism-token). |
 | `prism doctor [--port N]` | Machine check: macOS, Apple silicon (also under Rosetta), macOS ≥ 14, not root, the server port free, ≥ 2 GB free disk. |
 | `prism install --owner-email E [--port N] [--app-origin URL] [--parachute external\|stock\|none\|embedded] [--parachute-url URL] [--parachute-vault NAME] [--parachute-hub-origin URL] [--parachute-token-file F] [--parachute-bin P] [--parachute-vault-bin P] [--parachute-home DIR] [--no-launchd] [--no-start] [--no-signin] [--skip-checks] [--force]` | Doctor → folders (0700) → copy this bundle to `app/<version>` → `current` → `bin/prism` → `.env` (0600) → `state.json` → plist → `launchctl bootout` + `bootstrap` → wait for health (when a vault token is set) → **`prism signin`** (opens the owner's one-time sign-in link in the browser; `--no-signin` skips it). The result carries `signin: {opened, expiresAt}` or `{next: "prism signin", why}` — never a link. `--no-launchd` writes no plist and runs no launchctl (tests, or running it yourself). Refuses a different version over an install (use `update`). **Over kept data** (a prefix with a `.env` but no `state.json`, i.e. after `prism uninstall`) and without an explicit `--parachute`, install first runs `prism setup`'s own `vault` step (the same code), so stock Parachute's hub agent comes back — or a Parachute that runs is reused — before the server starts; the result carries `parachute: {step: "vault", state, detail, changed, next?, commands?}`. Exit codes: **0** = running and the vault answers; **11** = running but the server cannot reach the vault (`next: "prism setup --from vault"`, with the vault step's own `next`/`commands` when it needs the person); **11** with `next: "prism logs --lines 50"` = the server did not become healthy. |
@@ -267,6 +267,11 @@ runs). Every command is safe to run twice.
 | 78 | `prism run --foreground`: the configuration cannot start a server (no vault token / owner). |
 
 ## Setup run (`prism setup`)
+
+`--for prism,comms,omni,minutes` says which apps the person wants (in a terminal a new setup asks).
+It is kept in `state.json` (`apps`) and adds up. Choosing Comms sets `COMMS_ENABLED=true` and
+restarts the server; no send switch is touched. Without `prism`, the `mac-client` step is skipped.
+Minutes alone installs nothing. With a choice, the last JSON line has `chosen`.
 
 One run takes a Mac from an unpacked bundle to a working Prism (launch plan Phase 2, "One
 resumable skill run"; `packaging/host/cli/setup.ts`). Every step **checks before it acts**: a step
@@ -493,7 +498,7 @@ The installer never prints a secret; the owner's first sign-in is `prism signin`
   owner session cookie (not `Secure`: the local origin is plain http), then redirects: a
   native sign-in waiting in this browser → `/auth/device/continue` (as after a magic link);
   no password yet → `/set-password?next=/setup`; setup unfinished → `/setup` (Workspace
-  settings → Server, the checklist); else `/`. An expired or used link →
+  settings → Connections, the checklist); else `/`. An expired or used link →
   `/?login=local-expired`.
 - **The link's origin** is `APP_ORIGIN` when that is this machine's own http address, else
   `http://localhost:<PORT>` (the session is then for that local address; for daily use the

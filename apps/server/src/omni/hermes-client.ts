@@ -36,6 +36,7 @@
  * (`setHermesFetchForTests`): no test ever reaches a real Hermes.
  */
 import { omniConfig } from "./config";
+import { withKnownModels } from "./model-inventory";
 
 export type HermesFetch = (url: string, init: RequestInit) => Promise<Response>;
 let fetchImpl: HermesFetch | null = null;
@@ -75,7 +76,7 @@ export interface ModelChoice {
 }
 /** `GET /api/model/options`, reduced to what Omni reads. */
 export interface HermesModelOptions {
-  providers: Array<{ slug: string; name: string; authenticated: boolean; models: string[] }>;
+  providers: Array<{ slug: string; name: string; authenticated: boolean; models: string[]; abilities?: Record<string, { reasoning: boolean; fast: boolean }> }>;
   /** Hermes' configured default (`model.default`), when it says. */
   current: ModelChoice | null;
 }
@@ -91,7 +92,9 @@ export function parseModelOptions(raw: Record<string, unknown>): HermesModelOpti
     const models = (Array.isArray(r.models) ? r.models : [])
       .map((m) => str(m) ?? (m && typeof m === "object" ? str((m as Record<string, unknown>).id) : null))
       .filter((m): m is string => m !== null);
-    providers.push({ slug, name: str(r.name) ?? slug, authenticated: r.authenticated !== false, models });
+    const caps = r.capabilities && typeof r.capabilities === "object" ? Object.entries(r.capabilities as Record<string, unknown>) : [];
+    const abilities = Object.fromEntries(caps.map(([m, v]) => [m, { reasoning: (v as { reasoning?: unknown } | null)?.reasoning === true, fast: (v as { fast?: unknown } | null)?.fast === true }]));
+    providers.push({ slug, name: str(r.name) ?? slug, authenticated: r.authenticated !== false, models, ...(caps.length ? { abilities } : {}) });
   }
   const model = str(raw?.model);
   const provider = str(raw?.provider);
@@ -288,7 +291,7 @@ export const hermes = {
    * A gap of `idleMs` with no bytes at all (Hermes sends `: keepalive` every 30 s) ends it
    * with `hermes_timeout`.
    */
-  async *chatStream(id: string, message: string, signal: AbortSignal, idleMs = omniConfig.streamIdleMs(), runtime: ModelChoice | null = null, images: string[] = []): AsyncGenerator<HermesStreamFrame> {
+  async *chatStream(id: string, message: string, signal: AbortSignal, idleMs = omniConfig.streamIdleMs(), runtime: ModelChoice | null = null, images: string[] = [], options?: Record<string, unknown>): AsyncGenerator<HermesStreamFrame> {
     const { url, key } = base();
     const ac = new AbortController();
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
@@ -322,9 +325,10 @@ export const hermes = {
           // switch mid-conversation was silently ignored. Hermes keeps the lock on the SESSION
           // (its configured default is untouched) and fails the turn rather than fall back to
           // another model. Omitted = whatever the session already holds, else Hermes' default.
+          // `model_options`: how hard to think, fast mode. Read per message; a lock without them clears the earlier ones.
           // With pictures (`images`: `data:image/…` URLs) the message is content parts: the text, then one
           // `image_url` part each (Hermes' session chat takes the Chat Completions vision shape).
-          body: JSON.stringify({ message: contentFor(message, images), ...(runtime ? { model: runtime.model, provider: runtime.provider, require_model_lock: true } : {}) }),
+          body: JSON.stringify({ message: contentFor(message, images), ...(runtime ? { model: runtime.model, provider: runtime.provider, require_model_lock: true } : {}), ...(options ? { model_options: options } : {}) }),
           redirect: "error",
           signal: ac.signal,
         });
@@ -414,10 +418,13 @@ export const hermes = {
       throw e;
     }
   },
-  /** `GET /api/model/options`: the providers Hermes can reach and their models (its picker inventory). */
+  /**
+   * `GET /api/model/options`: the providers Hermes can reach and their models (its picker inventory),
+   * with the models it leaves out only while its list is old (`model-inventory.ts`).
+   */
   async modelOptions(): Promise<HermesModelOptions> {
-    const raw = await request<Record<string, unknown>>("GET", "/api/model/options");
-    return parseModelOptions(raw);
+    const ask = async () => parseModelOptions(await request<Record<string, unknown>>("GET", "/api/model/options"));
+    return withKnownModels(await ask(), ask);
   },
   /**
    * `GET /api/model/default`: is the default-model route there (the agent repo's `omni-core-patches`

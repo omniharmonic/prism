@@ -2,7 +2,7 @@
  * "Recovered text" (server owner): what a page held when a newer copy replaced typing
  * that had not been saved, and pages whose live changes cannot be saved.
  *
- * Mounted in Network → Server (every page) and, filtered to one page, under the live
+ * Mounted in Workspace settings → Connections (every page) and, filtered to one page, under the live
  * document's "replaced part of this page" notice. It renders NOTHING when the viewer is
  * not the server owner (the list answers 403), on the legacy desktop (no server), or when
  * the server is older — `fallback` is shown instead where the caller has one.

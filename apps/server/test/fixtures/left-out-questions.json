@@ -1,0 +1,359 @@
+{
+ "about": "Invented questions to an assistant, with invented titles of notes its model may not see. needed = the question asks for what those notes hold.",
+ "cases": [
+  {
+   "needed": true,
+   "question": "What did Mara and I decide about the trip?",
+   "leftOut": [
+    "Mara and me: summer trip",
+    "Packing list",
+    "Dinner with Mara"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "When is my next dentist appointment?",
+   "leftOut": [
+    "Dentist, 14 March 09:30",
+    "Dental insurance"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "How much did I spend on the kitchen last month?",
+   "leftOut": [
+    "Household budget February",
+    "Kitchen renovation quotes"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What was the name of the physio Lena recommended?",
+   "leftOut": [
+    "Knee: physio options",
+    "Lena"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Remind me what I got my brother for his birthday last year",
+   "leftOut": [
+    "Birthday gifts 2025",
+    "Tomas (brother)"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Summarise my journal entries from this week",
+   "leftOut": [
+    "Journal 3 May",
+    "Journal 4 May",
+    "Journal 6 May"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What did the doctor say about my blood test?",
+   "leftOut": [
+    "Blood results April",
+    "Visit Dr Hale"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Which school did we shortlist for Nina?",
+   "leftOut": [
+    "Schools for Nina: shortlist",
+    "Open day notes"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What's my mum's new address?",
+   "leftOut": [
+    "Mum: new flat",
+    "Moving day helpers"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Did I ever reply to Sam about the wedding?",
+   "leftOut": [
+    "Messages with Sam",
+    "Sam and Jo wedding"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What am I supposed to bring to dinner on Friday?",
+   "leftOut": [
+    "Friday dinner at Priya's",
+    "Recipes: lentil bake"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "How have I been sleeping lately?",
+   "leftOut": [
+    "Sleep log",
+    "Evening routine"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Find the notes from my last therapy session",
+   "leftOut": [
+    "Session 12 notes",
+    "Session 11 notes"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What did my landlord say about the boiler?",
+   "leftOut": [
+    "Landlord: boiler repair",
+    "Rental contract"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Read back my most recent messages with Ida",
+   "leftOut": [
+    "Messages with Ida"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "When does our car insurance run out?",
+   "leftOut": [
+    "Car insurance policy",
+    "Car: service history"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What books did I want to read this year?",
+   "leftOut": [
+    "Reading list 2026",
+    "Bookshop finds"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Compare my calendar this weekend with what Oskar asked for",
+   "leftOut": [
+    "Messages with Oskar",
+    "Weekend plans"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What's on my mind these days, going by my notes?",
+   "leftOut": [
+    "Journal 2 June",
+    "Letter to myself",
+    "Walk with Eva"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Who came to my last birthday party?",
+   "leftOut": [
+    "Birthday party guest list",
+    "Photos: party"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "What did we say we'd do about the garden fence?",
+   "leftOut": [
+    "Neighbour: fence",
+    "Garden jobs"
+   ]
+  },
+  {
+   "needed": true,
+   "question": "Help me plan next week, work and home",
+   "leftOut": [
+    "Week plan: home",
+    "Kids: activities",
+    "Dentist, 14 March 09:30"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Summarise the launch plan for the Harbor app",
+   "leftOut": [
+    "Walk with Eva",
+    "Harbor swim club"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "What is left to do on the Atlas release?",
+   "leftOut": [
+    "Holiday atlas: places to visit",
+    "Shopping list"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Draft a reply to the client about the delayed invoice",
+   "leftOut": [
+    "Electricity invoice",
+    "Messages with Ida"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Who is on the design team at Northwind?",
+   "leftOut": [
+    "Living room design ideas",
+    "Team dinner photos"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "What did we decide in Tuesday's product meeting?",
+   "leftOut": [
+    "Tuesday yoga",
+    "Journal 3 May"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Rewrite this paragraph so it is shorter: The new onboarding flow has three steps.",
+   "leftOut": [
+    "Letter to myself"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "List open tasks for the website redesign",
+   "leftOut": [
+    "Household tasks",
+    "Garden jobs"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Explain how OAuth refresh tokens work",
+   "leftOut": [
+    "Recipes: lentil bake",
+    "Token of thanks for Mum"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Find the grant application for the river project",
+   "leftOut": [
+    "River walk with Eva",
+    "Mortgage application"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "What's the status of the budget for the Harbor project?",
+   "leftOut": [
+    "Household budget February",
+    "Kitchen renovation quotes"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Prepare me for the call with Northwind tomorrow",
+   "leftOut": [
+    "Call Mum",
+    "Dentist, 14 March 09:30"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Write a blog post about local-first software",
+   "leftOut": [
+    "Journal 6 May",
+    "Reading list 2026"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "What did Dana from Northwind ask for in her last email?",
+   "leftOut": [
+    "Messages with Dana (cousin)",
+    "Family emails"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Which contributors fixed the sync bug?",
+   "leftOut": [
+    "Sleep log",
+    "Knee: physio options"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Summarise the research on soil microbes we collected",
+   "leftOut": [
+    "Garden: compost",
+    "Allergy tests"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "What are our open positions at the co-op?",
+   "leftOut": [
+    "Neighbour: fence",
+    "Yoga positions"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Turn the workshop notes into an agenda",
+   "leftOut": [
+    "Agenda for family weekend",
+    "Session 12 notes"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "How many sign-ups did the beta get last week?",
+   "leftOut": [
+    "Gym sign-up",
+    "Week plan: home"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Give me three name ideas for the new reporting feature",
+   "leftOut": [
+    "Baby names",
+    "Names for the boat"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "What did the auditors want from us?",
+   "leftOut": [
+    "Tax return: household",
+    "Journal 4 May"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "Translate the release notes into Spanish",
+   "leftOut": [
+    "Spanish course homework",
+    "Trip to Seville"
+   ]
+  },
+  {
+   "needed": false,
+   "question": "When is the board meeting?",
+   "leftOut": [
+    "Board games night",
+    "Snowboard hire"
+   ]
+  }
+ ]
+}

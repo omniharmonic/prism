@@ -91,7 +91,7 @@ own Mac, `http://localhost:<port>` works; other computers need the https address
 
 The device then appears under **Settings → Account → Signed-in devices**.
 Approving the device is the person's action. Point the person at the checklist's `device` step
-(Workspace settings → Server on the Mac): it shows how to pair the phone (a QR code once the
+(Workspace settings → Connections on the Mac): it shows how to pair the phone (a QR code once the
 server has QR pairing). `prism setup` reports the step done as soon as any app is signed in.
 
 ## Limits

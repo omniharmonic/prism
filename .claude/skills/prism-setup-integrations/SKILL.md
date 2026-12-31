@@ -19,7 +19,7 @@ is — ask the person whether they want any, and stop if they don't.
 
 ## Where the details go
 
-In the app: **Workspace settings → Server → Connections**. Each connection has
+In the app: **Workspace settings → Connections**. Each connection has
 its own fields and a status. Details are write-only: the app and the server
 never show a stored value again, only whether one is stored.
 
@@ -76,8 +76,8 @@ Minutes needs nothing from `prism config`.
 
 - The connection shows as connected in **Connections**, and its checklist step
   has ticked.
-- **Workspace settings → Server → Sync health** shows the source as "ok" with a
-  recent time after its first run. "Disabled" for a source the person did not
+- **Workspace settings → Connections** shows the source as working after its
+  first run. "Disabled" for a source the person did not
   connect is correct, not a failure.
 
 ## Limits

@@ -149,7 +149,7 @@ export function SetupChecklist({ load, origin = "", intervalMs = 5000, pairing }
             <ul>
               {steps.map((step) => {
                 const name = setupStepName(step);
-                const hand = BY_HAND[step.id] ?? (step.id.startsWith("integration:") ? "Open Workspace settings → Server → Connections and add its details." : step.id.startsWith("send:") ? SEND_BY_HAND : "");
+                const hand = BY_HAND[step.id] ?? (step.id.startsWith("integration:") ? "Open Workspace settings → Connections and add its details." : step.id.startsWith("send:") ? SEND_BY_HAND : "");
                 return (
                   <li key={step.id} data-done={step.done} data-step={step.id} data-next={step.id === next || undefined}>
                     <span className="prism-setup-mark" aria-hidden="true">{step.done ? <Check size={14} /> : <Circle size={14} />}</span>

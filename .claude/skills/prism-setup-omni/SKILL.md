@@ -6,7 +6,7 @@ version: 0.1.0
 
 # Prism Setup — Omni
 
-Omni is an app for iPhone and iPad (and Mac, built from source) that talks to an agent **you run
+Omni is an app for Mac, iPhone and iPad that talks to an agent **you run
 yourself**: [Hermes](https://github.com/NousResearch/hermes-agent), on the same Mac as Prism.
 Prism sits between them. It signs the app in, and anything the agent wants to send to another
 person waits in the app until the owner approves that exact draft.

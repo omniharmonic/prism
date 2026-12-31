@@ -8,7 +8,8 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
-import type { AppStatus } from "./apps";
+import { onlyNeedsApp, type AppStatus } from "./apps";
+import { APP_IDS, parseAnswer, type AppId } from "./choice";
 import { isEmail } from "./hostenv";
 
 /** The person at the terminal (main.ts makes it; tests answer for them). */
@@ -84,6 +85,30 @@ export function terminalPerson(): Person {
       return () => void process.off("SIGINT", stop);
     },
   };
+}
+
+/** The first question of a new install. Null = Ctrl-C, or three answers that were not one. */
+export async function askApps(person: Person): Promise<AppId[] | null> {
+  person.say(
+    [
+      "",
+      "What do you want to use?",
+      "",
+      ...APP_IDS.map((id, i) => `  ${i + 1}  ${APP_NAMES[id].padEnd(9)}${APP_LINKS[id]!.what}`),
+      "",
+      "Prism, Comms and Omni share one server, which this sets up on this Mac. Minutes works on its",
+      "own. You can add another app later.",
+      "",
+    ].join("\n"),
+  );
+  for (let i = 0; i < 3; i++) {
+    const a = await person.ask("Type the numbers, like 2 or 2 3, or press Return for all four: ");
+    if (a === null) return null;
+    const apps = parseAnswer(a);
+    if (apps) return apps;
+    person.say("Please type numbers from 1 to 4.");
+  }
+  return null;
 }
 
 const yes = (a: string | null) => a !== null && /^y(es)?$/i.test(a);
@@ -209,11 +234,12 @@ export const GUIDED_TITLES: Record<string, string> = {
 
 /** Where each app comes from (the same links as site/download/index.html). */
 export const APP_LINKS: Record<string, { what: string; mac?: string; iphone?: string }> = {
-  prism: { what: "your workspace", mac: "https://github.com/omniharmonic/prism/releases/latest", iphone: "https://testflight.apple.com/join/nY74zHwC" },
-  comms: { what: "your messages in one app", iphone: "https://testflight.apple.com/join/vVw4K48q" },
-  omni: { what: "your personal agent", iphone: "https://testflight.apple.com/join/BXNUvYJd" },
-  minutes: { what: "meeting notes", mac: "https://github.com/omniharmonic/minutes-releases/releases/latest", iphone: "https://testflight.apple.com/join/jWJ68SJV" },
+  prism: { what: "your workspace", mac: "https://github.com/omniharmonic/prism/releases/latest/download/Prism-Client.dmg", iphone: "https://testflight.apple.com/join/nY74zHwC" },
+  comms: { what: "your messages in one app", mac: "https://github.com/omniharmonic/comms-oss/releases/latest/download/Comms.dmg", iphone: "https://testflight.apple.com/join/vVw4K48q" },
+  omni: { what: "your personal agent", mac: "https://github.com/omniharmonic/omni-oss/releases/latest/download/Omni.dmg", iphone: "https://testflight.apple.com/join/BXNUvYJd" },
+  minutes: { what: "meeting notes", mac: "https://github.com/omniharmonic/minutes-releases/releases/latest/download/Minutes.zip", iphone: "https://testflight.apple.com/join/jWJ68SJV" },
 };
+export const APP_NAMES: Record<AppId, string> = { prism: "Prism", comms: "Comms", omni: "Omni", minutes: "Minutes" };
 export const DOWNLOAD_PAGE = "https://prism.pub/download/";
 
 export interface GuidedEnd {
@@ -222,6 +248,8 @@ export interface GuidedEnd {
   /** The owner step, when it still waits. */
   owner?: { human?: ForReader; next?: string };
   apps?: AppStatus[];
+  /** The apps the person chose; none = all of them are listed. */
+  chosen?: readonly AppId[];
   address: string;
   macClientUrl?: string;
   /** `"<prefix>/bin/prism" <words>`, ready to paste. */
@@ -247,6 +275,7 @@ export function guidedEnd(e: GuidedEnd): string {
     e.owner || !prismReady
       ? [`Your Prism Server is installed: ${e.address}`, "Still to do: sign in and choose a password. This opens the sign-in page:", "", `  ${e.command("signin")}`]
       : [`Your Prism Server is ready: ${e.address}`];
+  if (e.chosen?.length) return ["", ...head, ...chosenSteps(e, e.chosen)].join("\n");
   const apps = (e.apps ?? []).flatMap((a) => {
     const l = APP_LINKS[a.app];
     const mac = a.app === "prism" ? e.macClientUrl ?? l?.mac : l?.mac;
@@ -265,6 +294,45 @@ export function guidedEnd(e: GuidedEnd): string {
     ...(e.address.startsWith("https://") ? [] : ["", "A phone needs an https address for your server. This sets one up with Tailscale:", "", `  ${e.command("reach tailscale")}`]),
     "",
     "Optional, whenever you like: mail, calendar and messages, in Prism under Workspace settings",
-    `→ Server. What each app needs: ${DOWNLOAD_PAGE}`,
+    `→ Connections. What each app needs: ${DOWNLOAD_PAGE}`,
   ].join("\n");
+}
+
+/** Only what the chosen apps still need, numbered in the order that works. */
+function chosenSteps(e: GuidedEnd, chosen: readonly AppId[]): string[] {
+  const status = (id: AppId) => e.apps?.find((a) => a.app === id);
+  const waiting = chosen.filter((id) => id === "prism" || id === "minutes" || !status(id)?.ready);
+  const ready = chosen.filter((id) => !waiting.includes(id));
+  const more = APP_IDS.filter((id) => !chosen.includes(id));
+  const steps: string[][] = [];
+  const comms = status("comms");
+  if (waiting.includes("comms") && !(comms && onlyNeedsApp(comms))) {
+    steps.push(
+      /messaging is off/.test(comms?.says ?? "")
+        ? ["Turn messaging on (it only reads; sending stays off):", `  ${e.command("config set COMMS_ENABLED=true")}`]
+        : ["Connect your messages, for Comms", `Open ${e.address} in your browser on this Mac, then Workspace settings → Connections.`, 'Or ask Claude Code to "set up Comms".'],
+    );
+  }
+  const omni = status("omni");
+  if (waiting.includes("omni") && omni && !onlyNeedsApp(omni)) steps.push(["Give Omni its agent", `Omni ${omni.says}`, ...(omni.next ? [`${omni.next[0]!.toUpperCase()}${omni.next.slice(1)}.`] : [])]);
+  if (!e.address.startsWith("https://") && chosen.some((id) => id !== "minutes")) {
+    steps.push(["Only for an iPhone or another Mac: give your server an https address, with Tailscale", `  ${e.command("reach tailscale")}`]);
+  }
+  for (const id of waiting) {
+    const l = APP_LINKS[id]!;
+    const mac = id === "prism" ? e.macClientUrl ?? l.mac : l.mac;
+    steps.push([
+      id === "minutes" ? "Install Minutes. It works on its own" : `Install ${APP_NAMES[id]}, and sign in to ${e.address}`,
+      ...(id === "prism" ? [`Browser: ${e.address}`] : []),
+      `Mac:     ${mac}`,
+      `iPhone:  ${l.iphone}`,
+      ...(id === "comms" || id === "omni" ? ["It needs macOS 26 or iOS 26."] : []),
+    ]);
+  }
+  return [
+    ...(ready.length ? ["", `Ready to use: ${ready.map((id) => APP_NAMES[id]).join(", ")}.`] : []),
+    ...(steps.length ? ["", `What is left for ${chosen.map((id) => APP_NAMES[id]).join(", ")}, in this order:`] : []),
+    ...steps.flatMap(([title, ...rest], i) => ["", `  ${i + 1}. ${title}`, ...rest.map((r) => `     ${r}`)]),
+    ...(more.length ? ["", `To add another app later (${more.join(", ")}), run this with its name:`, "", `  ${e.command(`setup --for ${more[0]}`)}`] : []),
+  ];
 }

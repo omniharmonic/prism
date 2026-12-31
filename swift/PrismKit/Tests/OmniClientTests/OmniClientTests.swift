@@ -189,6 +189,21 @@ final class OmniClientTests: XCTestCase {
         XCTAssertEqual(change.models.map(\.isHermesDefault), [true])
     }
 
+    func testNewChatsOnAutoIsSetAndRead() async throws {
+        let (omni, server) = try make { _ in .json(200, #"{"newChatsOnAuto":true}"#) }
+        let on = try await omni.setNewChatsOnAuto(true)
+        XCTAssertTrue(on)
+        XCTAssertEqual(server.requests[0].method, "PUT")
+        XCTAssertEqual(server.requests[0].path, "/api/omni/models/new-chats")
+        XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: server.requests[0].body), ["auto": true])
+        let (with, _) = try make { _ in .json(200, #"{"enabled":true,"models":[],"hermesDefault":null,"newChatsOnAuto":true}"#) }
+        let menu = try await with.models()
+        XCTAssertEqual(menu.newChatsOnAuto, true)
+        let (older, _) = try make { _ in .json(200, #"{"enabled":true,"models":[],"hermesDefault":null}"#) }
+        let old = try await older.models()
+        XCTAssertNil(old.newChatsOnAuto)
+    }
+
     func testAFailedDefaultChangeCarriesTheServersReason() async throws {
         let (omni, _) = try make { _ in
             .json(409, #"{"error":"hermes_refused","detail":"Hermes refused: no such model","hermesDefault":{"provider":"openai-codex","model":"gpt-5.6-sol"}}"#)

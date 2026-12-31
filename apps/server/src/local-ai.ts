@@ -31,7 +31,7 @@
 import { config } from "./config";
 import { getAgentRoutingSetting, setAgentRoutingSetting } from "./db";
 import { CLAUDE_MODELS, defaultMemoryProbe, isClaudeModel, type MemoryProbe } from "./agent-exec";
-import { admitLocal, lmStudioClient, releaseLocalModel, settingsFromConfig, tryAcquireLocalModel, type LocalModel, type SkillsSettings } from "./worker/skills";
+import { admitLocal, admitRemote, lmStudioClient, releaseLocalModel, settingsFromConfig, tryAcquireLocalModel, type LocalModel, type SkillsSettings } from "./worker/skills";
 import { existsSync } from "node:fs";
 import { resolveClaude } from "./agent-exec";
 import { openAICompatible, ProviderCallError, type OpenAICompatibleTarget } from "./providers/openai-compatible";
@@ -269,7 +269,7 @@ const SYSTEM = "You are a writing assistant inside Prism, a notes app. Follow th
 export async function runLocalInteractive(model: string, prompt: string, signal?: AbortSignal, opts: { maxTokens?: number; timeoutMs?: number; target?: OpenAICompatibleTarget } = {}): Promise<string> {
   const s = localSettings();
   const local: LocalModel = lmStudioClient(opts.target?.baseUrl ?? s.localBaseUrl, fetchImpl, opts.target?.apiKeyEnv ?? null);
-  const verdict = await admitLocal({ local, memoryProbe: probe, settings: s }, model);
+  const verdict = config.skillsLocalElsewhere ? await admitRemote(local, model) : await admitLocal({ local, memoryProbe: probe, settings: s }, model);
   if (!verdict.ok) throw new LocalRefusedError(`local model refused: ${verdict.reason}`);
   // Acquire AFTER the async admission (M1); release only our own slot.
   const slot = tryAcquireLocalModel();

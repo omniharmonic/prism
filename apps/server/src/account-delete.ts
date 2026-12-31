@@ -96,7 +96,7 @@ export async function trashPrivatePagesOf(email: string, opts: { timeoutMs?: num
 }
 
 /** Step 2: every credential that is not a plain row. Hub revocations are best-effort (logged);
- *  a token the hub would not revoke stays listed for the owner (Network → Server, legacy tokens). */
+ *  a token the hub would not revoke stays listed for the owner (Workspace settings → Connections, legacy tokens). */
 export async function revokeAccountCredentials(email: string): Promise<{ devices: number; mcpTokensFailed: number }> {
   let devices = 0;
   // "session": an account deletion never opens the first-device door (the history row goes anyway).

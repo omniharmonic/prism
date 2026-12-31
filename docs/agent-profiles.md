@@ -37,7 +37,8 @@ model on the server's LM Studio (`SKILLS_LOCAL_BASE_URL`). It applies only to th
 one-shot dispatch the client's inline AI uses (`POST /api/agent/dispatch {profile:"vault-ro",
 skill}`). A local route is one plain completion (no tools) behind the skills' memory admission
 guard and the shared one-local-run slot; if the guard refuses, the run fails — it never falls
-back to Claude. **Agent chat sessions (any profile above) always run on Claude.** Routes:
+back to Claude. If the model server on this host only relays to models on another Mac (LM Link), set
+`SKILLS_LOCAL_ELSEWHERE=true`: this host's memory then never holds local AI back. **Agent chat sessions (any profile above) always run on Claude.** Routes:
 `GET /api/agent/models`, `GET|PUT /api/agent/routing`, `POST /api/agent/routing/test`
 (details in CLAUDE.md, "Interactive model routing").
 

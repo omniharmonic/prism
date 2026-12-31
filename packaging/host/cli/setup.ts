@@ -30,7 +30,8 @@ import { probe, serverBase } from "./health";
 import { runDoctor } from "./doctor";
 import { forReader, reachStatus } from "./reach";
 import { appsStatus, readChecklist, type Checklist } from "./apps";
-import { GUIDED_TITLES, guide, guidedEnd, type ForReader } from "./guided";
+import { addChoice, parseApps, readChoice, type AppId } from "./choice";
+import { APP_LINKS, GUIDED_TITLES, askApps, guide, guidedEnd, type ForReader } from "./guided";
 import { cmdInstall, cmdStart, currentBundle, foreignParachuteUnits, openOwnerSignin, prefixOf, reachDeps, serverPort, startStockHubAgent, type Ctx, type Result } from "./commands";
 import { adminExists, chooseParachuteHome, tightenParachuteModes, vaultExists, STOCK_HUB_ORIGIN, STOCK_VAULT_URL } from "./parachute-stock";
 import { waitForParachute } from "./supervisor";
@@ -172,7 +173,7 @@ export async function runSteps<C>(
 export const STOCK_PARACHUTE = { hub: "0.7.19", vault: "0.7.9" } as const;
 
 /** Where the Mac client is published (`PRISM_CLIENT_DOWNLOAD_URL` overrides; owner decision). */
-export const DEFAULT_CLIENT_DOWNLOAD_URL = "https://github.com/omniharmonic/prism/releases/latest";
+export const DEFAULT_CLIENT_DOWNLOAD_URL = "https://github.com/omniharmonic/prism/releases/latest/download/Prism-Client.dmg";
 export const CLIENT_APP_NAME = "Prism Client.app";
 const ISSUES_URL = "https://github.com/omniharmonic/prism/issues";
 
@@ -209,6 +210,28 @@ export interface SetupRc {
   envChanged: boolean;
   /** The sign-in page this run opened: looking at the step again does not open another. */
   signin?: StepOutcome;
+  /** The apps chosen on this install, this run's included; none = never asked. */
+  apps: AppId[];
+  /** Chosen in this run and not applied yet. */
+  newApps: AppId[];
+}
+
+/** Keep this run's choice, and turn on what it needs: Comms' reading side. Never a send switch. */
+function applyChoice(rc: SetupRc): void {
+  if (!rc.newApps.length || rc.dryRun) return;
+  // Only when Comms is chosen for the first time: whoever turned it off since keeps it off when the
+  // same install line is pasted again to update. The switch first, so a stop in between repeats it.
+  const first = rc.newApps.includes("comms") && !readChoice(rc.layout).includes("comms");
+  if (first && envOf(rc).COMMS_ENABLED !== "true") writeEnv(rc, setKeys(envText(rc) ?? "", [["COMMS_ENABLED", "true"]]));
+  rc.apps = addChoice(rc.layout, rc.newApps, rc.ctx.now().toISOString());
+  rc.newApps = [];
+}
+
+/** Comms is chosen and on in .env, but the running server was started before that. */
+async function commsNotReadYet(rc: SetupRc): Promise<boolean> {
+  if (!rc.apps.includes("comms") || envOf(rc).COMMS_ENABLED !== "true") return false;
+  const cl = await checklist(rc);
+  return cl.ok && /Comms is off/.test(cl.steps.find((s) => s.id === "comms")?.detail ?? "");
 }
 
 /** This CLI as a command to paste: the installed one, else the bundle this runs from. */
@@ -431,9 +454,10 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     if (state) return { state: "done", detail: `Prism ${state.current} is installed at ${rc.layout.prefix}` };
     const email = str(rc.p, "owner-email");
     if (!email) {
+      const chosen = rc.newApps.length ? ` --for ${rc.newApps.join(",")}` : ""; // not kept before the install exists
       return {
         state: "needs-person",
-        next: "Ask the person which email address their owner account should use (it is their sign-in name, not a secret), then run prism setup --owner-email <email> --from install.",
+        next: `Ask the person which email address their owner account should use (it is their sign-in name, not a secret), then run prism setup --owner-email <email>${chosen} --from install.`,
         human: { ask: "owner-email", next: "Your email address is needed: it is your sign-in name on your own server, and it is not sent to us. Add it to the command: --owner-email you@example.com" },
       };
     }
@@ -448,6 +472,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     if (rc.dryRun) return { state: "skipped", detail: `dry run: would install Prism at ${rc.layout.prefix} (${((r.actions as string[]) ?? []).length} actions)` };
     if (r.code !== EXIT.OK) return { state: "failed", code: r.code, detail: String(r.message ?? "install failed"), next: String(r.message ?? "The install did not finish: prism status --json says more.") };
     rc.envChanged = false; // nothing runs yet; the server step starts it with this .env
+    applyChoice(rc);
     return { state: "done", detail: `installed Prism ${String(r.version)} at ${rc.layout.prefix}`, changed: ["installed"] };
   },
 
@@ -614,6 +639,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     if (!state) return NOT_YET;
     const pr = await serverLive(rc);
     const version = readBuildInfo(currentBundle(rc.layout)).version;
+    if (pr.live && !rc.envChanged && (await commsNotReadYet(rc))) rc.envChanged = true;
     if (!state.launchd) {
       if (pr.live) return { state: "done", detail: `running (not under launchd), version ${pr.version ?? "?"}`, ...(rc.envChanged ? { next: "The .env changed: restart the server (prism run server) so it reads it." } : {}) };
       return { state: "needs-person", next: "This install runs without launchd: start the server with `prism run server --foreground` in a Terminal, then run prism setup --from server.", human: { next: `This install starts nothing by itself. Start the server in another Terminal window, and keep that window open: ${command(rc, "run server --foreground")}` } };
@@ -658,6 +684,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
 
   async "mac-client"(rc) {
     if (!installed(rc)) return NOT_YET;
+    if (rc.apps.length && !rc.apps.includes("prism")) return { state: "skipped", detail: "the Prism app was not chosen" };
     const dirs = (rc.ctx.env.PRISM_APPLICATIONS_DIRS ?? `/Applications${delimiter}${join(rc.ctx.home, "Applications")}`).split(delimiter).filter(Boolean);
     const at = dirs.map((d) => join(d, CLIENT_APP_NAME)).find((p) => existsSync(p));
     if (at) return { state: "done", detail: `${at} is installed; sign in there to ${appOrigin(rc)}` };
@@ -673,8 +700,8 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     return {
       state: "needs-person",
       ...(step?.detail ? { detail: step.detail } : {}),
-      next: "To add a phone: the person installs Prism on it, then follows the device step of the checklist (Workspace settings → Server on this Mac), which shows how to pair it. A phone needs the https address from the reachable step.",
-      human: { next: "To add a phone, install Prism on it, then follow the device step of the checklist on this Mac (Workspace settings → Server). The phone needs an https address for your server first." },
+      next: "To add a phone: the person installs Prism on it, then follows the device step of the checklist (Workspace settings → Connections on this Mac), which shows how to pair it. A phone needs the https address from the reachable step.",
+      human: { next: "To add a phone, install Prism on it, then follow the device step of the checklist on this Mac (Workspace settings → Connections). The phone needs an https address for your server first." },
     };
   },
 
@@ -693,8 +720,8 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     if (!installed(rc)) return NOT_YET;
     const cl = (await serverLive(rc)).live ? await checklist(rc) : null;
     const connected = cl?.ok ? cl.steps.filter((s) => (s.id.startsWith("integration:") || s.id === "email") && s.done).map((s) => s.id) : [];
-    const next = "Optional: ask the person whether to connect mail, calendar, messages or meeting transcripts; each is entered in the app (Workspace settings → Server → Connections), never in this chat.";
-    const human = { next: "Optional: connect mail, calendar, messages or meeting transcripts in Prism, under Workspace settings → Server → Connections." };
+    const next = "Optional: ask the person whether to connect mail, calendar, messages or meeting transcripts; each is entered in the app (Workspace settings → Connections), never in this chat.";
+    const human = { next: "Optional: connect mail, calendar, messages or meeting transcripts in Prism, under Workspace settings → Connections." };
     return connected.length ? { state: "done", detail: `connected: ${connected.join(", ")}`, next, human } : { state: "skipped", detail: "none connected (optional)", next, human };
   },
 
@@ -709,7 +736,7 @@ const steps: Record<string, StepImpl<SetupRc>> = {
     const next = "Optional: ask the person whether they want Comms (every conversation in one app). If yes, follow the prism-setup-comms skill; switches are set with `prism config set`, and any SEND switch only after the person says yes to it.";
     if (/Comms is off/.test(comms.detail ?? "")) return { state: "skipped", detail: "Comms is off (optional)", next, human: { next: `Optional: Comms shows every conversation in one app. This turns messaging on: ${command(rc, "config set COMMS_ENABLED=true")}` } };
     const open = steps.filter((s) => !s.done && s.id !== "integration:bluebubbles");
-    return { state: "needs-person", detail: open.map((s) => s.detail ?? s.id).join(" "), next, human: { next: "Comms is optional. To go on with it, follow the Comms part of the checklist in Prism (Workspace settings → Server)." } };
+    return { state: "needs-person", detail: open.map((s) => s.detail ?? s.id).join(" "), next, human: { next: "Comms is optional. To go on with it, follow the Comms part of the checklist in Prism (Workspace settings → Connections)." } };
   },
 
   async minutes(rc) {
@@ -731,11 +758,11 @@ export const SETUP_STEP_IMPLS = steps;
  * command line (the step reads --parachute-bin / --parachute-vault-bin / --parachute-home).
  */
 export async function runVaultStep(ctx: Ctx, p: Parsed, layout: Layout): Promise<StepOutcome> {
-  return steps.vault!({ ctx, p, layout, deps: realSetupDeps, dryRun: false, envChanged: false });
+  return steps.vault!({ ctx, p, layout, deps: realSetupDeps, dryRun: false, envChanged: false, apps: [], newApps: [] });
 }
 
 /**
- * `prism setup [--from STEP] [--owner-email E] [--no-signin] [--dry-run] [--json]`.
+ * `prism setup [--for APPS] [--from STEP] [--owner-email E] [--no-signin] [--dry-run] [--json]`.
  *
  * One run at a time per install: a run-wide lock (`<prefix>/.setup.lock`, {pid, startedAt,
  * command}) is taken first. Held by a live process → refused, exit 4, the holder in `detail.lock`.
@@ -747,9 +774,25 @@ export async function runVaultStep(ctx: Ctx, p: Parsed, layout: Layout): Promise
 export async function cmdSetup(ctx: Ctx, p: Parsed, deps: SetupDeps = realSetupDeps): Promise<Result> {
   const layout = prefixOf(ctx, p);
   // A copy: the guided setup adds the email address it asked for.
-  const rc: SetupRc = { ctx, p: { ...p, flags: { ...p.flags } }, layout, deps, dryRun: bool(p, "dry-run"), envChanged: false };
+  const rc: SetupRc = { ctx, p: { ...p, flags: { ...p.flags } }, layout, deps, dryRun: bool(p, "dry-run"), envChanged: false, apps: [], newApps: [] };
   const json = bool(p, "json");
   const person = json || rc.dryRun ? undefined : ctx.person;
+  // Read first: a name that is no app changes nothing.
+  const wanted = str(p, "for");
+  if (wanted !== undefined) rc.newApps = parseApps(wanted);
+  const here = installed(rc) !== null;
+  if (person && !here && wanted === undefined && str(p, "from") === undefined) {
+    const answer = await askApps(person);
+    if (!answer) return { code: EXIT.NEEDS_PERSON, ...NOTHING_RUN, complete: false, prefix: layout.prefix, human: { guided: `\nNothing was installed. To start again:\n\n  ${command(rc, "setup")}` } };
+    rc.newApps = answer;
+  }
+  rc.apps = here ? readChoice(layout) : [];
+  // Minutes needs no server, so there is nothing to install for it alone.
+  if (!here && rc.newApps.length === 1 && rc.newApps[0] === "minutes") {
+    const l = APP_LINKS.minutes!;
+    const says = `Minutes works on its own, so no server was installed. Get the app:\n\n  Mac:     ${l.mac}\n  iPhone:  ${l.iphone}`;
+    return { code: EXIT.OK, ...NOTHING_RUN, complete: true, prefix: layout.prefix, chosen: rc.newApps, ...(json ? { message: says } : { human: { guided: `\n${says}` } }) };
+  }
   let lock: Record<string, unknown>;
   let release = () => {};
   if (rc.dryRun) {
@@ -781,10 +824,14 @@ export async function cmdSetup(ctx: Ctx, p: Parsed, deps: SetupDeps = realSetupD
     else if (e.state === "failed") person.say(`✗ ${GUIDED_TITLES[e.id] ?? e.title}: no`);
     else if (e.state === "done" && GUIDED_TITLES[e.id]) person.say(`✓ ${GUIDED_TITLES[e.id]}`);
   };
+  if (here) applyChoice(rc);
+  // A changed switch is read when the server starts, so a run that begins later goes back to that.
+  const from = str(p, "from");
+  const late = rc.envChanged && RUN_STEP_IDS.indexOf(from ?? "") > RUN_STEP_IDS.indexOf("server");
   const interruptible = person?.atInterrupt?.(`Stopped. Nothing is lost: this goes on where it stopped.\n\n  ${command(rc, "setup")}`);
   try {
     const summary = await runSteps(RUN_STEPS, steps, rc, {
-      from: str(p, "from"),
+      from: late ? "server" : from,
       dryRun: rc.dryRun,
       emit,
       ...(person
@@ -799,7 +846,7 @@ export async function cmdSetup(ctx: Ctx, p: Parsed, deps: SetupDeps = realSetupD
     });
     // Where the person stands with each app; nothing before there is an install to ask.
     const apps = !rc.dryRun && installed(rc) ? { apps: await appsStatus(ctx, layout, serverPort(layout)) } : {};
-    const result = { ...summary, ...apps, prefix: layout.prefix, stepIds: RUN_STEP_IDS, lock };
+    const result = { ...summary, ...apps, prefix: layout.prefix, stepIds: RUN_STEP_IDS, lock, ...(rc.apps.length ? { chosen: rc.apps } : {}) };
     if (json) return result;
     const at = summary.steps.find((s) => s.next !== undefined && s.next === summary.next);
     const stop = summary.steps.find((s) => s.id === summary.stoppedAt);
@@ -815,6 +862,7 @@ export async function cmdSetup(ctx: Ctx, p: Parsed, deps: SetupDeps = realSetupD
                 stopped: stop ? { title: stop.title, failed: stop.state === "failed", human: humans.get(stop.id), next: stop.next, commands: stop.commands } : null,
                 ...(owner ? { owner: { human: humans.get("owner"), next: owner.next } } : {}),
                 apps: apps.apps,
+                chosen: rc.apps,
                 address: appOrigin(rc),
                 macClientUrl: ctx.env.PRISM_CLIENT_DOWNLOAD_URL,
                 command: (words) => command(rc, words),
@@ -828,6 +876,9 @@ export async function cmdSetup(ctx: Ctx, p: Parsed, deps: SetupDeps = realSetupD
     release();
   }
 }
+
+/** A run that ended before its first step. */
+const NOTHING_RUN = { steps: [] as StepEvent[], stoppedAt: null, resumeFrom: null, pending: [] as string[], next: null };
 
 /** Remove a folder only if it is empty. */
 function rmdirQuiet(dir: string): void {

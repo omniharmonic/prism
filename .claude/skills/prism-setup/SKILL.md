@@ -1,6 +1,6 @@
 ---
 name: Prism Setup (driver)
-description: "Set up Prism end to end, or finish one step of it, by driving `prism setup` — one resumable, idempotent run that reports a JSON event per step (done / skipped / needs-person / failed). The step ids are the ones the app's setup checklist shows (Workspace settings → Server). Each step id maps to one prism-setup-* skill. Safe to re-run."
+description: "Set up Prism end to end, or finish one step of it, by driving `prism setup` — one resumable, idempotent run that reports a JSON event per step (done / skipped / needs-person / failed). The step ids are the ones the app's setup checklist shows (Workspace settings → Connections). Each step id maps to one prism-setup-* skill. Safe to re-run."
 version: 0.5.0
 ---
 
@@ -21,6 +21,8 @@ agree to, and run it again from where it stopped.
    to run that installer with `--no-setup` (`curl -fsSL https://prism.pub/install.sh | bash -s -- --no-setup`).
 2. Preview once: `prism setup --dry-run --json`. Nothing is written, spawned or opened.
 3. Run: `prism setup --json` (add `--owner-email <email>` when the install step asks for it).
+   If the person wants only some of the apps, add `--for` with their choice (`--for comms,omni`), also
+   when you repeat the command: the choice is kept only once Prism is installed.
 4. Read stdout: **one JSON line per step**, then one final object.
    - Step line: `{"event":"step","id","title","state","detail","next","changed","commands","skill","blocking"}`.
    - Final object: `{"ok","command":"setup","code","steps","complete","stoppedAt","resumeFrom","pending","next"}`.
@@ -57,7 +59,7 @@ only the person can do; 4 / 5 / 1 = a step failed (its `next` says why). All cod
 | `comms` | Optional: Comms (every conversation in one app) is on, has conversations, and the Comms app is signed in (`comms-device`). `skipped` while Comms is off. | the agent sets switches with `prism config set`; the person signs in the app | `prism-setup-comms` |
 | `minutes` | Optional: a meeting from the Minutes app has reached the vault | the person, in Minutes | `prism-setup-integrations` |
 
-The steps from `owner` on are the **server's own checklist** (Workspace settings → Server): the
+The steps from `owner` on are the **server's own checklist** (Workspace settings → Connections): the
 CLI reads it, so the run and the app always agree. The checklist also has `agent-token` and
 `agent-connected` (an agent's own access token: `prism-setup-agent`) and `email` (optional emailed
 sign-in links and invitations: `prism-setup-server` § Email); `prism setup` lists connected

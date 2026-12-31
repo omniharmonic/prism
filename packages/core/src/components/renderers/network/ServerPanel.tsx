@@ -1,4 +1,4 @@
-// ServerPanel — the server-owner operator surface (Network → Server). A config
+// ServerPanel — the server-owner operator surface (Workspace settings → Connections). A config
 // snapshot (no secret values), integration status, a narrow editable-.env
 // allowlist (restart-required), and Cloudflare tunnel status + controls. The
 // tunnel is a pm2 process; STOP takes the public site offline — heavily warned.

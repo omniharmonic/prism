@@ -178,6 +178,25 @@ test("dispatch routed LOCAL: the read-only inline edit runs once on LM Studio (n
   assert.equal(body.messages.at(-1)!.content, "Rewrite: hello");
 });
 
+test("SKILLS_LOCAL_ELSEWHERE: a model on another machine runs whatever this host's memory; its server must still answer", async () => {
+  (config as { skillsLocalElsewhere: boolean }).skillsLocalElsewhere = true;
+  try {
+    await call("PUT", "/routing", owner(), { routing: { transform: { provider: "local", model: "qwen-7b" } } });
+    setLocalAiMemoryProbeForTests(() => ({ swapUsedPct: 95, freePct: 3 }));
+    lmLoaded = false;
+    const run = async () => {
+      const j = (await (await call("POST", "/dispatch", owner(), { prompt: "x", skill: "transform", profile: "vault-ro" })).json()) as { id: string };
+      for (let i = 0; i < 50 && getDispatch(j.id)?.status === "running"; i++) await new Promise((res) => setTimeout(res, 5));
+      return getDispatch(j.id)!;
+    };
+    assert.equal((await run()).status, "done");
+    lmUp = false;
+    assert.match((await run()).error!, /local model refused: local model server unreachable/);
+  } finally {
+    (config as { skillsLocalElsewhere: boolean }).skillsLocalElsewhere = false;
+  }
+});
+
 test("dispatch routed LOCAL is refused (dispatch error, never a silent claude fallback) under memory pressure / busy slot / not-loaded + low memory", async () => {
   await call("PUT", "/routing", owner(), { routing: { transform: { provider: "local", model: "qwen-7b" } } });
   const run = async () => {

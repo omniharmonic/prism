@@ -35,14 +35,14 @@ function minisign(message: Buffer, comment: string, key = releaseKey): Buffer {
 }
 
 /** A release on the fixture server. `withSkills`: the bundle carries the setup skills itself. */
-function release(version: string, o: { withSkills?: boolean } = {}) {
+function release(version: string, o: { withSkills?: boolean; knowsFor?: boolean } = {}) {
   const name = `prism-host-${version}-darwin-arm64`;
   const work = mkdtempSync(join(root, "bundle-"));
   const b = join(work, name);
   mkdirSync(join(b, "runtime/node/bin"), { recursive: true });
   mkdirSync(join(b, "bin"));
   exe(join(b, "runtime/node/bin/node"), `#!/bin/sh\nexec "${process.execPath}" "$@"\n`);
-  exe(join(b, "bin/prism"), `#!/bin/sh\n[ -t 0 ] && t=terminal || t=none\necho "FAKE-SETUP stdin=$t $*"\necho "DEVICE $(tty)"\nexit 12\n`);
+  exe(join(b, "bin/prism"), `#!/bin/sh\n[ "$1" != help ] || { echo "setup ${o.knowsFor ? "--for APPS" : ""}"; exit 0; }\n[ -t 0 ] && t=terminal || t=none\necho "FAKE-SETUP stdin=$t $*"\necho "DEVICE $(tty)"\nexit 12\n`);
   writeFileSync(join(b, "build-info.json"), JSON.stringify({ version }));
   if (o.withSkills) {
     mkdirSync(join(b, "share/skills/prism-setup"), { recursive: true });
@@ -72,7 +72,7 @@ before(async () => {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   release("0.9.6");
-  release("0.10.0", { withSkills: true });
+  release("0.10.0", { withSkills: true, knowsFor: true });
   const rel = (tag_name: string, draft = false, prerelease = false) => ({ tag_name, draft, prerelease, body: '"tag_name": "prism-host-v7.7.7"', name: null });
   // Not in version order; a draft, a pre-release and the Mac app are newer than the newest host.
   files.set("/releases", Buffer.from(JSON.stringify([rel("prism-client-v2.0.0"), rel("prism-host-v0.9.6"), rel("prism-host-v9.0.0", true), rel("prism-host-v8.0.0", false, true), rel("prism-host-v0.10.0"), rel("prism-host-v0.9.2")], null, 2)));
@@ -249,7 +249,7 @@ test("a bad checksum, signature or publisher: refused, nothing unpacked", async 
 });
 
 /** A Mac with Prism `current` installed, whose CLI notes how it was called and ends as told. */
-function installed(current: string, o: { code?: number; result?: string; status?: object } = {}) {
+function installed(current: string, o: { code?: number; result?: string; status?: object; knowsFor?: "yes" | "after update" } = {}) {
   const m = machine();
   mkdirSync(join(m.host, "bin"), { recursive: true });
   writeFileSync(join(m.host, "state.json"), JSON.stringify({ current, previous: null }));
@@ -257,7 +257,7 @@ function installed(current: string, o: { code?: number; result?: string; status?
   writeFileSync(join(m.dir, "status"), JSON.stringify(o.status ?? { server: { live: true }, apps: [{ app: "prism", ready: true }] }));
   exe(
     join(m.host, "bin/prism"),
-    `#!/bin/sh\n[ "$1" != status ] || { cat "${m.dir}/status"; exit 10; }\n[ -t 0 ] && echo terminal >"${m.dir}/stdin"\nprintf '%s\\n' "$@" >"${m.dir}/called"\nfor f; do :; done\nls "$(dirname "$f")" >"${m.dir}/beside"\necho "step: working" >&2\ncat "${m.dir}/result"\nexit ${o.code ?? 0}\n`,
+    `#!/bin/sh\nif [ "$1" = help ]; then ${o.knowsFor === "yes" ? "" : o.knowsFor ? `[ ! -e "${m.dir}/called" ] || ` : "false && "}echo "setup --for APPS"; exit 0; fi\n[ "$1" != status ] || { cat "${m.dir}/status"; exit 10; }\n[ -t 0 ] && echo terminal >"${m.dir}/stdin"\nprintf '%s\\n' "$@" >"${m.dir}/called"\nfor f; do :; done\nls "$(dirname "$f")" >"${m.dir}/beside"\necho "step: working" >&2\ncat "${m.dir}/result"\nexit ${o.code ?? 0}\n`,
   );
   const called = () => (existsSync(join(m.dir, "called")) ? readFileSync(join(m.dir, "called"), "utf8").trim().split("\n") : null);
   return { ...m, called };
@@ -432,4 +432,72 @@ test("a download of the script that is cut off anywhere runs nothing", async () 
     assert.equal(r.out, "", `cut at ${cut} of ${end}`);
     untouched(m);
   }
+});
+
+test("--for: a wrong name, or none, is refused with the four names; Minutes alone installs no server", async () => {
+  for (const args of [["--for", "slack"], ["--for", ""], ["--for"], ["--for=comms,nope"]]) {
+    const m = machine();
+    const r = await pipe(m, args);
+    assert.equal(r.code, 1, args.join(" "));
+    assert.match(r.err, /prism, comms, omni (or|and) minutes/);
+    untouched(m);
+  }
+  const m = machine({ arch: "x86_64", appleFlag: "0" });
+  const r = await pipe(m, ["--for", "minutes"]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /works on its own[\s\S]*for=minutes/);
+  untouched(m);
+});
+
+/** In a terminal, with --for; `steps` are expect lines. */
+async function withApps(m: ReturnType<typeof machine>, apps: string, steps: string, env: Record<string, string> = {}) {
+  writeFileSync(join(m.dir, "install.sh"), m.text);
+  const script = `set timeout 60\nspawn /bin/sh -c "cat '${m.dir}/install.sh' | /bin/bash -s -- --for ${apps}"\n${steps}\nexpect eof\nexit [lindex [wait] 3]\n`;
+  const r = await run("/usr/bin/expect", ["-c", script], { HOME: m.home, TMPDIR: m.tmp, PATH: "/usr/bin:/bin", TERM: "dumb", ...env });
+  return { ...r, out: r.out.replace(/\r/g, "") };
+}
+const EMAIL_STEP = 'expect "Your email address: "\nsend "ana@example.com\\r"';
+
+test("--for reaches the setup of a new install; a version that does not know it is not given it", needsExpect, async () => {
+  const a = await withApps(machine(), "Omni,comms,omni", EMAIL_STEP);
+  assert.equal(a.code, 0, a.out);
+  assert.match(a.out, /FAKE-SETUP stdin=terminal setup --owner-email ana@example\.com --for omni,comms\n/);
+  assert.match(a.out, /setup --owner-email you@example\.com --for omni,comms\n/);
+  const b = await withApps(machine(), "comms", EMAIL_STEP, { PRISM_VERSION: "0.9.6" });
+  assert.match(b.out, /FAKE-SETUP stdin=terminal setup --owner-email ana@example\.com\n/);
+});
+
+test("--for on an install: adds the app; an older one is updated first, and only after a yes", needsExpect, async () => {
+  const m = installed("0.10.0", { knowsFor: "yes" });
+  const r = await withApps(m, "comms", "");
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(m.called(), ["setup", "--for", "comms", "--prefix", m.host]);
+  const quiet = installed("0.10.0", { knowsFor: "yes" });
+  assert.match((await pipe(quiet, ["--for", "comms"])).out, /Nothing was changed\.[\s\S]*setup --for comms/);
+  assert.equal(quiet.called(), null);
+
+  const old = installed("0.9.6", { knowsFor: "after update" });
+  const u = await withApps(old, "comms", 'expect -ex {now? [y/N] }\nsend "y\\r"');
+  assert.equal(u.code, 0, u.out);
+  assert.match(u.out, /Prism is updated: 0\.9\.6 to 0\.10\.0/);
+  assert.deepEqual(old.called(), ["setup", "--for", "comms", "--prefix", old.host]);
+  const no = installed("0.9.6", { knowsFor: "after update" });
+  const n = await withApps(no, "comms", 'expect -ex {now? [y/N] }\nsend "n\\r"');
+  assert.equal(no.called(), null);
+  assert.match(n.out, /Choosing apps \(comms\) needs a newer Prism than 0\.9\.6\. Update first/);
+});
+
+test("--for pasted again later still offers the update first; a no goes on with the apps; a failed setup says so", needsExpect, async () => {
+  const yes = installed("0.9.9", { knowsFor: "yes" });
+  const u = await withApps(yes, "comms", 'expect -ex {Update Prism 0.9.9 to 0.10.0 now? [y/N] }\nsend "y\\r"');
+  assert.match(u.out, /Prism is updated: 0\.9\.9 to 0\.10\.0[\s\S]*Setting it up for: comms/);
+  assert.deepEqual(yes.called(), ["setup", "--for", "comms", "--prefix", yes.host]);
+  const no = installed("0.9.9", { knowsFor: "yes" });
+  const n = await withApps(no, "comms", 'expect -ex {now? [y/N] }\nsend "n\\r"');
+  assert.equal(n.code, 0, n.out);
+  assert.deepEqual(no.called(), ["setup", "--for", "comms", "--prefix", no.host]);
+  const bad = installed("0.10.0", { knowsFor: "yes", code: 1 });
+  const b = await withApps(bad, "comms", "");
+  assert.equal(b.code, 1, b.out);
+  assert.doesNotMatch(b.out, /Nothing was changed/);
 });

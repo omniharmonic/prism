@@ -2,6 +2,7 @@
 # Install a Prism Server on this Mac, or update the one that is here:
 #
 #   curl -fsSL https://prism.pub/install.sh | bash
+#   curl -fsSL https://prism.pub/install.sh | bash -s -- --for comms   # only what these apps need
 #   curl -fsSL https://prism.pub/install.sh | bash -s -- --dry-run     # say what it would do
 #   curl -fsSL https://prism.pub/install.sh | bash -s -- --no-setup    # download and check only
 #
@@ -46,8 +47,10 @@ usage() {
   say "Install a Prism Server on this Mac, or update the one that is here (it asks first)."
   say ""
   say "  curl -fsSL https://prism.pub/install.sh | bash"
-  say "  curl -fsSL https://prism.pub/install.sh | bash -s -- [--dry-run] [--no-setup]"
+  say "  curl -fsSL https://prism.pub/install.sh | bash -s -- [--for APPS] [--dry-run] [--no-setup]"
   say ""
+  say "  --for APPS   the apps you want: prism, comms, omni, minutes (commas between them)."
+  say "               Run it again with another app to add that one."
   say "  --dry-run    say what would happen; change nothing"
   say "  --no-setup   download, check and unpack, but do not start the setup (or an update)"
   say ""
@@ -99,39 +102,75 @@ find_version() {
   [ -n "$version" ]
 }
 
+# check_apps: only the four names, each once; $apps is then like comms,omni.
+check_apps() {
+  picked=$(printf '%s' "$apps" | tr '[:upper:]' '[:lower:]' | tr ', ' '\n\n' | sed '/^$/d')
+  apps=""
+  [ -n "$picked" ] || die "--for needs an app: prism, comms, omni or minutes."
+  for app in $picked; do
+    case $app in
+      prism | comms | omni | minutes) ;;
+      *) die "--for knows prism, comms, omni and minutes, not that name." ;;
+    esac
+    case ,$apps, in
+      *,"$app",*) ;;
+      *) apps="$apps${apps:+,}$app" ;;
+    esac
+  done
+}
+
+# Does this Prism's setup know --for? Versions up to 0.9.8 do not.
+knows_for() { "$1" help </dev/null 2>/dev/null | grep -q -e '--for '; }
+
 # older A B: is version A lower than B? (X.Y.Z both)
 older() {
   [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$1" ]
 }
 
-# An install that is already here: offer the update, or say how to do it. Changes nothing itself.
+# go_on: "Go on with the setup now?" for an install that is not ready. Returns 1 when it did nothing,
+# else leaves how it went in $code.
+go_on() {
+  if [ "$dry_run" = yes ] || [ "$setup" = no ] || ! have_terminal || ! unfinished; then return 1; fi
+  say "It is not ready yet: the setup was not finished, or the server is not running."
+  printf 'Go on with the setup now? [Y/n] '
+  IFS= read -r answer </dev/tty || answer=no
+  case $answer in
+    '' | [yY] | [yY][eE][sS]) start_setup "$HOST/bin/prism" setup --prefix "$HOST" || true ;;
+    *)
+      say ""
+      return 1
+      ;;
+  esac
+}
+
+# add_apps: the setup for the apps of --for. Returns 1 when it did nothing, else
+# leaves how it went in $code.
+add_apps() {
+  if [ -z "$apps" ] || [ "$dry_run" = yes ] || [ "$setup" = no ] || ! have_terminal || ! knows_for "$HOST/bin/prism"; then return 1; fi
+  say "Setting it up for: $apps"
+  start_setup "$HOST/bin/prism" setup --for "$apps" --prefix "$HOST" || true
+}
+
+# An install that is already here: offer the update, then the setup for the apps of --for; or say
+# how to do it. Changes nothing itself.
 already_installed() {
   current=$(plutil -extract current raw -o - "$HOST/state.json" 2>/dev/null) || current=""
   cli="\"$HOST/bin/prism\""
+  code=0
   # A version this cannot compare (a development build) is not offered anything, only told how.
   plain=no
   if printf '%s\n' "$current" | grep -q -E '^[0-9]+\.[0-9]+\.[0-9]+$'; then plain=yes; fi
   say "Prism ${current:+$current }is already installed on this Mac."
-  if [ "$dry_run" = no ] && [ "$setup" = yes ] && have_terminal && unfinished; then
-    say "It is not ready yet: the setup was not finished, or the server is not running."
-    printf 'Go on with the setup now? [Y/n] '
-    IFS= read -r answer </dev/tty || answer=no
-    case $answer in
-      '' | [yY] | [yY][eE][sS])
-        start_setup "$HOST/bin/prism" setup --prefix "$HOST"
-        return "$code"
-        ;;
-    esac
-    say ""
-  fi
+  if [ -z "$apps" ] && go_on; then return "$code"; fi
   if [ -z "$version" ]; then find_version || version=""; fi
   if [ -z "$version" ]; then
-    say "The newest version could not be looked up (is this Mac online?). Nothing was changed."
+    says="The newest version could not be looked up (is this Mac online?). Nothing was changed."
   elif [ "$version" = "$current" ]; then
-    say "It is the newest version. Nothing was changed."
+    says="It is the newest version. Nothing was changed."
   elif [ "$plain" = yes ] && older "$version" "$current"; then
-    say "It is newer than $version. Nothing was changed: this never goes back to an older version."
+    says="It is newer than $version. Nothing was changed: this never goes back to an older version."
   else
+    says=""
     if [ "$plain" = yes ] && [ "$dry_run" = no ] && [ "$setup" = yes ] && have_terminal; then
       say ""
       say "The update checks the download's signature, makes a backup, and goes back to $current by"
@@ -141,11 +180,17 @@ already_installed() {
       case $answer in
         [yY] | [yY][eE][sS])
           run_update
+          if add_apps; then return "$code"; fi
           return 0
           ;;
       esac
       say ""
     fi
+  fi
+  if add_apps; then return "$code"; fi
+  if [ -n "$says" ]; then
+    say "$says"
+  else
     say "Nothing was changed. To update to $version (it checks the signature, keeps a backup and goes"
     say "back if the new version does not start), paste this:"
     say ""
@@ -156,7 +201,17 @@ already_installed() {
     say "  $cli update prism-host-$version-darwin-arm64.tar.gz"
   fi
   say ""
-  say "To finish or repeat the setup:      $cli setup"
+  choose=""
+  if [ -n "$apps" ]; then
+    if knows_for "$HOST/bin/prism"; then
+      choose=" --for $apps"
+    else
+      say "Choosing apps ($apps) needs a newer Prism than ${current:-this one}. Update first, then paste the same line again."
+      say ""
+      if go_on; then return "$code"; fi
+    fi
+  fi
+  say "To finish or repeat the setup:      $cli setup$choose"
   say "To see what is ready:               $cli status"
 }
 
@@ -309,6 +364,7 @@ ways_on() {
     again="\"$HOST/bin/prism\" setup"
   else
     again="\"$dir/$name/bin/prism\" setup --owner-email you@example.com"
+    if [ -n "$apps" ] && knows_for "$dir/$name/bin/prism"; then again="$again --for $apps"; fi
   fi
   if [ "$skills" = yes ]; then
     say "There are two ways to go on. Both pick up where the setup stopped."
@@ -388,7 +444,11 @@ run_setup() {
     ways_on
     return 0
   fi
-  start_setup "$dir/$name/bin/prism" setup --owner-email "$email"
+  if [ -n "$apps" ] && knows_for "$dir/$name/bin/prism"; then
+    start_setup "$dir/$name/bin/prism" setup --owner-email "$email" --for "$apps"
+  else
+    start_setup "$dir/$name/bin/prism" setup --owner-email "$email"
+  fi
 }
 
 prism_install() {
@@ -409,11 +469,21 @@ prism_install() {
   setup=yes
   skills=no
   commit=""
+  apps=""
   doing=installed
   while [ $# -gt 0 ]; do
     case $1 in
       --dry-run) dry_run=yes ;;
       --no-setup) setup=no ;;
+      --for)
+        shift
+        apps=${1:-}
+        check_apps
+        ;;
+      --for=*)
+        apps=${1#--for=}
+        check_apps
+        ;;
       -h | --help)
         usage
         return 0
@@ -423,8 +493,14 @@ prism_install() {
         die "unknown option $1"
         ;;
     esac
-    shift
+    if [ $# -gt 0 ]; then shift; fi
   done
+
+  if [ "$apps" = minutes ]; then
+    say "Minutes works on its own, so it needs no server and nothing was installed."
+    say "Get the app: https://prism.pub/download/?for=minutes"
+    return 0
+  fi
 
   check_mac
   [ -n "${HOME:-}" ] || die "HOME is not set."
@@ -462,7 +538,7 @@ prism_install() {
     say "  2. check its checksum and signatures"
     say "  3. unpack it to $dir/$name"
     say "  4. put the setup skills for Claude Code in $dir/.claude/skills"
-    if [ "$setup" = yes ]; then say "  5. start the setup (prism setup), which installs to $HOST"; fi
+    if [ "$setup" = yes ]; then say "  5. start the setup (prism setup${apps:+ --for $apps}), which installs to $HOST"; fi
     return 0
   fi
 

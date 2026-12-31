@@ -901,3 +901,20 @@ h1 {
 .legal .toc a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--text); text-decoration: none; font-size: 0.92rem; }
 .vault-points-4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 @media (min-width: 1000px) { .feature-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* Download page: choose your apps; the steps are numbered by what is shown (hidden ones do not count). */
+.pick-section { padding: 40px 0 8px; }
+.pick { max-width: 1080px; margin: 0 auto; padding: 0; border: 0; display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pick legend { padding: 0; margin: 0 auto 18px; font: 700 1.15rem/1.3 var(--font-display); color: var(--text); }
+.pick label { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font-weight: 650; cursor: pointer; }
+.pick label:hover { background: var(--surface-2); }
+.pick label:has(input:checked) { border-color: var(--sky); box-shadow: inset 0 0 0 1px var(--sky); background: color-mix(in srgb, var(--sky) 9%, var(--surface)); }
+.pick label:has(input:focus-visible) { outline: 2px solid var(--sky); outline-offset: 3px; }
+.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pick small { display: block; font-weight: 400; font-size: 0.8rem; color: var(--text-3); }
+@media (max-width: 899px) { .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 479px) { .pick { grid-template-columns: 1fr; } }
+.path { counter-reset: path; }
+.step-auto::before { counter-increment: path; content: counter(path) " · "; }
+.start-plain { border-color: var(--line); background: var(--surface); }
+.start p code { font: 500 0.88em/1.4 var(--mono); color: var(--text); overflow-wrap: anywhere; }

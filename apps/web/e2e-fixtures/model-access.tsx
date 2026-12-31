@@ -17,6 +17,7 @@ const report: ModelAccessReport = {
     { ...none, ...SMALL, access: "all", turns: 41, notes: 120, notesHeld: 0 },
     { ...BIG, access: { only: ["studio"] }, turns: 12, notes: 30, notesHeld: 4, notesUnknown: 1, turnsHeld: 1, turnsUnsorted: 2, chats: 3, chatsHeld: 1, tools: [{ name: "a_tool_with_a_very_long_name_that_never_wraps_by_itself_anywhere", count: 5 }, { name: "read_file", count: 2 }] },
   ],
+  leftOut: { answers: 9, offered: 2, taken: 0, chats: [{ id: "c3", title: "Planting plans for the week with a title that is far too long for a phone to show on one line", at: "2026-01-02T00:00:00Z" }, { id: "c4", title: null, at: "2026-01-02T00:00:00Z" }] },
   examples: [
     { ...BIG, kind: "note", id: "n1", title: "Planting list for a very long spring that goes on past the edge of any phone screen", tags: ["garden", "a", "b", "c", "d"], private: false, unsorted: false, at: "2026-01-02T00:00:00Z" },
     { ...BIG, kind: "chat", id: "c1", title: null, tags: [], private: false, unsorted: true, at: "2026-01-02T00:00:00Z" },
@@ -34,7 +35,7 @@ const host = createHttpHostServices({
     if (params.has("deny")) return Response.json({ error: "forbidden" }, { status: 403 });
     if (params.has("off")) return Response.json({ error: "not_found" }, { status: 404 });
     if (params.has("old")) return Response.json({ policy: null, sets: [], models: [], auto: true, keepDays: 30 });
-    if (path.endsWith("/report")) return Response.json(control.policy ? report : { ...report, models: [], examples: [] });
+    if (path.endsWith("/report")) return Response.json(control.policy ? report : { ...report, models: [], examples: [], leftOut: undefined });
     if (method === "PUT") {
       if (control.fail) { const detail = control.fail; control.fail = ""; return Response.json({ error: "bad_request", detail }, { status: 400 }); }
       control.policy = body as ModelAccessPolicy;

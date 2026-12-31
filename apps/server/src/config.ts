@@ -516,6 +516,9 @@ export const config = {
   skillsDefaultProvider: process.env.SKILLS_DEFAULT_PROVIDER ?? "claude",
   skillsLocalBaseUrl: (process.env.SKILLS_LOCAL_BASE_URL ?? "http://127.0.0.1:1234/v1").replace(/\/+$/, ""),
   skillsLocalModel: process.env.SKILLS_LOCAL_MODEL ?? "",
+  /** SKILLS_LOCAL_ELSEWHERE=true: the model server on this host only relays to models on another machine (LM Studio's
+   *  LM Link), so this host's memory says nothing about them and never holds local AI back. */
+  skillsLocalElsewhere: (process.env.SKILLS_LOCAL_ELSEWHERE ?? "").trim().toLowerCase() === "true",
   skillsLoadFreeMinPct: Number(process.env.SKILLS_LOAD_FREE_MIN_PCT ?? 35),
   // JIT-load guard, part 2 (2026-10-03 host stall: free % was 54–76 while swap was
   // nearly full; loading the ~7 GB model paged the server and the vault out). A model

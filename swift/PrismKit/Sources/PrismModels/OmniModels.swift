@@ -56,6 +56,19 @@ public struct OmniThread: Codable, Sendable, Equatable, Identifiable {
     public var modelChoice: ModelChoice?
     /// On Auto: where its last turn went. Nil before the first turn, off Auto, and from an older server.
     public var autoDecision: ModelChoice?
+    /// May every AI here read this conversation? Nil from a server that does not keep private chats apart.
+    public var privacy: ChatPrivacy?
+    /// How hard its model thinks, and its faster mode.
+    public var effort: String?
+    public var fast: Bool
+    public var tuning: ModelTuning {
+        get { ModelTuning(effort: effort, fast: fast) }
+        set { effort = newValue.effort; fast = newValue.fast }
+    }
+    /// Its last answer went without private notes the question was about: the model that may see them.
+    public var offer: PrivateOffer?
+    /// The last message was refused by its model's provider: the model to send it to instead.
+    public var retry: PrivateOffer?
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -80,6 +93,63 @@ public struct OmniThread: Codable, Sendable, Equatable, Identifiable {
         modelChoice = try c.decodeIfPresent(ModelChoice.self, forKey: .modelChoice)
         // Only for show: whatever a server puts here must never keep a conversation from opening.
         autoDecision = try? c.decodeIfPresent(ModelChoice.self, forKey: .autoDecision)
+        privacy = try? c.decodeIfPresent(ChatPrivacy.self, forKey: .privacy)
+        offer = try? c.decodeIfPresent(PrivateOffer.self, forKey: .offer)
+        retry = try? c.decodeIfPresent(PrivateOffer.self, forKey: .retry)
+        effort = try c.decodeIfPresent(String.self, forKey: .effort)
+        fast = try c.decodeIfPresent(Bool.self, forKey: .fast) ?? false
+    }
+}
+
+/// How a conversation's model works on an answer. Nil / false = the agent's own setting.
+public struct ModelTuning: Sendable, Equatable {
+    public var effort: String?
+    /// The provider's faster, dearer mode.
+    public var fast: Bool
+    public init(effort: String? = nil, fast: Bool = false) { self.effort = effort; self.fast = fast }
+
+    /// The levels the app offers, least first. The agent fits one a model lacks to the nearest it has.
+    public static let levels = ["none", "low", "medium", "high", "xhigh", "max"]
+    public static func name(_ level: String) -> String {
+        switch level {
+        case "none": "Off"
+        case "xhigh": "Extra High"
+        default: level.prefix(1).uppercased() + level.dropFirst()
+        }
+    }
+}
+
+/// `GET /api/omni/models/catalog`: a provider the agent is signed in to, with all its models.
+public struct ModelCatalogProvider: Decodable, Sendable, Equatable, Identifiable {
+    public let provider: String
+    public let name: String
+    public let models: [ModelCatalogEntry]
+    public var id: String { provider }
+    public init(provider: String, name: String, models: [ModelCatalogEntry]) { self.provider = provider; self.name = name; self.models = models }
+}
+public struct ModelCatalogEntry: Decodable, Sendable, Equatable, Identifiable {
+    public let model: String
+    /// Omni offers it.
+    public let offered: Bool
+    /// Auto needs it: it cannot be turned off.
+    public let inUse: Bool
+    public var id: String { model }
+    public init(model: String, offered: Bool, inUse: Bool = false) { self.model = model; self.offered = offered; self.inUse = inUse }
+}
+
+/// `private`: something in it is not for every AI. `unsorted`: from before anyone looked, so kept back the same way.
+public enum ChatPrivacy: String, Codable, Sendable { case open, `private`, unsorted }
+
+/// Another model for the last message. `POST /threads/:id/ask-private` (or `/retry`) takes it: `turnId` = the turn it is shown under.
+public struct PrivateOffer: Codable, Sendable, Equatable {
+    public let turnId: String
+    public let provider: String
+    public let model: String
+    /// What a button calls it: "Qwen" for "local/qwen4-35b-a3b-q4km", "GPT" for "gpt-5.6".
+    public var shortName: String {
+        let name = model.split(separator: "/").last.map(String.init) ?? model
+        let word = String(name.prefix { $0.isLetter })
+        return word.count < 2 ? name : word.count <= 3 ? word.uppercased() : word.prefix(1).uppercased() + word.dropFirst()
     }
 }
 
@@ -110,18 +180,38 @@ public struct ModelMenu: Decodable, Sendable, Equatable {
     /// Why the default cannot be changed here, when the server says: `hermes_route_missing`
     /// (the agent lacks the route), `hermes_unreachable`.
     public let defaultReadOnlyReason: String?
+    /// "Start new chats on Auto": what a conversation without a choice of its own gets. Nil when the
+    /// server has no Auto, or is older than the setting.
+    public var newChatsOnAuto: Bool?
+
+    /// What "Default" means for a NEW conversation: Auto when new chats start on it, else the agent's default.
+    public var chatDefault: ModelChoice? { newChatsOnAuto == true ? autoEntry?.choice ?? ModelChoice(provider: "auto", model: "Auto") : hermesDefault }
+    /// Can that model read an attached picture? Nil: not said.
+    public var chatDefaultVision: Bool? { newChatsOnAuto == true ? autoEntry?.vision : hermesDefaultVision }
+    private var autoEntry: ModelMenuEntry? { models.first { $0.provider == "auto" } }
+    /// The server lets the owner choose which models are offered (an older one does not say `reasoning`).
+    public var hasCatalog: Bool { models.contains { $0.reasoning != nil } }
+    /// The models by provider, each where its first model stands; Auto is none of them.
+    public var groups: [ModelMenuGroup] {
+        var out: [ModelMenuGroup] = []
+        for m in models where m.provider != "auto" {
+            if let i = out.firstIndex(where: { $0.id == m.provider }) { out[i].models.append(m) } else { out.append(ModelMenuGroup(id: m.provider, name: m.providerName, models: [m])) }
+        }
+        return out
+    }
 
     public init(enabled: Bool, models: [ModelMenuEntry], hermesDefault: ModelChoice?, hermesDefaultVision: Bool? = nil,
-                defaultEditable: Bool = false, defaultReadOnlyReason: String? = nil) {
+                defaultEditable: Bool = false, defaultReadOnlyReason: String? = nil, newChatsOnAuto: Bool? = nil) {
         self.enabled = enabled
         self.models = models
         self.hermesDefault = hermesDefault
         self.hermesDefaultVision = hermesDefaultVision
         self.defaultEditable = defaultEditable
         self.defaultReadOnlyReason = defaultReadOnlyReason
+        self.newChatsOnAuto = newChatsOnAuto
     }
 
-    private enum CodingKeys: String, CodingKey { case enabled, models, hermesDefault, hermesDefaultVision, defaultEditable, defaultReadOnlyReason }
+    private enum CodingKeys: String, CodingKey { case enabled, models, hermesDefault, hermesDefaultVision, defaultEditable, defaultReadOnlyReason, newChatsOnAuto }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -131,6 +221,7 @@ public struct ModelMenu: Decodable, Sendable, Equatable {
         hermesDefaultVision = try c.decodeIfPresent(Bool.self, forKey: .hermesDefaultVision)
         defaultEditable = try c.decodeIfPresent(Bool.self, forKey: .defaultEditable) ?? false
         defaultReadOnlyReason = try c.decodeIfPresent(String.self, forKey: .defaultReadOnlyReason)
+        newChatsOnAuto = try c.decodeIfPresent(Bool.self, forKey: .newChatsOnAuto)
     }
 }
 
@@ -150,6 +241,12 @@ public struct DefaultModelChange: Decodable, Sendable, Equatable {
     }
 }
 
+public struct ModelMenuGroup: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public var models: [ModelMenuEntry]
+}
+
 public struct ModelMenuEntry: Decodable, Sendable, Equatable, Identifiable {
     public let provider: String
     public let providerName: String
@@ -162,8 +259,13 @@ public struct ModelMenuEntry: Decodable, Sendable, Equatable, Identifiable {
     public let reason: String?
     /// Can read an attached picture. Nil from an older server (then attaching is not refused in the app).
     public let vision: Bool?
+    /// It can be told how hard to think; it has a faster mode. Nil from an older server.
+    public let reasoning: Bool?
+    public let fast: Bool?
 
-    public init(provider: String, providerName: String, model: String, available: Bool, isHermesDefault: Bool, reason: String? = nil, vision: Bool? = nil) {
+    public init(provider: String, providerName: String, model: String, available: Bool, isHermesDefault: Bool, reason: String? = nil, vision: Bool? = nil, reasoning: Bool? = nil, fast: Bool? = nil) {
+        self.reasoning = reasoning
+        self.fast = fast
         self.vision = vision
         self.provider = provider
         self.providerName = providerName
@@ -323,8 +425,13 @@ public struct NewThread: Encodable, Sendable, Equatable {
     /// (400), `model_choice_off` (409).
     public var modelProvider: String?
     public var model: String?
+    /// How hard that model thinks, and its faster mode. Nil (omitted) = the agent's own setting.
+    public var effort: String?
+    public var fast: Bool?
 
-    public init(prompt: String, title: String? = nil, objective: String? = nil, taskNoteId: String? = nil, noteIds: [String]? = nil, source: String? = nil, spoken: Bool? = nil, attachmentIds: [String]? = nil, startOn: ModelChoice? = nil) {
+    public init(prompt: String, title: String? = nil, objective: String? = nil, taskNoteId: String? = nil, noteIds: [String]? = nil, source: String? = nil, spoken: Bool? = nil, attachmentIds: [String]? = nil, startOn: ModelChoice? = nil, tuning: ModelTuning = ModelTuning()) {
+        self.effort = tuning.effort
+        self.fast = tuning.fast ? true : nil
         self.attachmentIds = attachmentIds
         self.modelProvider = startOn?.provider
         self.model = startOn?.model

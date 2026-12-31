@@ -12,6 +12,7 @@
  *   omni_approvals — proposed outward actions: full payload + its digest, status, decision.
  *   omni_audit     — one row per approval decision / execution / proposal: ids + digests only.
  */
+import type { Effort } from "./models";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "../db";
 
@@ -113,6 +114,9 @@ if (!(db.prepare("PRAGMA table_info(omni_threads)").all() as Array<{ name: strin
   // `auto_state`: what the Auto model choice knows about this thread (`omni/auto-model.ts`), JSON:
   // whether it went local for a personal reason (it then stays local), the option it is on, the last decision.
   if (!cols.includes("auto_state")) db.exec("ALTER TABLE omni_threads ADD COLUMN auto_state TEXT");
+  // How hard this conversation's model thinks, and its faster mode (`models.ts` ModelTuning). Null / 0 = Hermes' own.
+  if (!cols.includes("effort")) db.exec("ALTER TABLE omni_threads ADD COLUMN effort TEXT");
+  if (!cols.includes("fast")) db.exec("ALTER TABLE omni_threads ADD COLUMN fast INTEGER NOT NULL DEFAULT 0");
 }
 
 export const newId = (prefix: string): string => `${prefix}_${randomBytes(12).toString("hex")}`;
@@ -144,6 +148,8 @@ export interface ThreadRow {
   modelLocked: boolean;
   /** The Auto model choice's memory for this thread (`omni/auto-model.ts`); null = never routed. */
   autoState: AutoState | null;
+  /** How hard the model thinks here, and its faster mode (`models.ts`). */
+  tuning: { effort: Effort | null; fast: boolean };
 }
 /** Kept across model changes: a thread that went local for a personal reason stays so under Auto. */
 export interface AutoState {
@@ -167,7 +173,7 @@ const parseAutoState = (v: string | null | undefined): AutoState | null => {
 type RawThread = {
   id: string; title: string | null; auto_title: string | null; state: string; objective: string | null; task_note_id: string | null; source: string | null;
   pinned: number; archived: number; unread: number; created_at: number; last_activity_at: number; event_seq: number;
-  model?: string | null; model_provider?: string | null; model_locked?: number | null; auto_state?: string | null;
+  model?: string | null; model_provider?: string | null; model_locked?: number | null; auto_state?: string | null; effort?: string | null; fast?: number | null;
 };
 const toThread = (r: RawThread): ThreadRow => ({
   id: r.id, title: r.title, autoTitle: r.auto_title ?? null, state: r.state as ThreadState, objective: r.objective, taskNoteId: r.task_note_id, source: r.source,
@@ -175,6 +181,7 @@ const toThread = (r: RawThread): ThreadRow => ({
   modelChoice: r.model && r.model_provider ? { provider: r.model_provider, model: r.model } : null,
   modelLocked: !!r.model_locked,
   autoState: parseAutoState(r.auto_state),
+  tuning: { effort: (r.effort as Effort | null | undefined) ?? null, fast: !!r.fast },
 });
 
 const q = {
@@ -228,7 +235,16 @@ export function updateThread(id: string, patch: { title?: string | null; state?:
 }
 /** Choose the model for one conversation (null = back to Hermes' default). */
 export function setThreadModel(id: string, choice: { provider: string; model: string } | null): ThreadRow | null {
+  // The owner's own choice of a model: should they come back to Auto, it judges afresh (what is private stays so).
+  const auto = getThread(id)?.autoState;
+  if (auto && choice?.provider !== "auto") setThreadAutoState(id, { personal: auto.personal, current: null, last: null });
   db.prepare("UPDATE omni_threads SET model = ?, model_provider = ? WHERE id = ?").run(choice?.model ?? null, choice?.provider ?? null, id);
+  return getThread(id);
+}
+/** How hard this conversation's model thinks, and its faster mode; a field left out stays. */
+export function setThreadTuning(id: string, t: { effort?: Effort | null; fast?: boolean }): ThreadRow | null {
+  if (t.effort !== undefined) db.prepare("UPDATE omni_threads SET effort = ? WHERE id = ?").run(t.effort, id);
+  if (t.fast !== undefined) db.prepare("UPDATE omni_threads SET fast = ? WHERE id = ?").run(t.fast ? 1 : 0, id);
   return getThread(id);
 }
 /** Store what Auto decided for this thread (`omni/auto-model.ts`). */
@@ -314,6 +330,11 @@ export const activeTurn = (threadId: string): TurnRow | null => {
   const r = q.activeTurn.get(threadId) as RawTurn | undefined;
   return r ? toTurn(r) : null;
 };
+/** The turn an idempotency key already started here. */
+export const turnByKey = (threadId: string, key: string): TurnRow | null => {
+  const r = q.turnByKey.get(threadId, key) as RawTurn | undefined;
+  return r ? toTurn(r) : null;
+};
 /** The thread's most recent turn, running or ended (null: the gateway never ran one here). */
 export const lastTurn = (threadId: string): TurnRow | null => {
   const r = q.lastTurn.get(threadId) as RawTurn | undefined;
@@ -347,4 +368,5 @@ export const auditRows = (): Array<Record<string, unknown>> => db.prepare("SELEC
 
 export function resetOmniStoreForTests(): void {
   db.exec("DELETE FROM omni_threads; DELETE FROM omni_turns; DELETE FROM omni_events; DELETE FROM omni_cards; DELETE FROM omni_approvals; DELETE FROM omni_audit;");
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'omni_model_list'").get()) db.exec("DELETE FROM omni_model_list");
 }

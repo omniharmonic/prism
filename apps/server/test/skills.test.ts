@@ -948,6 +948,13 @@ test("hostMemoryGuardApplies: loopback keeps it; a remote URL or hostMemoryGuard
   assert.equal(hostMemoryGuardApplies({ hostMemoryGuard: false }, "http://127.0.0.1:1234/v1"), false, "a relay (LM Link)");
   assert.equal(hostMemoryGuardApplies({ hostMemoryGuard: "no" }, "http://127.0.0.1:1234/v1"), true, "only false opts out");
   assert.equal(hostMemoryGuardApplies({}, "not a url"), true, "fail safe");
+  const c = config as { skillsLocalElsewhere: boolean };
+  c.skillsLocalElsewhere = true;
+  try {
+    assert.equal(hostMemoryGuardApplies({}, "http://127.0.0.1:1234/v1"), false, "SKILLS_LOCAL_ELSEWHERE: every local model runs on another machine");
+  } finally {
+    c.skillsLocalElsewhere = false;
+  }
 });
 
 test("pass: hostMemoryGuard:false runs under this host's memory pressure (reachability still checked); other skills stay guarded", async () => {

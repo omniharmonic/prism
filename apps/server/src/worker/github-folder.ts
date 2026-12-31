@@ -193,7 +193,7 @@ export async function runGitHubPush(
     const cfg = getGitHubConfig(configId);
     if (!cfg) throw new SyncInputError("not_found", "no such sync config", 404);
     const gh = githubClient(cfg.vaultId);
-    if (!gh) throw new SyncInputError("github_not_configured", "store a GitHub token in Network → Server → Sync integrations");
+    if (!gh) throw new SyncInputError("github_not_configured", "store a GitHub token in Workspace settings → Connections");
     const startedAt = new Date().toISOString();
     try {
       // Visibility first (review M1): record it, and never AUTO-push into a public
@@ -240,7 +240,7 @@ export async function runGitHubPush(
 export async function initGitHubSync(vaultId: string, actor: string, input: GitHubConfigInput): Promise<{ config: StoredGitHubConfig; result: DirectorySyncResult }> {
   const v = validateGitHubInput(input);
   const gh = githubClient(vaultId);
-  if (!gh) throw new SyncInputError("github_not_configured", "store a GitHub token in Network → Server → Sync integrations");
+  if (!gh) throw new SyncInputError("github_not_configured", "store a GitHub token in Workspace settings → Connections");
   const dup = listGitHubConfigs(vaultId).find((c) => c.owner === v.owner && c.repo === v.repo && c.branch === v.branch && c.vaultPath === v.vaultPath);
   if (dup) throw new SyncInputError("exists", "this folder already syncs to that repository and branch", 409);
   const info = await gh.repo(v.owner, v.repo);
@@ -281,7 +281,7 @@ export async function initGitHubSync(vaultId: string, actor: string, input: GitH
  *  Checks the live visibility (one GET) and records it. */
 export async function assertAutoSyncAllowed(cfg: StoredGitHubConfig, allowPublic: boolean): Promise<void> {
   const gh = githubClient(cfg.vaultId);
-  if (!gh) throw new SyncInputError("github_not_configured", "store a GitHub token in Network → Server → Sync integrations");
+  if (!gh) throw new SyncInputError("github_not_configured", "store a GitHub token in Workspace settings → Connections");
   const info = await gh.repo(cfg.owner, cfg.repo);
   if (!info) throw new SyncInputError("repo_not_found", "repository not found, or the stored token cannot see it");
   updateGitHubConfig(cfg.id, { repoPrivate: info.private });

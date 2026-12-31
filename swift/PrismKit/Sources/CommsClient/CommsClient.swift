@@ -829,6 +829,18 @@ public struct CommsClient: Sendable {
         try await send(try PrismRequest.json("PUT", "\(Self.base)/notifications/settings", body: patch)).decode()
     }
 
+    /// `GET /watch`: what Omni may do on the watch (the same record Omni's app and the watch use).
+    public func watchSettings() async throws -> WatchSettings {
+        let r: WatchSettingsResponse = try await send(.get("\(Self.base)/watch")).decode()
+        return r.watch
+    }
+
+    /// `PUT /watch` with only the changed keys; the answer is what the server holds now.
+    public func setWatchSettings(_ patch: WatchSettingsPatch) async throws -> WatchSettings {
+        let r: WatchSettingsResponse = try await send(try PrismRequest.json("PUT", "\(Self.base)/watch", body: patch)).decode()
+        return r.watch
+    }
+
     /// `POST /notifications/test`: a fixed "Notifications are working" alert to each of the owner's
     /// Comms devices; answers what APNs said for each (status + Apple's reason).
     public func sendTestNotification() async throws -> CommsPushTestResult {

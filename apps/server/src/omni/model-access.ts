@@ -13,13 +13,14 @@
  * it. One that began before the watching did, or was not begun by the owner in the app, is
  * "unsorted": nobody knows what is in it.
  *
- * `privateChats` is the one part that acts at once: Auto (auto-model.ts) goes by it.
+ * `privateChats` is the one part that acts at once: Auto (auto-model.ts) goes by it. `readable` answers the
+ * agent's tools, which act on it only once they enforce; left-out.ts acts only with OMNI_PRIVATE_CHATS=on.
  */
 import { db, resolveVaultEntry } from "../db";
 import { VaultError, vaultClient } from "../parachute";
 import type { ModelChoice } from "./hermes-client";
 import { bareToolName, type ToolRow } from "./stream";
-import { getThread, threadTitle } from "./store";
+import { getThread, setThreadAutoState, threadTitle } from "./store";
 
 export const KEEP_DAYS = 30;
 export const REPORT_DAYS = 7;
@@ -202,6 +203,45 @@ export function chatContents(threadId: string): Contents | null {
   const r = chatRow(threadId);
   return r?.sorted ? r.contents : null;
 }
+const turnsRun = (threadId: string): number => (db.prepare("SELECT COUNT(*) AS n FROM omni_turns WHERE thread_id = ? AND run_id IS NOT NULL").get(threadId) as { n: number }).n;
+const saveChat = (threadId: string, c: Contents, sorted: boolean, turns: number): void =>
+  void db.prepare("INSERT INTO omni_chat_contents (thread_id, contents, sorted, turns) VALUES (?, ?, ?, ?) ON CONFLICT (thread_id) DO UPDATE SET contents = excluded.contents, sorted = excluded.sorted, turns = excluded.turns").run(threadId, JSON.stringify(c), sorted ? 1 : 0, turns);
+
+/**
+ * The owner's own word on a conversation. Private: it stays so. Not private: what is in it now is fine for
+ * every AI; what is opened in it later counts again.
+ */
+export function markChat(threadId: string, secret: boolean): void {
+  const had = chatRow(threadId);
+  if (secret) saveChat(threadId, { notes: had?.contents.notes ?? [], private: true }, had?.sorted ?? false, had?.turns ?? 0);
+  else saveChat(threadId, { notes: [], private: false }, true, turnsRun(threadId));
+  const auto = getThread(threadId)?.autoState;
+  if (auto || secret) setThreadAutoState(threadId, { current: auto?.current ?? null, last: auto?.last ?? null, personal: secret });
+}
+
+export type Privacy = "open" | "private" | "unsorted";
+/** The label of a conversation: may every one of these AIs read it? Private = something in it is not for one of them. */
+export function privacyOf(threadId: string, models: ModelChoice[], keepOn: ModelChoice | null): Privacy {
+  const p = policy();
+  const limited = p ? models.map((m) => ({ a: accessFor(p, m), kept: sameModel(m, keepOn) })).filter((x) => x.a !== "all") : [];
+  if (!limited.length) return "open";
+  const r = chatRow(threadId);
+  if (r?.contents.private || getThread(threadId)?.autoState?.personal) return "private";
+  const c = r?.sorted ? r.contents : null;
+  // A conversation nobody has written in yet holds nothing.
+  if (!c) return OWN_SOURCES.has(getThread(threadId)?.source ?? "") && !turnsRun(threadId) ? "open" : "unsorted";
+  return limited.every((x) => maySeeChat(x.a, c, x.kept)) ? "open" : "private";
+}
+const sameModel = (a: ModelChoice | null, b: ModelChoice | null): boolean => !!a && !!b && a.provider === b.provider && a.model === b.model;
+/** Is it KNOWN that this model may not read this conversation? (Unsorted = not known: an old chat goes on as it was.) */
+export function mustNotRead(threadId: string, m: ModelChoice, keepOn: ModelChoice | null): boolean {
+  const p = policy();
+  const a = p ? accessFor(p, m) : "all";
+  if (a === "all") return false;
+  const c = chatRow(threadId)?.contents ?? { notes: [], private: false };
+  return !maySeeChat(a, { ...c, private: c.private || !!getThread(threadId)?.autoState?.personal }, sameModel(m, keepOn));
+}
+
 /** Only a conversation the owner began in the app, and watched from its first turn, is known from the start. */
 const OWN_SOURCES = new Set(["text", "voice"]);
 /** The conversation as a turn found it. A turn that ran and
@@ -291,9 +331,35 @@ async function observe(w: Watched): Promise<void> {
       else { c.notes.forEach(add); now.private ||= c.private; }
     }
     if (kinds.size > MAX_KINDS) { sorted = false; now.notes = []; }
-    db.prepare("INSERT INTO omni_chat_contents (thread_id, contents, sorted, turns) VALUES (?, ?, ?, ?) ON CONFLICT (thread_id) DO UPDATE SET contents = excluded.contents, sorted = excluded.sorted, turns = excluded.turns").run(w.threadId, JSON.stringify(now), sorted ? 1 : 0, had.turns + 1);
+    saveChat(w.threadId, now, sorted, had.turns + 1);
     db.prepare("DELETE FROM omni_seen_log WHERE at < ?").run(at - KEEP_DAYS * DAY);
   })();
+}
+
+/** A note or conversation a model was not to see. `tags` / `contents` null = unknown. */
+export interface Held { kind: "note" | "chat"; id: string; tags: string[] | null; contents: Contents | null }
+export const maySee = (a: Access, h: Held, keptOnThis = false): boolean =>
+  h.kind === "chat" ? maySeeChat(a, h.contents, keptOnThis) : a === "all" || (h.tags !== null && maySeeNote(a, h.tags));
+
+/** Which of these notes and conversations may ALL of these models see? What is unknown, no. Nothing saved = nothing. */
+export async function readable(models: ModelChoice[], notes: string[], chats: string[], keepOn: ModelChoice | null): Promise<{ notes: string[]; chats: string[]; held: Held[] }> {
+  const p = policy();
+  const who = p ? models.map((m) => ({ a: accessFor(p, m), kept: sameModel(m, keepOn) })) : [];
+  const tags = notes.length && !who.every((w) => w.a === "all") ? await lookUp([...new Set(notes)], new Set()) : new Map<string, string[] | null>();
+  const all: Held[] = [
+    ...[...new Set(notes)].map((id): Held => ({ kind: "note", id, tags: tags.get(id) ?? null, contents: null })),
+    ...[...new Set(chats)].map((id): Held => ({ kind: "chat", id, tags: null, contents: chatContents(id) })),
+  ];
+  const ok = new Set(who.length ? all.filter((h) => who.every((w) => maySee(w.a, h, w.kept))) : []);
+  const ids = (kind: Held["kind"]) => all.filter((h) => h.kind === kind && ok.has(h)).map((h) => h.id);
+  return { notes: ids("note"), chats: ids("chat"), held: all.filter((h) => !ok.has(h)) };
+}
+/** What a watched turn WAS shown and, by the policy, should not have been (while nothing enforces it). */
+export function shownAgainst(turnId: string, a: Access, keptOnThis: boolean): Held[] {
+  const rows = db.prepare("SELECT kind, ref, held FROM omni_seen_log WHERE turn_id = ? AND kind IN ('note', 'chat')").all(turnId) as Array<{ kind: Held["kind"]; ref: string; held: string | null }>;
+  return rows
+    .map((r): Held => ({ kind: r.kind, id: r.ref, tags: r.kind === "note" && r.held ? JSON.parse(r.held) : null, contents: r.kind === "chat" && r.held ? JSON.parse(r.held) : null }))
+    .filter((h) => !maySee(a, h, keptOnThis));
 }
 
 let queue: Promise<void> = Promise.resolve();

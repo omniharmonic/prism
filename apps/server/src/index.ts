@@ -24,6 +24,9 @@ import { createShutdown, isShuttingDown, markShuttingDown, shutdownDeadlineMs } 
 import { governanceIntegrityEnabled, reportGovernanceIntegrity } from "./governance-integrity";
 import { reportApns } from "./apns";
 import { startProactiveIntake } from "./omni/proactive-intake";
+import { omniConfig } from "./omni/config";
+import { hermes } from "./omni/hermes-client";
+import { modelAllowlist } from "./omni/model-list";
 import { startNotificationWorker } from "./notifications";
 import { startCommsProjection } from "./comms/project-deps";
 
@@ -82,6 +85,8 @@ const server = serve({ fetch: fetchHandler, port: config.port, hostname: config.
   // set and a vault has an integration secret; interval is unref'd.
   startWorker();
   startProactiveIntake();
+  // Learn Hermes' model list now, so its first, incomplete answer is not the one a message meets (model-inventory.ts).
+  if (omniConfig.enabled() && modelAllowlist().length) void hermes.modelOptions().catch(() => {});
   // Comms projection: background rebuild when COMMS_ENABLED; never blocks or crashes boot.
   startCommsProjection();
   // Wave 2A: reminders (bounded, idempotent) + the unread-notification email digest.

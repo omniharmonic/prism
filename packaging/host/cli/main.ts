@@ -39,13 +39,14 @@ const SPEC: Record<string, { bool: string[]; value: string[] }> = {
   reach: { bool: ["yes"], value: [] },
   token: { bool: ["force"], value: ["expires-in"] },
   config: { bool: ["confirm-send", "no-restart"], value: [] },
-  setup: { bool: ["no-launchd", "no-signin"], value: ["from", "owner-email", "port", "app-origin", "parachute", "parachute-url", "parachute-vault", "parachute-bin", "parachute-vault-bin", "parachute-hub-origin", "parachute-home", "timeout"] },
+  setup: { bool: ["no-launchd", "no-signin"], value: ["for", "from", "owner-email", "port", "app-origin", "parachute", "parachute-url", "parachute-vault", "parachute-bin", "parachute-vault-bin", "parachute-hub-origin", "parachute-home", "timeout"] },
   help: { bool: [], value: [] },
 };
 
 export const HELP = `prism — install and run a Prism host on this Mac
 
   prism setup     [--from STEP] [--owner-email E] [--no-signin]   the whole setup, resumable: in a terminal it asks what it needs (steps: docs/host-bundle.md)
+  prism setup     --for prism,comms,omni,minutes   only what these apps need; run it again with another app to add it
   prism install   [--owner-email E] [--port N] [--parachute external|stock] [--parachute-token-file F] [--no-launchd] [--no-start] [--no-signin]
   prism signin    [--print]   sign in as the owner: opens a one-time link (this Mac only, 10 minutes)
   prism reach     status|tailscale|funnel|off [--yes]   reach Prism from a phone (Tailscale serve; Funnel = public)

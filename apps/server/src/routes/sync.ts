@@ -156,7 +156,7 @@ sync.post("/note/:id/pull", async (c) => {
 sync.get("/notion/pages", async (c) => {
   const actor = resolveActor(c);
   const n = cred<{ apiKey: string }>(actor.vaultId, "notion");
-  if (!n) return c.json({ error: "notion_not_configured", detail: "store a Notion integration token in Network → Server" }, 400);
+  if (!n) return c.json({ error: "notion_not_configured", detail: "store a Notion integration token in Workspace settings → Connections" }, 400);
   const q = (c.req.query("q") ?? "").slice(0, 200);
   try {
     return c.json(await new NotionClient(n.apiKey).searchPages(q));
@@ -235,7 +235,7 @@ function ownNotionDbConfig(c: Context) {
 // GitHub: does the server hold a working token? (desktop github_check_auth)
 sync.get("/github/auth", async (c) => {
   const gh = githubClient(resolveActor(c).vaultId);
-  if (!gh) return c.json({ authenticated: false, configured: false, username: null, message: "No GitHub token is stored on the server (Network → Server → Sync integrations)." });
+  if (!gh) return c.json({ authenticated: false, configured: false, username: null, message: "No GitHub token is stored on the server (Workspace settings → Connections)." });
   try {
     const u = await gh.user();
     if ("login" in u) return c.json({ authenticated: true, configured: true, username: u.login, message: `Authenticated as @${u.login}` });
@@ -352,7 +352,7 @@ sync.post("/github/import", async (c) => {
 // ── Notion database sync ──────────────────────────────────────────────────────
 sync.get("/notion-db/databases", async (c) => {
   const client = notionDbClient(resolveActor(c).vaultId);
-  if (!client) return c.json({ error: "notion_not_configured", detail: "store a Notion integration token in Network → Server" }, 400);
+  if (!client) return c.json({ error: "notion_not_configured", detail: "store a Notion integration token in Workspace settings → Connections" }, 400);
   try {
     return c.json(await client.listDatabases());
   } catch (e) {

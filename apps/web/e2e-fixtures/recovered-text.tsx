@@ -2,7 +2,7 @@
  * "Recovered text" fixture: the real RecoveredText card and the live document's
  * "Recover text" link over an in-page fake of the owner routes (fictional data).
  *
- *   (default)   the card, as Network → Server mounts it, for the server owner
+ *   (default)   the card, as Workspace settings → Connections mounts it, for the server owner
  *   ?forbidden  the list answers 403 (anyone but the server owner)
  *   ?empty      nothing kept, nothing unsaved
  *   ?notice     the document notice; with &owner the viewer is the server owner

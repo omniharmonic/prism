@@ -12,7 +12,7 @@ each network the person connects; the app talks only to the server. Everything h
 
 ## What the checklist shows
 
-Workspace settings → Server, group **Comms** and group **Sending**:
+Workspace settings → Connections, group **Comms** and group **Sending**:
 
 | Step id | Done when | Skill section |
 |---|---|---|
@@ -81,7 +81,7 @@ iMessage reaches Prism through **BlueBubbles Server** on a Mac that is signed in
    the person blocks incoming connections for BlueBubbles (it only needs loopback).
 4. Turn the connector on: `prism config set BLUEBUBBLES_ENABLED=true BLUEBUBBLES_URL=http://127.0.0.1:1235`.
 5. **The person** enters the BlueBubbles password and a webhook secret in the app: Workspace
-   settings → Server → Connections → **BlueBubbles**. The webhook secret is made with
+   settings → Connections → **BlueBubbles**. The webhook secret is made with
    `openssl rand -hex 32` **in their own Terminal**; never generate, print or paste it here. The
    server checks the password against BlueBubbles before it stores it ("refused the password" or
    "not BlueBubbles" = nothing stored; check the port).

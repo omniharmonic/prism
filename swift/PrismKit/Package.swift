@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "PrismModels", targets: ["PrismModels"]),
         .library(name: "OmniClient", targets: ["OmniClient"]),
         .library(name: "CommsClient", targets: ["CommsClient"]),
+        .library(name: "WatchControls", targets: ["WatchControls"]),
     ],
     targets: [
         .target(name: "PrismAuth"),
@@ -22,6 +23,8 @@ let package = Package(
         .target(name: "PrismModels"),
         .target(name: "OmniClient", dependencies: ["PrismTransport", "PrismSSE", "PrismModels"]),
         .target(name: "CommsClient", dependencies: ["PrismTransport", "PrismSSE", "PrismModels"]),
+        // Settings → Watch, one screen for Omni and Comms.
+        .target(name: "WatchControls", dependencies: ["PrismModels", "PrismTransport"]),
 
         .target(name: "PrismTestSupport", dependencies: ["PrismAuth"], path: "Tests/PrismTestSupport"),
         .testTarget(name: "PrismAuthTests", dependencies: ["PrismAuth", "PrismTestSupport"]),
@@ -30,6 +33,7 @@ let package = Package(
         .testTarget(name: "PrismModelsTests", dependencies: ["PrismModels"], resources: [.copy("Fixtures")]),
         .testTarget(name: "OmniClientTests", dependencies: ["OmniClient", "PrismTestSupport"]),
         .testTarget(name: "CommsClientTests", dependencies: ["CommsClient", "PrismTestSupport"]),
+        .testTarget(name: "WatchControlsTests", dependencies: ["WatchControls", "OmniClient", "CommsClient", "PrismTestSupport"]),
     ],
     swiftLanguageModes: [.v6]
 )

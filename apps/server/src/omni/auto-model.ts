@@ -16,12 +16,13 @@
  *   again: a frontier model reads the whole history, so one personal turn makes the thread personal.
  *   Without a reachable local route, Auto cannot be chosen at all.
  * - No flapping: a thread leaves the option it is on only when the router gives another p ≥ 0.75.
- * - Fail safe: the whole decision takes at most `OMNI_AUTO_ROUTER_TIMEOUT_MS` (1.5 s). On ANY router
+ * - Fail safe: the whole decision takes at most `OMNI_AUTO_ROUTER_TIMEOUT_MS` (3 s). On ANY router
  *   failure (timeout, error, no "personal?" answer) the turn runs LOCAL — an unjudged message never
  *   reaches a frontier model. A failure is not a personal verdict: the thread is not marked personal,
  *   and the option it is on (for no-flap) is left as it was. No local route = the turn is refused.
  * - Every decision is logged (option, probabilities, personal p, latency, sticky, reason). Never the text.
  */
+import { db } from "../db";
 import { omniConfig } from "./config";
 import { type HermesMessage, type HermesModelOptions, type ModelChoice } from "./hermes-client";
 import { policy } from "./model-access";
@@ -34,6 +35,15 @@ export const isAuto = (c: ModelChoice | null | undefined): boolean => !!c && c.p
 
 export const AUTO_OPTIONS = ["local", "frontier", "frontier-deep", "code"] as const;
 export type AutoOption = (typeof AUTO_OPTIONS)[number];
+
+db.exec("CREATE TABLE IF NOT EXISTS omni_new_chats (owner_email TEXT PRIMARY KEY, auto INTEGER NOT NULL)");
+/** The owner's setting "Start new chats on Auto". Hermes' own default (Telegram, scheduled jobs, meetings) is a real model and is not touched by it. */
+export const newChatsOnAuto = (): boolean =>
+  autoConfigured() && !!(db.prepare("SELECT auto FROM omni_new_chats WHERE owner_email = ?").get(omniConfig.ownerEmail()) as { auto: number } | undefined)?.auto;
+export const setNewChatsOnAuto = (on: boolean): void =>
+  void db.prepare("INSERT INTO omni_new_chats (owner_email, auto) VALUES (?, ?) ON CONFLICT (owner_email) DO UPDATE SET auto = excluded.auto").run(omniConfig.ownerEmail(), on ? 1 : 0);
+/** What a new conversation without a choice of its own is given: Auto while the setting is on, else nothing (= Hermes' default). */
+export const defaultChoice = (): ModelChoice | null => (newChatsOnAuto() ? AUTO : null);
 
 /** What each option is good at: the router's criteria. */
 export const AUTO_CRITERIA: Record<AutoOption, string> = {
@@ -57,7 +67,7 @@ const ROUTE_QUESTION = "Which model should answer the NEW message, given what ea
 
 /** Auto cannot run this turn without breaking its privacy rule: the turn fails with `code`. */
 export class AutoRefused extends Error {
-  constructor(readonly code: "auto_local_unavailable" | "auto_no_route" | "auto_no_vision", message: string) {
+  constructor(readonly code: "auto_local_unavailable" | "auto_no_route" | "auto_no_vision" | "chat_private", message: string) {
     super(message);
   }
 }
@@ -100,6 +110,8 @@ export function autoMenuEntry(options: HermesModelOptions): (ModelMenuEntry & { 
   return {
     provider: AUTO.provider,
     providerName: "Picks local or frontier per message",
+    reasoning: true,
+    fast: false,
     model: AUTO.model,
     available: ok,
     ...(ok ? {} : { reason: "model_not_listed" as const }),
@@ -138,8 +150,8 @@ export function routerRequest(model: string, state: string, options: AutoOption[
   };
 }
 
-/** The real router: LM Studio's `POST /v1/systemone`, plain http on loopback only. */
-export const systemOneRouter: AutoRouter = async (state, options, signal) => {
+/** Ask the decision model: LM Studio's `POST /v1/systemone`, plain http on loopback only. Returns its answers. */
+export async function askDecisionModel(request: (model: string) => Record<string, unknown>, signal: AbortSignal): Promise<Record<string, Record<string, unknown>>> {
   const url = new URL(omniConfig.autoRouterUrl());
   if (url.protocol !== "http:" || !LOOPBACK.has(url.hostname) || url.username || url.password) throw new Error("router endpoint is not plain http on loopback");
   const model = omniConfig.autoRouterModel();
@@ -147,13 +159,18 @@ export const systemOneRouter: AutoRouter = async (state, options, signal) => {
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(routerRequest(model, state, options, policy()?.privateChats.about)),
+    body: JSON.stringify(request(model)),
     redirect: "error",
     signal,
   });
   if (!res.ok) throw new Error(`router answered ${res.status}`);
-  const body = (await res.json()) as { answers?: Record<string, Record<string, unknown>> };
-  const route = body?.answers?.route;
+  return ((await res.json()) as { answers?: Record<string, Record<string, unknown>> } | null)?.answers ?? {};
+}
+
+/** The real router. */
+export const systemOneRouter: AutoRouter = async (state, options, signal) => {
+  const answers = await askDecisionModel((model) => routerRequest(model, state, options, policy()?.privateChats.about), signal);
+  const route = answers.route;
   const probs = options.length === 1
     ? { [options[0]!]: 1 }
     : route && typeof route.probabilities === "object" && route.probabilities ? (route.probabilities as Record<string, unknown>) : null;
@@ -164,7 +181,7 @@ export const systemOneRouter: AutoRouter = async (state, options, signal) => {
     if (typeof v !== "number" || !Number.isFinite(v)) throw new Error("router probabilities incomplete");
     probabilities[o] = v;
   }
-  const p = body.answers?.personal?.noul;
+  const p = answers.personal?.noul;
   // No usable "personal?" answer = no decision: the privacy check is never skipped.
   if (typeof p !== "number" || !Number.isFinite(p)) throw new Error("router gave no personal answer");
   return { probabilities, personal: p };
@@ -183,8 +200,8 @@ const MESSAGE_MAX = 4_000;
 const TURN_MAX = 600;
 const HISTORY_TURNS = 4;
 /** Text from the conversation can never close the data block or open a new one. */
-const neutral = (s: string): string => s.replace(/<<<|>>>/g, "‹‹‹").replace(/\s+/g, " ").trim();
-const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n)}…` : s);
+export const neutral = (s: string): string => s.replace(/<<<|>>>/g, "‹‹‹").replace(/\s+/g, " ").trim();
+export const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 function textOf(content: unknown): string {
   if (typeof content === "string") return content;
@@ -217,7 +234,7 @@ export function routerState(message: string, history: HermesMessage[], images: n
 export interface AutoDecision {
   option: AutoOption;
   choice: ModelChoice;
-  /** `routed`, `held` (no-flap), `personal`, `personal-sticky`, `only-option`, `timeout`, `error`, `vision`. */
+  /** `routed`, `held` (no-flap), `personal`, `personal-sticky`, `kept-local`, `only-option`, `timeout`, `error`, `vision`. */
   reason: string;
   sticky: boolean;
   probabilities: Record<string, number> | null;
@@ -328,6 +345,16 @@ export async function decideAuto(
     noPicturesDropped(d, images);
     return d;
   }
+  // Once the local model has worked in a conversation, Auto leaves it there: another model would take over halfway,
+  // with everything the local one read and thought. Only the owner moves it (choosing a model starts Auto afresh).
+  // One local turn while the router was down, in a conversation that is with another model, does not count.
+  if (prior.last?.option === "local" && (prior.current ?? "local") === "local") {
+    const local = privateRoute(routes);
+    if (!local) throw new AutoRefused("auto_local_unavailable", "The model this conversation is with is not available");
+    const d = done({ option: "local", choice: local.choice, reason: "kept-local", sticky: true, probabilities: probs, personal: answer.personal });
+    noPicturesDropped(d, images);
+    return d;
+  }
   const ranked = [...routes].sort((a, b) => (probs[b.option] ?? 0) - (probs[a.option] ?? 0));
   let pick = ranked[0]!;
   let reason = routes.length === 1 ? "only-option" : "routed";
@@ -353,7 +380,7 @@ export async function decideAuto(
  * (`auto_no_vision`) rather than answered as if no picture was sent. The thread stays personal-local.
  */
 function noPicturesDropped(d: AutoDecision, images: number): void {
-  if (images && !readsImages(d.choice)) throw new AutoRefused("auto_no_vision", "This conversation is private and the model it stays on cannot read pictures");
+  if (images && !readsImages(d.choice)) throw new AutoRefused("auto_no_vision", "The model this conversation stays on cannot read pictures");
 }
 
 /**

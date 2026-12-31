@@ -309,7 +309,7 @@ export function GitHubSyncModal({
                   </div>
                   {viaServer ? (
                     <p className="text-xs text-white/40">
-                      {authStatus?.message ?? "No GitHub token on the server."} Store one in Network → Server → Sync integrations, then reopen this dialog.
+                      {authStatus?.message ?? "No GitHub token on the server."} Store one in Workspace settings → Connections, then reopen this dialog.
                     </p>
                   ) : (
                     <p className="text-xs text-white/40">

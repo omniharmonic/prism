@@ -163,6 +163,37 @@ public struct OmniClient: Sendable {
         return a.thread
     }
 
+    /// How hard one conversation's model thinks, and its faster mode, from its next message on.
+    public func setThreadTuning(_ id: String, _ tuning: ModelTuning) async throws -> OmniThread {
+        struct Body: Encodable {
+            let tuning: ModelTuning
+            func encode(to encoder: any Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(tuning.effort, forKey: .effort) // an explicit null = the agent's own setting
+                try c.encode(tuning.fast, forKey: .fast)
+            }
+            enum CodingKeys: String, CodingKey { case effort, fast }
+        }
+        struct Answer: Decodable { let thread: OmniThread }
+        let a: Answer = try await transport.send(.json("PATCH", "\(Self.base)/threads/\(try Self.segment(id))", body: Body(tuning: tuning)))
+        return a.thread
+    }
+
+    /// Every model the agent is signed in to, each marked offered in the app or not.
+    public func modelCatalog() async throws -> [ModelCatalogProvider] {
+        struct Answer: Decodable { let providers: [ModelCatalogProvider] }
+        let a: Answer = try await transport.send(.get("\(Self.base)/models/catalog"))
+        return a.providers
+    }
+
+    /// Offer a model in the app, or stop. Owner on a signed-in device only. Errors: `model_in_use` (Auto
+    /// needs it), `model_unavailable`, `too_many_models`.
+    public func setModelOffered(_ choice: ModelChoice, _ offered: Bool) async throws {
+        struct Body: Encodable { let provider: String; let model: String; let offered: Bool }
+        struct Answer: Decodable { let offered: Bool }
+        let _: Answer = try await transport.send(.json("PUT", "\(Self.base)/models/offered", body: Body(provider: choice.provider, model: choice.model, offered: offered)))
+    }
+
     /// Make `choice` the agent's DEFAULT model: what Telegram, scheduled jobs, meetings and every
     /// conversation without its own choice use. Owner on a signed-in device only. A 409 means the
     /// old default is still in place (`hermes_refused`, `hermes_failed`, `default_model_not_applied`,
@@ -170,6 +201,15 @@ public struct OmniClient: Sendable {
     /// `detail` says why; a 5xx (`default_model_inconsistent`) means re-read ``models()``.
     public func setDefaultModel(_ choice: ModelChoice) async throws -> DefaultModelChange {
         try await transport.send(.json("PUT", "\(Self.base)/models/default", body: choice))
+    }
+
+    /// Start conversations made in the app without a model on Auto, or on the agent's default. The answer is
+    /// what the server holds now. Never changes the agent's default. Errors: `model_unavailable` (Auto's
+    /// local model cannot be reached), `model_not_allowed` (no Auto on this server).
+    public func setNewChatsOnAuto(_ on: Bool) async throws -> Bool {
+        struct Answer: Decodable { let newChatsOnAuto: Bool }
+        let a: Answer = try await transport.send(.json("PUT", "\(Self.base)/models/new-chats", body: ["auto": on]))
+        return a.newChatsOnAuto
     }
 
     // MARK: Turns
@@ -205,6 +245,43 @@ public struct OmniClient: Sendable {
         default:
             throw PrismClient.error(for: r)
         }
+    }
+
+    /// The owner's own word on who may read a conversation.
+    public func setThreadPrivate(_ id: String, _ secret: Bool) async throws -> OmniThread {
+        struct Body: Encodable { let `private`: Bool }
+        struct Answer: Decodable { let thread: OmniThread }
+        let a: Answer = try await transport.send(.json("PATCH", "\(Self.base)/threads/\(try Self.segment(id))", body: Body(private: secret)))
+        return a.thread
+    }
+
+    /// Take the offer under the last answer: the same question, in the same conversation, to the model that may
+    /// see the private notes. RESEND THE SAME KEY after a lost answer.
+    public func askPrivate(threadID: String, turnID: String, idempotencyKey: IdempotencyKey) async throws -> TurnStart {
+        try await takeOffer("ask-private", threadID, turnID, idempotencyKey)
+    }
+
+    /// Send the message its model refused, as it was, to the model that was offered. RESEND THE SAME KEY after a lost answer.
+    public func retryRefused(threadID: String, turnID: String, idempotencyKey: IdempotencyKey) async throws -> TurnStart {
+        try await takeOffer("retry", threadID, turnID, idempotencyKey)
+    }
+
+    private func takeOffer(_ path: String, _ threadID: String, _ turnID: String, _ idempotencyKey: IdempotencyKey) async throws -> TurnStart {
+        struct Body: Encodable { let turnId: String }
+        struct Answer: Decodable { let turnId: String; let status: String? }
+        let r = try await transport.sendRaw(try .json("POST", "\(Self.base)/threads/\(try Self.segment(threadID))/\(path)", body: Body(turnId: turnID), idempotencyKey: idempotencyKey))
+        guard r.isSuccess else { throw PrismClient.error(for: r) }
+        let a: Answer = try r.decode()
+        return r.status == 202 ? .started(turnId: a.turnId) : .replayed(turnId: a.turnId, status: a.status ?? "running")
+    }
+
+    /// A summary of a private conversation without what is private, to read and edit before it goes anywhere.
+    public func threadSummary(_ id: String) async throws -> String {
+        struct Answer: Decodable { let text: String }
+        var request = PrismRequest(method: "POST", path: "\(Self.base)/threads/\(try Self.segment(id))/summary")
+        request.timeout = 150
+        let a: Answer = try await transport.send(request)
+        return a.text
     }
 
     public func cancelTurn(_ turnID: String) async throws -> TurnCancellation {

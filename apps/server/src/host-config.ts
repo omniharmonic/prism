@@ -6,7 +6,7 @@
  * keys in its sentences. Only ON/OFF switches and a few plain values are here. Secrets
  * (`SESSION_SECRET`, `SECRETS_KEY`, `PARACHUTE_TOKEN`, …), sign-in routing (`APP_ORIGIN`,
  * `OWNER_EMAIL`, `RESEND_API_KEY`) and connection credentials are never settable this way:
- * credentials go into the app (Workspace settings → Server → Connections), the vault token
+ * credentials go into the app (Workspace settings → Connections), the vault token
  * through `prism token`.
  *
  * THE ONE DOOR. Every message any Prism app sends leaves through the server, and only while the

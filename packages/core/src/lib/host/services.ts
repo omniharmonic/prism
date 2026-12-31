@@ -350,6 +350,8 @@ export interface ModelAccessReport {
     tools: Array<{ name: string; count: number }>;
   }>;
   examples: Array<ModelRef & { kind: "note" | "chat"; id: string; title: string | null; tags: string[]; private: boolean; unsorted: boolean; at: string }>;
+  /** Answers that went without private notes; `offered`: the question was about them. Absent when the server does not judge it. */
+  leftOut?: { answers: number; offered: number; taken: number; chats: Array<{ id: string; title: string | null; at: string }> };
 }
 export interface ModelAccessHost {
   status(): Promise<ModelAccessStatus>;
@@ -663,7 +665,7 @@ export function hostServiceErrorText(e: unknown): string {
       return "The request was refused (wrong content type).";
     case "google_not_configured":
     case "notion_not_configured":
-      return "The server has no credential for this service yet (Network → Server).";
+      return "The server has no credential for this service yet (Workspace settings → Connections).";
     case "not_running":
       return "That skill is not running any more.";
     case "not_cancellable":

@@ -12,6 +12,7 @@
  * as unavailable, with the reason, and cannot be chosen. Hermes' own default is the one
  * exception: every conversation without a choice already runs on it, so it is always offered.
  */
+import { modelAllowlist } from "./model-list";
 import { omniConfig } from "./config";
 import type { HermesModelOptions, ModelChoice } from "./hermes-client";
 
@@ -29,6 +30,10 @@ export interface ModelMenuEntry {
   isHermesDefault: boolean;
   /** Can read an attached picture (`OMNI_VISION_MODELS`). False = the app refuses to attach on it. */
   vision: boolean;
+  /** It can be told how hard to think. */
+  reasoning: boolean;
+  /** Its provider has a faster, dearer mode for it. */
+  fast: boolean;
 }
 
 /** Can this model read an attached picture? Decided by `OMNI_VISION_MODELS` (`provider:model` or `provider:*`). */
@@ -61,7 +66,7 @@ const same = (a: ModelChoice, b: ModelChoice): boolean => a.provider === b.provi
 
 /** Is this choice on the allowlist (as configured now)? */
 export function isAllowed(choice: ModelChoice): boolean {
-  return omniConfig.modelAllowlist().some((m) => same(m, choice));
+  return modelAllowlist().some((m) => same(m, choice));
 }
 
 /** The choice to send on a turn: the thread's, only while it is still allowlisted. */
@@ -119,7 +124,7 @@ export function reportRuntimeMismatch(threadId: string, asked: ModelChoice | nul
 
 /** The allowlist, in its own order, each entry marked available or not against Hermes' inventory. */
 export function modelMenu(options: HermesModelOptions): ModelMenuEntry[] {
-  return omniConfig.modelAllowlist().map((m) => {
+  return modelAllowlist().map((m) => {
     const p = options.providers.find((x) => x.slug === m.provider);
     const isHermesDefault = !!options.current && same(options.current, m);
     const reason: UnavailableReason | undefined = isHermesDefault
@@ -139,6 +144,8 @@ export function modelMenu(options: HermesModelOptions): ModelMenuEntry[] {
       ...(reason ? { reason } : {}),
       isHermesDefault,
       vision: readsImages(m),
+      reasoning: p?.abilities?.[m.model]?.reasoning ?? false,
+      fast: p?.abilities?.[m.model]?.fast ?? false,
     };
   });
 }
@@ -168,4 +175,28 @@ export function parseChoice(v: unknown): ModelChoice | null | undefined {
   const model = o.model.trim();
   if (!provider || !model || provider.length > 80 || model.length > 200) return undefined;
   return { provider, model };
+}
+
+// ── how a model works on an answer ──────────────────────────────────────────
+
+/** How hard a model thinks, in Hermes' own words, least first. Hermes fits a level a model lacks to the nearest it has. */
+export const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] as const;
+export type Effort = (typeof EFFORTS)[number];
+/** A conversation's own settings; null / false = Hermes' own. */
+export interface ModelTuning {
+  effort: Effort | null;
+  fast: boolean;
+}
+export const isEffort = (v: unknown): v is Effort => typeof v === "string" && (EFFORTS as readonly string[]).includes(v);
+/** Hermes' `model_options` for one message; undefined = nothing chosen. */
+export function tuningOptions(t: ModelTuning | null | undefined): Record<string, unknown> | undefined {
+  if (!t || (!t.effort && !t.fast)) return undefined;
+  return { ...(t.effort ? { reasoning: t.effort === "none" ? { enabled: false } : { enabled: true, effort: t.effort } } : {}), ...(t.fast ? { fast: true } : {}) };
+}
+
+/** Every model Hermes is signed in to, by provider, each marked offered or not. */
+export function modelCatalog(options: HermesModelOptions): Array<{ provider: string; name: string; models: Array<{ model: string; offered: boolean; vision: boolean }> }> {
+  return options.providers
+    .filter((p) => p.authenticated && p.models.length)
+    .map((p) => ({ provider: p.slug, name: p.name, models: [...new Set(p.models)].map((model) => ({ model, offered: isAllowed({ provider: p.slug, model }), vision: readsImages({ provider: p.slug, model }) })) }));
 }

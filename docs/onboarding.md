@@ -91,7 +91,7 @@ yes: `prism config set` refuses one without `--confirm-send`, and the agent pass
 you agreed to that exact switch ([`prism-setup-comms`](../.claude/skills/prism-setup-comms/SKILL.md)
 § Sending).
 
-From step 8 on, the run reads the same checklist the app shows (Workspace settings → Server),
+From step 8 on, the run reads the same checklist the app shows (Workspace settings → Connections),
 under the same step ids, so the agent and the app always agree. Each step that needs you says
 exactly what to do; the agent asks you only there. Commands, the JSON events and exit codes:
 [`host-bundle.md` § Setup run](host-bundle.md#setup-run-prism-setup).
@@ -105,7 +105,16 @@ Without a terminal it changes nothing and prints the commands. In versions after
 
 ### Add the apps
 
-Install them in any order, before or after the server ([downloads](https://prism.pub/download/)).
+The first question of a new setup is which apps you want; it then shows only what those need, in
+order. `--for` answers it beforehand, and adds an app later (nothing is removed):
+
+```bash
+curl -fsSL https://prism.pub/install.sh | bash -s -- --for comms,omni
+```
+
+Choosing Comms turns on its reading side (`COMMS_ENABLED`), never sending. Minutes alone installs
+no server. The [download page](https://prism.pub/download/) asks the same question. Comms and Omni
+need macOS 26 or iOS 26.
 `prism setup` ends with what each one still needs, and `prism status` shows it again.
 
 | App | Needs | How |
@@ -236,7 +245,7 @@ Auth is **invite-only with passwords** — there is no open self-signup.
    checkout, with the server running). It opens a **one-time link** in the default browser:
    single use, valid 10 minutes, signs in `OWNER_EMAIL` and nobody else, and is accepted
    only on a direct loopback connection — never through the tunnel, Tailscale or the LAN.
-   The browser lands on the setup checklist (Workspace settings → Server); an owner with no
+   The browser lands on the setup checklist (Workspace settings → Connections); an owner with no
    password is asked to set one first (a phone or another computer signs in with it).
    - *How the CLI proves it is on this computer:* at every start the server writes a fresh
      random **host key** to `host-signin.key` beside its database (0600, in its 0700 data

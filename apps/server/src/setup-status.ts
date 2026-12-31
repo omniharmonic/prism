@@ -143,7 +143,7 @@ function blueBubblesStep(b: CommsFacts["bluebubbles"]): SetupStep {
   const s = (done: boolean, detail?: string): SetupStep => ({ id: "integration:bluebubbles", group: "comms", done, ...(detail ? { detail } : {}) });
   if (!b.enabled) return s(false, "Optional, for iMessage and SMS: BlueBubbles Server on a Mac signed in to Messages, then `prism config set BLUEBUBBLES_ENABLED=true`.");
   if (!b.urlAccepted) return s(false, "BLUEBUBBLES_URL must be a loopback address on a port of its own (not Prism's, the vault's or LM Studio's 1234), for example http://127.0.0.1:1235.");
-  if (!b.credential) return s(false, "Enter the BlueBubbles password and a webhook secret in Workspace settings → Server → Connections → BlueBubbles.");
+  if (!b.credential) return s(false, "Enter the BlueBubbles password and a webhook secret in Workspace settings → Connections → BlueBubbles.");
   if (b.answers === false) return s(false, "BlueBubbles Server does not answer at BLUEBUBBLES_URL. Is it running on this Mac, on that port, and allowed through the firewall for this Mac only?");
   return s(true);
 }

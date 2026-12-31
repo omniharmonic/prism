@@ -311,16 +311,24 @@ export function resolveTemplate(prompt: string, now: Date): string {
  * `hostMemoryGuard: false`. The opt-out exists for a loopback LM Studio that only RELAYS to a
  * model on another machine (LM Link): its base URL is 127.0.0.1, yet this host's memory pressure
  * says nothing about the run (owner, 2026-11-28: classify deferred for the Mini's swap while the
- * model was on the Studio). Reachability is still checked either way.
+ * model was on the Studio). `SKILLS_LOCAL_ELSEWHERE=true` says so for every local model at once.
+ * Reachability is still checked either way.
  */
 export function hostMemoryGuardApplies(meta: Meta, localBaseUrl: string): boolean {
-  if (meta.hostMemoryGuard === false) return false;
+  if (meta.hostMemoryGuard === false || config.skillsLocalElsewhere) return false;
   try {
     return isLoopbackHost(new URL(localBaseUrl).hostname);
   } catch {
     return true; // an unparseable URL keeps the guard (fail safe)
   }
 }
+
+/** Admission for a model on another machine: only whether its server answers. */
+export const admitRemote = (local: LocalModel, model: string): Promise<{ ok: true; reason: null } | { ok: false; reason: string }> =>
+  local.status(model).then(
+    (st) => (st.reachable ? { ok: true as const, reason: null } : { ok: false as const, reason: `local model server unreachable${st.error ? ` (${st.error})` : ""}` }),
+    (e) => ({ ok: false as const, reason: `local model server unreachable (${(e as Error).message})` }),
+  );
 
 /** `effective_routing`: (useLocal, model). */
 export function effectiveRouting(meta: Meta, s: SkillsSettings): { useLocal: boolean; model: string; provider: string } {
@@ -1174,10 +1182,7 @@ export async function runSkillsOnce(deps: SkillsDeps, onOutcome?: (r: RunResult)
       const guarded = hostMemoryGuardApplies(meta, deps.settings.localBaseUrl);
       const verdict = guarded
         ? await admitLocal(deps, route.model)
-        : await deps.local.status(route.model).then(
-            (st) => (st.reachable ? { ok: true as const, reason: null } : { ok: false as const, reason: `local model server unreachable${st.error ? ` (${st.error})` : ""}` }),
-            (e) => ({ ok: false as const, reason: `local model server unreachable (${(e as Error).message})` }),
-          );
+        : await admitRemote(deps.local, route.model);
       // Acquire the slot AFTER the async admission (M1): someone else may have
       // taken it while we awaited LM Studio / the memory probe → defer.
       const slot = verdict.ok ? tryAcquireLocalModel() : null;

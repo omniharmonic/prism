@@ -16,13 +16,14 @@
 import { hermes, HermesError, type ModelChoice } from "./hermes-client";
 import { HermesNormalizer, toolRowsOf, type OmniEvent, type ToolRow, type WriteSignal } from "./stream";
 import { cardForWrite, watchPendingCreates, buildCard, type PendingCreate } from "./records";
-import { appendEvent, bumpUnread, claimTurn, endTurn, getThread, markThreadModelLocked, omniAudit, saveCard, setThreadState, setTurnRun, touchThread, type ThreadState, type TurnRow } from "./store";
+import { appendEvent, bumpUnread, claimTurn, endTurn, getThread, lastTurn, markThreadModelLocked, omniAudit, saveCard, setThreadState, setTurnRun, touchThread, type ThreadState, type TurnRow } from "./store";
 import { publishNotice, publishThread, pushOmni } from "./bus";
 import { approvalView, closeApproval, listApprovals, pendingTurnCommands } from "./approvals";
 import { omniConfig } from "./config";
-import { reportRuntimeMismatch, runtimeForTurn, runtimeOf } from "./models";
-import { watchTurn, watching } from "./model-access";
-import { AutoRefused, autoConfigured, decideAuto, isAuto } from "./auto-model";
+import { readsImages, reportRuntimeMismatch, runtimeForTurn, runtimeOf, tuningOptions } from "./models";
+import { accessSettled, markChat, mustNotRead, watchTurn, watching } from "./model-access";
+import { AutoRefused, autoConfigured, configuredRoutes, decideAuto, isAuto, privateRoute } from "./auto-model";
+import { forgetLeftOut, judgeTurn } from "./left-out";
 
 interface Live {
   ac: AbortController;
@@ -68,13 +69,49 @@ export function notifyTurnEnded(threadId: string, status: string): void {
   }
 }
 
+/** Turns asked from the watch, which shows the answer itself (`X-Prism-Watch: reply`). */
+const askedOnWatch = new Set<string>();
+export function answerShowsOnWatch(turnId: string): void {
+  if (live.has(turnId)) askedOnWatch.add(turnId);
+}
+/**
+ * The phone's notification would land on top of the answer the watch is showing. So it waits: a watch
+ * that shows the answer marks the thread read, and then nothing is sent. No read in time (the app was
+ * closed, the phone lost its connection) = the notification goes out as always.
+ */
+function pushUnlessRead(threadId: string, push: () => void): void {
+  setTimeout(() => {
+    const t = getThread(threadId);
+    if (t?.unread) push();
+  }, omniConfig.watchPushHoldMs()).unref();
+}
+
 export type StartTurn = { turn: TurnRow } | { active: TurnRow } | { replay: TurnRow };
 
 /** Claim + start a turn in the background. `images`: the turn's attached pictures as `data:` URLs (omni/uploads.ts). */
+/** A message its model refused to answer, kept (in memory only) so the owner can have the local model take it. */
+interface RefusedTurn { turnId: string; message: string; images: string[]; by: ModelChoice }
+const refused = new Map<string, RefusedTurn>();
+const MAX_REFUSED = 50;
+
+/** The offer under a refused message: the model private conversations stay on, unless it is the one that refused. */
+export function retryFor(threadId: string): (ModelChoice & { turnId: string }) | null {
+  const r = refused.get(threadId);
+  const to = r && lastTurn(threadId)?.id === r.turnId ? privateRoute()?.choice : undefined;
+  if (!r || !to || (to.provider === r.by.provider && to.model === r.by.model) || (r.images.length && !readsImages(to))) return null;
+  return { turnId: r.turnId, provider: to.provider, model: to.model };
+}
+/** Send the refused message again, as it was. The caller has already put the conversation on the other model. */
+export function retryRefused(threadId: string, idemKey: string | null): StartTurn | null {
+  const r = refused.get(threadId);
+  return r ? startTurn(threadId, r.message, idemKey, r.images) : null;
+}
+
 export function startTurn(threadId: string, message: string, idemKey: string | null, images: string[] = []): StartTurn {
   const r = claimTurn(threadId, idemKey);
   if (r.replay) return { replay: r.replay };
   if (r.active) return { active: r.active };
+  refused.delete(threadId);
   const turn = r.turn!;
   setThreadState(threadId, "working");
   touchThread(threadId);
@@ -207,7 +244,18 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
     // The model chosen for this conversation (re-checked against the allowlist each turn).
     // No choice after an earlier one = Hermes' default, sent explicitly (see `runtimeForTurn`).
     // An Auto thread asks the decision model which model this message goes to (`auto-model.ts`).
-    const thread = getThread(threadId);
+    let thread = getThread(threadId);
+    forgetLeftOut(threadId);
+    const keepsPrivate = omniConfig.privateChats() === "on";
+    const keepOn = privateRoute()?.choice ?? null;
+    if (keepsPrivate) {
+      await Promise.race([accessSettled(), sleep(2_000)]); // what the last turn opened counts for this one
+      // A private note was opened here: from now on Auto keeps the conversation where private ones stay.
+      if (thread && isAuto(thread.modelChoice) && !thread.autoState?.personal && configuredRoutes().some((r) => mustNotRead(threadId, r.choice, keepOn))) {
+        markChat(threadId, true);
+        thread = getThread(threadId);
+      }
+    }
     // Auto taken out of the configuration acts like a choice taken off the allowlist (Hermes' default),
     // except for a personal-local thread, which fails closed in `decideAuto` rather than leave local.
     const runtime = thread && isAuto(thread.modelChoice) && (autoConfigured() || thread.autoState?.personal)
@@ -216,9 +264,12 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
           history: () => hermes.getMessages(threadId, { limit: 12, timeoutMs: omniConfig.autoRouterTimeoutMs() }),
         })).choice
       : await runtimeForTurn(thread, () => hermes.modelOptions());
+    // The model reads the whole conversation. One that may not is refused here, however it was chosen.
+    const reader = keepsPrivate ? runtime ?? (await hermes.modelOptions()).current : null;
+    if (reader && mustNotRead(threadId, reader, keepOn)) throw new AutoRefused("chat_private", "This conversation is private and this model may not read it");
     if (runtime) markThreadModelLocked(threadId);
     ran = runtime;
-    for await (const frame of hermes.chatStream(threadId, message, entry.ac.signal, undefined, runtime, images)) {
+    for await (const frame of hermes.chatStream(threadId, message, entry.ac.signal, undefined, runtime, images, tuningOptions(thread?.tuning))) {
       if (frame.event === "run.completed") {
         reportRuntimeMismatch(threadId, runtime, frame.data.runtime);
         ran = runtimeOf(frame.data.runtime) ?? ran;
@@ -284,6 +335,10 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
   }
   const cancelled = errorCode === "cancelled";
   turnStatus = cancelled ? "cancelled" : errorCode ? "error" : "done";
+  if (errorCode === "model_refused" && ran) {
+    if (refused.size >= MAX_REFUSED) refused.delete(refused.keys().next().value!);
+    refused.set(threadId, { turnId, message, images, by: ran });
+  }
   endTurn(turnId, turnStatus, errorCode);
   const pendingHere = listApprovals(omniConfig.ownerEmail(), "pending").some((a) => a.threadId === threadId);
   const state: ThreadState = pendingHere ? "needs-you" : cancelled ? "waiting" : errorCode ? "needs-you" : "done";
@@ -297,12 +352,18 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
   // A Comms-owned thread (comms/omni.ts: @Omni, catch me up) is read in Comms, not the Omni app: no
   // thread push for it (a draft it proposes is still announced as the approval it is).
   const t = getThread(threadId);
-  if (!cancelled && t && t.source !== "comms") pushOmni("OMNI_THREAD", threadId, !errorCode ? completedReply : undefined);
+  const push = () => pushOmni("OMNI_THREAD", threadId, !errorCode ? completedReply : undefined);
+  if (!cancelled && t && t.source !== "comms") askedOnWatch.has(turnId) ? pushUnlessRead(threadId, push) : push();
   } finally {
+    askedOnWatch.delete(turnId);
     notifyTurnEnded(threadId, turnStatus);
     // After everything else, on its own: it only takes notes (omni/model-access.ts). A turn Hermes refused
     // before it ran showed no model anything.
     if (entry.runId && watching()) watchTurn(async () => ({ threadId, turnId, model: ran ?? (await hermes.modelOptions()).current, rows: toolRows ?? (await rowsOfTurn(threadId, norm.runStartSec)) }));
+    // Then, for an answer that worked: did it go without private notes its question was about? (omni/left-out.ts)
+    if (turnStatus === "done" && omniConfig.privateChats() !== "off")
+      void accessSettled().then(async () => judgeTurn({ threadId, turnId, model: ran ?? (await hermes.modelOptions()).current, message }))
+        .catch((e) => console.error(`[omni] left out: a turn could not be judged (${(e as Error)?.name ?? "error"})`));
   }
 }
 /** The tool rows of a turn that ended without its transcript (stopped, cut off). */

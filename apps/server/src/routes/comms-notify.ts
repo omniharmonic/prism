@@ -9,6 +9,7 @@
 //   POST   /api/comms/notifications/test    {}  → {devices[]} (a fixed test alert to each device; 503 push_unavailable)
 //   PUT    /api/comms/notifications/settings  <partial settings>        → {settings, available}
 //          (merged key by key; `folders: {<folderId>: "default"|"all"|"none"}` — "default" removes the rule)
+//   GET/PUT /api/comms/watch                 the owner's watch settings (omni/watch-settings.ts) → {watch}
 //   POST   /api/comms/devices/apns          {token, environment, platform} → {ok, pushEnabled}
 //   DELETE /api/comms/devices/apns                                       → {ok}
 //
@@ -32,6 +33,7 @@ import {
 } from "../apns";
 import { lastDelivery, sendTestNotification } from "../comms/notify";
 import { consumeRateLimit } from "../middleware/ratelimit";
+import { putWatchSettings, watchSettings } from "../omni/watch-settings";
 
 const MAX_BODY = 4096;
 const MAX_THREAD_ID = 200;
@@ -192,4 +194,19 @@ export function deleteDeviceApns(c: Context) {
   const deviceId = commsDevice(c, g);
   if (!deviceId) return c.json({ error: "device_token_required" }, 403);
   return c.json({ ok: removeCommsApnsTokenForDevice(deviceId) });
+}
+
+/** The same record as /api/omni/watch, for the Comms app (its sign-in reaches only /api/comms). */
+export function getWatch(c: Context) {
+  const g = requireCommsOwner(c);
+  if (!g.ok) return g.res;
+  c.header("Cache-Control", "no-store");
+  return c.json({ watch: watchSettings() });
+}
+export async function putWatch(c: Context) {
+  const g = requireCommsOwner(c);
+  if (!g.ok) return g.res;
+  const csrf = csrfRefusal(c, requestVia(c));
+  if (csrf) return csrf;
+  return putWatchSettings(c, config.ownerEmail, await jsonBody(c));
 }

@@ -2,7 +2,7 @@
  * What each app has and still needs, in plain words: the end of `prism setup` and `prism status`.
  *
  * Prism, Comms and Minutes come from the server's own checklist (`setup-status.ts`, read through
- * `POST /auth/local/setup`), so this and Workspace settings → Server never disagree. The server
+ * `POST /auth/local/setup`), so this and Workspace settings → Connections never disagree. The server
  * cannot see whether a Hermes agent is on this Mac, so for Omni this looks: Hermes' home folder,
  * and whether its API answers. It only reads; nothing is turned on here.
  */
@@ -67,11 +67,11 @@ export function describeApps(f: AppFacts): AppStatus[] {
   const step = (id: string) => cl.steps.find((s) => s.id === id);
   const ready = (app: string) => cl.ecosystem.find((a) => a.app === app)?.ready === true;
 
-  // Comms and Omni are phone apps: this Mac's own http address is no use to them.
+  // This Mac's own http address works for a Mac app on this Mac only.
   const signIn = (app: string) =>
     f.address.startsWith("https://")
-      ? `install ${app} on your iPhone and sign in to ${f.address}`
-      : `a phone needs an https address first: prism reach tailscale. Then install ${app} on your iPhone and sign in`;
+      ? `install ${app} on your Mac or iPhone and sign in to ${f.address}`
+      : `install ${app} on this Mac and sign in to ${f.address}. An iPhone, or another Mac, needs an https address first: prism reach tailscale`;
 
   const undone = cl.steps.find((s) => s.group === "core" && !s.done);
   const prism: AppStatus = undone
@@ -104,6 +104,9 @@ export function describeApps(f: AppFacts): AppStatus[] {
     return { ...base, ready: true, says: "ready." };
   }
 }
+
+/** Everything on the server's side works; only signing in from the app is left. */
+export const onlyNeedsApp = (a: AppStatus): boolean => !a.ready && /app has signed in yet\.$/.test(a.says);
 
 export async function appsStatus(ctx: Ctx, layout: Layout, port: number): Promise<AppStatus[]> {
   const env = parseEnv(readTextOrNull(layout.envFile) ?? "");

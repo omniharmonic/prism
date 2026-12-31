@@ -63,7 +63,7 @@ export function notionDbClient(vaultId: string): NotionDbClient | null {
   return typeof key === "string" && key ? new NotionDbClient(key, notionFetch ?? fetch, notionSleep) : null;
 }
 
-const notConfigured = () => new SyncInputError("notion_not_configured", "store a Notion integration token in Network → Server → Sync integrations");
+const notConfigured = () => new SyncInputError("notion_not_configured", "store a Notion integration token in Workspace settings → Connections");
 
 export async function notionDbSchema(vaultId: string, databaseId: string) {
   if (!NOTION_ID_RE.test(databaseId)) throw new SyncInputError("bad_request", "invalid database id");

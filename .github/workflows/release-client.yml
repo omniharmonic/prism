@@ -267,6 +267,9 @@ jobs:
       - name: Checksums
         working-directory: ${{ env.OUT }}
         run: |
+          # The same file under a name without the version: the website and `prism setup` link to
+          # releases/latest/download/Prism-Client.dmg, so a click starts the download.
+          cp "${{ steps.mode.outputs.name }}.dmg" Prism-Client.dmg
           shopt -s nullglob
           files=(*.dmg *.app.tar.gz)
           if [[ -f latest.json ]]; then files+=(latest.json); fi

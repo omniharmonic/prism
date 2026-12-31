@@ -153,6 +153,11 @@ function Found({ host, queryKey, names, onOpenNote }: { host: HostServices; quer
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-medium">The last {r.days} days</h4><button className="focus-ring min-h-control px-1 text-xs underline" onClick={() => void q.refetch()}>Refresh</button></div>
     {!r.models.length && <p className={muted}>Nothing recorded yet. Ask your assistant something, then look again.</p>}
     {r.models.map((m) => <Seen key={`${m.provider}:${m.model}`} m={m} name={m.model ? names(m) : "Unknown AI"} />)}
+    {r.leftOut && <div className="space-y-1 rounded-xl border border-[var(--glass-border)] px-4 py-3">
+      <h4 className="font-medium">Answers without your private notes</h4>
+      <p>{r.leftOut.answers ? `${count(r.leftOut.answers, "answer", "answers")} came near notes its AI may not see. In ${r.leftOut.offered.toLocaleString()}, the question was about them, which is when Omni offers to ask your private AI.` : "None yet."}</p>
+      {r.leftOut.chats.length > 0 && <ul aria-label="Conversations where Omni would offer it" className="list-disc pl-5">{r.leftOut.chats.map((c) => <li key={c.id} className="break-words">{c.title ?? "An untitled conversation"}</li>)}</ul>}
+    </div>}
     {r.examples.length > 0 && <div className="space-y-2">
       <h4 className="font-medium">Would have been held back</h4>
       <ul aria-label="Would have been held back" className="divide-y divide-[var(--glass-border)] rounded-xl border border-[var(--glass-border)]">

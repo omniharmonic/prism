@@ -63,13 +63,14 @@ import {
   omniAudit,
   threadCards,
   updateThread,
-  setThreadModel,
+  setThreadAutoState, setThreadModel, setThreadTuning,
+  turnByKey,
   lastTurn,
   type ThreadRow,
   type ThreadState,
 } from "../omni/store";
 import { spokenOf, stripSpokenGuidance, stripSpokenPreview, withSpokenGuidance } from "../omni/voice-turn";
-import { cancelTurn, emit, liveTurnCount, notifyTurnEnded, startTurn, stopOrphanedRuns, stripNotes, withNotes } from "../omni/turns";
+import { answerShowsOnWatch, cancelTurn, emit, liveTurnCount, notifyTurnEnded, retryFor, retryRefused, startTurn, stopOrphanedRuns, stripNotes, withNotes } from "../omni/turns";
 import { config } from "../config";
 import { bareToolName } from "../omni/stream";
 import { publishNotice, pushOmni, subscribeNotices, subscribeThread, type ThreadMessage } from "../omni/bus";
@@ -100,10 +101,14 @@ import { runProtonSend } from "../omni/proton-send";
 import { echoOmniSentEmail } from "../comms/email-send";
 import { replyRecipientsCheck, warmOriginalRecipients } from "../omni/recipients";
 import { labelRoomIdsIn, warmRoomLabels } from "../omni/room-labels";
-import { isAllowed, modelForAttachments, modelMenu, parseChoice, readsImages, reportUnavailable } from "../omni/models";
+import { MAX_MODELS, modelAllowlist, offerModel } from "../omni/model-list";
+import type { Effort } from "../omni/models";
+import { EFFORTS, isAllowed, isEffort, modelCatalog, modelForAttachments, modelMenu, parseChoice, readsImages, reportUnavailable } from "../omni/models";
 import { resolveVaultEntry } from "../db";
 import * as access from "../omni/model-access";
-import { PERSONAL_ABOUT, autoConfigured, autoDecisionView, autoMenuEntry, autoModelForAttachments, configuredRoutes, isAuto, privateRoute } from "../omni/auto-model";
+import { leftOutReport, noteLeftOut, offerFor, offerTaken } from "../omni/left-out";
+import { workSummary } from "../omni/chat-summary";
+import { PERSONAL_ABOUT, autoConfigured, autoDecisionView, autoMenuEntry, autoModelForAttachments, configuredRoutes, defaultChoice, isAuto, newChatsOnAuto, privateRoute, setNewChatsOnAuto, AUTO } from "../omni/auto-model";
 import { UploadError, isImage, attachmentDataUrls, attachmentIdsOf, attachmentViews, deleteUnsentUpload, getUpload, isUploadId, markAttached, receiveUpload, resolveAttachments, splitAttachments, startUploadSweeper, stripAttachmentsPreview, uploadPath, uploadView, withAttachments, type UploadRow } from "../omni/uploads";
 import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -116,6 +121,7 @@ import { existingChatFor, isNewConversationDraft, newConversationChannel, newCon
 import { parseHandle } from "../comms/conversations";
 import { DRAFT_MAX_BYTES, DraftAttachmentError, contentDisposition, draftAttachmentIds, draftAttachmentsOf, isDraftAttachmentId, readDraftAttachment, releaseDraftAttachments, stageDraftAttachment, startDraftAttachmentSweeper } from "../omni/draft-attachments";
 import { requestClientId } from "../middleware/client-scope";
+import { putWatchSettings, watchRefusal, watchSettings, watchTokens } from "../omni/watch-settings";
 import { COMMS_CLIENT_ID, OMNI_CLIENT_ID } from "../auth/device";
 import { clientShowsMedia, DraftMediaGone, draftMediaOf, readDraftMediaBytes } from "../comms/omni-media";
 import { commsDraftChannel, commsThreadRoom, draftBodyProblem, draftClientId, isCommsDraft, isCommsOmniThread, omniThreadFor } from "../comms/omni";
@@ -458,6 +464,9 @@ omniApi.use("*", async (c, next) => {
 });
 
 omniApi.route("/voice", omniVoiceApi);
+/** What the watch may do (omni/watch-settings.ts). The Comms app uses /api/comms/watch. */
+omniApi.get("/watch", (c) => { c.header("Cache-Control", "no-store"); return c.json({ watch: watchSettings() }); });
+omniApi.put("/watch", async (c) => putWatchSettings(c, omniConfig.ownerEmail(), await jsonBody(c)));
 
 /** Omni's own registration; browser credentials and Prism device credentials cannot claim it. */
 omniApi.post("/push", async c => {
@@ -541,8 +550,15 @@ function threadView(t: ThreadRow | null, s: HermesSession | null, gone = false):
     model: s?.model ?? null,
     // The model chosen for this conversation in the app (null = Hermes' default); sent on each turn.
     modelChoice: t?.modelChoice ?? null,
+    // How hard it thinks here (null = the agent's own setting), and its faster mode.
+    effort: t?.tuning.effort ?? null, fast: t?.tuning.fast ?? false,
     // Auto threads: the last routing decision (option, model, reason, whether it is personal-local). Never the text.
     ...(t?.autoState?.last ? { autoDecision: autoDecisionView(t.autoState) } : {}),
+    // With OMNI_PRIVATE_CHATS=on: may every AI here read it (`open`), or not (`private`), or is it from before anyone
+    // looked (`unsorted`); and the other model to offer when the last answer went without private notes.
+    ...(omniConfig.privateChats() === "on" ? { privacy: access.privacyOf(id, modelAllowlist(), privateRoute()?.choice ?? null), offer: offerFor(id) } : {}),
+    // The last message was refused by its model's provider: the model to have it answered by instead.
+    ...(running ? {} : { retry: retryFor(id) }),
     preview: typeof s?.preview === "string" ? stripSpokenPreview(stripAttachmentsPreview(s.preview)) : (s?.preview ?? null),
     messageCount: s?.message_count ?? null,
     running,
@@ -584,7 +600,7 @@ export function resetOmniPresenceForTests(): void {
  * allowlist — then Hermes is not asked.
  */
 omniApi.get("/models", async (c) => {
-  if (!omniConfig.modelAllowlist().length) return c.json({ enabled: false, models: [], hermesDefault: null, defaultEditable: false });
+  if (!modelAllowlist().length) return c.json({ enabled: false, models: [], hermesDefault: null, defaultEditable: false });
   try {
     const options = await hermes.modelOptions();
     const models = modelMenu(options);
@@ -597,6 +613,8 @@ omniApi.get("/models", async (c) => {
     return c.json({
       enabled: true, models: auto ? [auto, ...models] : models, hermesDefault: options.current, hermesDefaultVision: options.current ? readsImages(options.current) : null,
       defaultEditable: editable.editable, ...(editable.editable ? {} : { defaultReadOnlyReason: editable.reason }),
+      // "Start new chats on Auto" (PUT /models/new-chats). Absent without Auto: there is nothing to set.
+      ...(auto ? { newChatsOnAuto: newChatsOnAuto() } : {}),
     });
   } catch (e) {
     return hermesFailure(c, e);
@@ -642,13 +660,69 @@ omniApi.put("/models/default", async (c) => {
   }
 });
 
+/** Every model Hermes is signed in to, each marked offered in the app or not. `inUse`: Auto needs it. */
+omniApi.get("/models/catalog", async (c) => {
+  try {
+    const auto = configuredRoutes().map((r) => r.choice);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      providers: modelCatalog(await hermes.modelOptions()).map((p) => ({
+        ...p, models: p.models.map((m) => ({ ...m, inUse: auto.some((a) => a.provider === p.provider && a.model === m.model) })),
+      })),
+    });
+  } catch (e) {
+    return hermesFailure(c, e);
+  }
+});
+/** Offer a model in the app, or stop. Owner, from a signed-in device, never an agent: the list bounds where a conversation can go. */
+omniApi.put("/models/offered", async (c) => {
+  const o = humanOrigin(c);
+  if (!o.human) return c.json({ error: "human_origin_required" }, 403);
+  const b = await jsonBody(c);
+  const choice = b && typeof b.offered === "boolean" ? parseChoice({ provider: b.provider, model: b.model }) : null;
+  if (!choice || isAuto(choice)) return bad(c, "{provider, model, offered}");
+  if (b!.offered) {
+    try {
+      // Only what Hermes lists now: a name typed or left over would be a conversation that fails.
+      const known = modelCatalog(await hermes.modelOptions()).some((p) => p.provider === choice.provider && p.models.some((m) => m.model === choice.model));
+      if (!known && !isAllowed(choice)) return c.json({ error: "model_unavailable", reason: "model_not_listed" }, 409);
+    } catch (e) {
+      return hermesFailure(c, e);
+    }
+  } else if (configuredRoutes().some((r) => r.choice.provider === choice.provider && r.choice.model === choice.model)) {
+    return c.json({ error: "model_in_use", detail: "Auto uses this model" }, 409);
+  }
+  if (!offerModel(choice, b!.offered as boolean)) return c.json({ error: "too_many_models", detail: `at most ${MAX_MODELS}` }, 409);
+  omniAudit({ actor: omniConfig.ownerEmail(), via: o.via, action: b!.offered ? "model.offer" : "model.hide", digest: null, status: "ok", error: null });
+  return c.json({ provider: choice.provider, model: choice.model, offered: b!.offered });
+});
+
+/**
+ * "Start new chats on Auto": what a conversation begun here without a choice of its own runs on. Hermes'
+ * default stays a real model for everything else. Conversations that exist keep what they have. Owner,
+ * never an agent.
+ */
+omniApi.put("/models/new-chats", async (c) => {
+  const o = humanOrigin(c);
+  if (!o.human) return c.json({ error: "human_origin_required" }, 403);
+  const b = await jsonBody(c);
+  if (!b || typeof b.auto !== "boolean" || Object.keys(b).length !== 1) return bad(c, "{auto: true|false}");
+  if (b.auto) {
+    const refusal = await modelChoiceRefusal(c, AUTO);
+    if (refusal) return refusal;
+  }
+  setNewChatsOnAuto(b.auto);
+  omniAudit({ actor: omniConfig.ownerEmail(), via: o.via, action: "model.new-chats", digest: null, status: "ok", error: null });
+  return c.json({ newChatsOnAuto: newChatsOnAuto() });
+});
+
 // ── model access (omni/model-access.ts, docs/model-access.md) ───────────────
 
 /** The policy, and the AIs to fill it in for, by provider. */
 omniApi.get("/model-access", async (c) => {
   const options = await hermes.modelOptions().catch(() => null);
   const ais = new Map<string, { provider: string; name: string; models: string[] }>();
-  for (const m of [...omniConfig.modelAllowlist(), ...(options?.current ? [options.current] : [])]) {
+  for (const m of [...modelAllowlist(), ...(options?.current ? [options.current] : [])]) {
     const ai = ais.get(m.provider) ?? { provider: m.provider, name: options?.providers.find((p) => p.slug === m.provider)?.name ?? m.provider, models: [] };
     if (!ai.models.includes(m.model)) ai.models.push(m.model);
     ais.set(m.provider, ai);
@@ -676,7 +750,8 @@ omniApi.put("/model-access", async (c) => {
 omniApi.get("/model-access/report", async (c) => {
   const p = access.policy();
   c.header("Cache-Control", "private, no-store");
-  return c.json(p ? await access.report(p, privateRoute()?.choice ?? null) : { days: access.REPORT_DAYS, since: null, models: [], examples: [] });
+  const leftOut = omniConfig.privateChats() === "off" ? {} : { leftOut: leftOutReport(access.REPORT_DAYS) };
+  return c.json(p ? { ...(await access.report(p, privateRoute()?.choice ?? null)), ...leftOut } : { days: access.REPORT_DAYS, since: null, models: [], examples: [] });
 });
 
 omniApi.get("/version", (c) => c.json({ api: OMNI_API_VERSION, minClient: OMNI_MIN_CLIENT }));
@@ -875,7 +950,7 @@ omniApi.delete("/uploads/:id", (c) => {
  * `model_unavailable` + `reason`). One rule for choosing a model in a conversation and for starting one on it.
  */
 async function modelChoiceRefusal(c: Context, choice: { provider: string; model: string }): Promise<Response | null> {
-  if (!omniConfig.modelAllowlist().length) return c.json({ error: "model_choice_off" }, 409);
+  if (!modelAllowlist().length) return c.json({ error: "model_choice_off" }, 409);
   // Auto: only when routes are configured and the local one (privacy) is reachable now.
   if (isAuto(choice)) {
     if (!autoConfigured()) return c.json({ error: "model_not_allowed" }, 400);
@@ -920,13 +995,17 @@ omniApi.post("/threads", async (c) => {
   const spoken = spokenOf(b.spoken);
   if (spoken === null) return bad(c, "spoken: boolean");
   // `modelProvider` + `model`: the model this conversation starts on (the New Chat box's chip). Both or
-  // neither; checked like a model chosen in a conversation. Absent = Hermes' default.
-  const startOn = b.modelProvider === undefined && b.model === undefined ? null : parseChoice({ provider: b.modelProvider, model: b.model });
-  if (startOn === undefined) return bad(c, "modelProvider and model: both strings, or neither");
-  if (startOn) {
-    const refused = await modelChoiceRefusal(c, startOn);
+  // neither; checked like a model chosen in a conversation. Absent = the owner's default: Auto if new chats
+  // start on it, else Hermes'. Auto as the default is not checked here: with the local model down it still
+  // answers what is not private, and refuses the rest itself.
+  const asked = b.modelProvider === undefined && b.model === undefined ? null : parseChoice({ provider: b.modelProvider, model: b.model });
+  if (asked === undefined) return bad(c, "modelProvider and model: both strings, or neither");
+  if (asked) {
+    const refused = await modelChoiceRefusal(c, asked);
     if (refused) return refused;
   }
+  if ((b.effort != null && !isEffort(b.effort)) || (b.fast !== undefined && typeof b.fast !== "boolean")) return bad(c, `effort: ${EFFORTS.join("|")}; fast: boolean`);
+  const startOn = asked ?? defaultChoice();
   // A picture is judged against the model the conversation will run on.
   const attached = await turnAttachments(c, attachmentIds, startOn ? { modelChoice: startOn } : null);
   if (attached instanceof Response) return attached;
@@ -939,8 +1018,10 @@ omniApi.post("/threads", async (c) => {
   const thread = ensureThread({ id, title: chosen, autoTitle: chosen ? null : fallback, objective, taskNoteId, source });
   // Stored before the first turn starts: that turn reads the thread's choice and sends it with the model lock.
   if (startOn) setThreadModel(id, startOn);
+  if (b.effort || b.fast) setThreadTuning(id, { effort: b.effort as Effort | undefined, fast: b.fast as boolean | undefined });
   const r = startTurn(id, withAttachments(withSpokenGuidance(withNotes(prompt, taskNoteId ? [taskNoteId, ...ids] : ids), spoken), attached.rows), null, attached.images);
   if ("turn" in r) markAttached(attached.rows, id, r.turn.id);
+  if ("turn" in r && watchTokens(c)?.has("reply")) answerShowsOnWatch(r.turn.id);
   if ("turn" in r && humanOrigin(c).human) recordProactiveOwnerTurn(omniConfig.ownerEmail(), id, r.turn.id);
   publishNotice({ type: "thread", id, op: "created" });
   return c.json({ thread: threadView(getThread(id) ?? thread, null), turnId: "turn" in r ? r.turn.id : null }, 201);
@@ -1033,18 +1114,32 @@ omniApi.patch("/threads/:id", async (c) => {
   if (!id) return c.json({ error: "not_found" }, 404);
   const b = await jsonBody(c);
   if (!b) return bad(c, "a JSON object body is required");
-  const unknown = Object.keys(b).filter((k) => !["title", "pinned", "archived", "state", "unread", "model"].includes(k));
+  const unknown = Object.keys(b).filter((k) => !["title", "pinned", "archived", "state", "unread", "model", "private", "effort", "fast"].includes(k));
   if (unknown.length) return bad(c, `unsupported fields: ${unknown.join(", ")}`);
   if (b.title !== undefined && (typeof b.title !== "string" || b.title.length > 200)) return bad(c, "title: ≤200 characters");
-  for (const f of ["pinned", "archived", "unread"]) if (b[f] !== undefined && typeof b[f] !== "boolean") return bad(c, `${f}: boolean`);
+  for (const f of ["pinned", "archived", "unread", "private", "fast"]) if (b[f] !== undefined && typeof b[f] !== "boolean") return bad(c, `${f}: boolean`);
   if (b.state !== undefined && (typeof b.state !== "string" || !(THREAD_STATES as readonly string[]).includes(b.state))) return bad(c, `state: ${THREAD_STATES.join("|")}`);
   // `model`: this conversation's model, `{provider, model}` from the allowlist, or null for
   // Hermes' default. Stored here only; Hermes' configuration is never touched.
+  if (b.effort !== undefined && b.effort !== null && !isEffort(b.effort)) return bad(c, `effort: ${EFFORTS.join("|")} or null`);
   const choice = b.model === undefined ? undefined : parseChoice(b.model);
   if (b.model !== undefined && choice === undefined) return bad(c, "model: {provider, model} or null");
   if (choice) {
     const refused = await modelChoiceRefusal(c, choice);
     if (refused) return refused;
+  }
+  const keepsPrivate = omniConfig.privateChats() === "on";
+  // `private`: the owner's own word on who may read it. An agent may not open a conversation up.
+  if (b.private !== undefined) {
+    if (!keepsPrivate) return c.json({ error: "private_chats_off" }, 409);
+    if (!humanOrigin(c).human) return c.json({ error: "human_origin_required" }, 403);
+    if (activeTurn(id)) return c.json({ error: "conflict", detail: "a turn is running" }, 409);
+    await access.accessSettled();
+  }
+  // Switching hands the whole conversation to the model: not to one that may not read it. (Auto keeps it where it may.)
+  if (keepsPrivate && choice !== undefined && !isAuto(choice) && b.private !== false) {
+    const reader = choice ?? (await hermes.modelOptions().catch(() => null))?.current;
+    if (reader && access.mustNotRead(id, reader, privateRoute()?.choice ?? null)) return c.json({ error: "chat_private", detail: "This conversation is private and that model may not read it." }, 409);
   }
   let session: HermesSession | null = null;
   try {
@@ -1074,8 +1169,103 @@ omniApi.patch("/threads/:id", async (c) => {
     state: b.state as ThreadState | undefined,
     unread: b.unread === false ? 0 : b.unread === true ? 1 : undefined,
   });
-  const chosen = choice !== undefined && t ? setThreadModel(id, choice) : t;
+  let chosen = choice !== undefined && t ? setThreadModel(id, choice) : t;
+  // The faster mode costs more and belongs to the model it was chosen for: another model starts without it.
+  if (choice !== undefined && b.fast === undefined) b.fast = false;
+  if (chosen && (b.effort !== undefined || b.fast !== undefined)) chosen = setThreadTuning(id, { effort: b.effort as Effort | null | undefined, fast: b.fast as boolean | undefined });
+  if (typeof b.private === "boolean" && chosen) {
+    access.markChat(id, b.private);
+    if (b.private) keepPrivate(id);
+    omniAudit({ actor: omniConfig.ownerEmail(), via: requestVia(c), action: b.private ? "chat.private" : "chat.open", threadId: id, digest: null, status: "ok", error: null });
+    chosen = getThread(id);
+  }
   return c.json({ thread: threadView(chosen, session, gone) });
+});
+
+/** A private conversation goes on with the model private ones stay on, unless its own may read it (Auto sees to itself). */
+function keepPrivate(id: string): void {
+  const to = privateRoute()?.choice;
+  const own = getThread(id)?.modelChoice;
+  if (to && !isAuto(own) && (!own || access.mustNotRead(id, own, to))) setThreadModel(id, to);
+}
+/** What the other model is asked: it reads the conversation, so the question itself is in it already. */
+const ASK_AGAIN = "Please answer my last question again, this time with my private notes.";
+
+/**
+ * Take the offer: the last question goes to the model private conversations stay on, in the same
+ * conversation, which is private from here. `turnId` = the answer the offer was shown under.
+ */
+omniApi.post("/threads/:id/ask-private", async (c) => {
+  const id = threadIdParam(c);
+  if (!id || !getThread(id)) return c.json({ error: "not_found" }, 404);
+  if (!humanOrigin(c).human) return c.json({ error: "human_origin_required" }, 403);
+  const key = idemKeyOf(c);
+  if (key === false) return bad(c, "Idempotency-Key: 8–200 characters of [A-Za-z0-9._:-]");
+  const b = await jsonBody(c);
+  if (typeof b?.turnId !== "string") return bad(c, "turnId: the turn the offer was shown under");
+  // The same tap sent again: the turn it started.
+  const prior = key ? turnByKey(id, key) : null;
+  if (prior) return c.json({ turnId: prior.id, status: prior.status });
+  const to = offerFor(id);
+  if (!to || to.turnId !== b.turnId) return c.json({ error: "offer_gone" }, 409);
+  const refused = await modelChoiceRefusal(c, { provider: to.provider, model: to.model });
+  if (refused) return refused;
+  await access.accessSettled();
+  if (activeTurn(id)) return c.json({ error: "conflict", detail: "a turn is already running" }, 409);
+  access.markChat(id, true);
+  keepPrivate(id);
+  offerTaken(to.turnId);
+  const r = startTurn(id, ASK_AGAIN, key);
+  if (!("turn" in r)) return c.json({ error: "conflict" }, 409);
+  recordProactiveOwnerTurn(omniConfig.ownerEmail(), id, r.turn.id);
+  return c.json({ turnId: r.turn.id, status: "running", thread: threadView(getThread(id), null) }, 202);
+});
+
+/** Take the retry: the message its model refused goes, as it was, to the local model, and the conversation stays there. */
+omniApi.post("/threads/:id/retry", async (c) => {
+  const id = threadIdParam(c);
+  if (!id || !getThread(id)) return c.json({ error: "not_found" }, 404);
+  if (!humanOrigin(c).human) return c.json({ error: "human_origin_required" }, 403);
+  const key = idemKeyOf(c);
+  if (key === false) return bad(c, "Idempotency-Key: 8–200 characters of [A-Za-z0-9._:-]");
+  const b = await jsonBody(c);
+  if (typeof b?.turnId !== "string") return bad(c, "turnId: the turn that was refused");
+  const prior = key ? turnByKey(id, key) : null;
+  if (prior) return c.json({ turnId: prior.id, status: prior.status });
+  const to = retryFor(id);
+  if (!to || to.turnId !== b.turnId) return c.json({ error: "offer_gone" }, 409);
+  const choice = { provider: to.provider, model: to.model };
+  const no = await modelChoiceRefusal(c, choice);
+  if (no) return no;
+  if (activeTurn(id)) return c.json({ error: "conflict", detail: "a turn is already running" }, 409);
+  const thread = getThread(id)!;
+  // On Auto it stays on Auto, which keeps a conversation with the local model once it has worked there.
+  if (isAuto(thread.modelChoice)) setThreadAutoState(id, { personal: thread.autoState?.personal ?? false, current: "local", last: { option: "local", ...choice, reason: "retry", at: Date.now() } });
+  else setThreadModel(id, choice);
+  const r = retryRefused(id, key);
+  if (!r || !("turn" in r)) return c.json({ error: "conflict" }, 409);
+  recordProactiveOwnerTurn(omniConfig.ownerEmail(), id, r.turn.id);
+  return c.json({ turnId: r.turn.id, status: "running", thread: threadView(getThread(id), null) }, 202);
+});
+
+/**
+ * A summary to start a new conversation with another model from: written by the model private ones stay on,
+ * without what the owner keeps private. It is only returned: the owner reads and edits it before anything is sent.
+ */
+omniApi.post("/threads/:id/summary", async (c) => {
+  const id = threadIdParam(c);
+  if (!id || !getThread(id)) return c.json({ error: "not_found" }, 404);
+  if (omniConfig.privateChats() !== "on") return c.json({ error: "private_chats_off" }, 409);
+  if (!humanOrigin(c).human) return c.json({ error: "human_origin_required" }, 403);
+  let messages: HermesMessage[];
+  try {
+    messages = await hermes.getMessages(id, { limit: 200 });
+  } catch (e) {
+    return hermesFailure(c, e);
+  }
+  const text = await workSummary(messages, c.req.raw.signal).catch(() => null);
+  c.header("Cache-Control", "private, no-store");
+  return text ? c.json({ text }) : c.json({ error: "summary_unavailable", detail: "The local model could not write a summary." }, 409);
 });
 
 omniApi.post("/threads/:id/turns", async (c) => {
@@ -1109,6 +1299,7 @@ omniApi.post("/threads/:id/turns", async (c) => {
   if (attached instanceof Response) return attached;
   const r = startTurn(id, withAttachments(withSpokenGuidance(withNotes(text, boundSource ? [...new Set([boundSource, ...ids])] : ids) + preparation, spoken), attached.rows), key, attached.images);
   if ("turn" in r) markAttached(attached.rows, id, r.turn.id);
+  if ("turn" in r && watchTokens(c)?.has("reply")) answerShowsOnWatch(r.turn.id);
   if ("turn" in r && humanOrigin(c).human) recordProactiveOwnerTurn(omniConfig.ownerEmail(), id, r.turn.id);
   if ("active" in r) return c.json({ error: "conflict", detail: "a turn is already running", turnId: r.active.id }, 409);
   if ("replay" in r) {
@@ -1355,6 +1546,13 @@ async function decide(c: Context): Promise<Response> {
     omniAudit({ actor: owner, via: o.via, action: "approval.decide", approvalId: id, threadId: a.threadId, digest, status: "refused", error: "digest_mismatch" });
     return c.json({ error: "digest_mismatch", detail: "the draft changed since it was shown — review it again" }, 409);
   }
+  // Decided on the watch: only what the owner's watch settings allow, checked at this moment.
+  const watch = watchTokens(c);
+  const watchNo = watch && watchRefusal(watch, a.kind, isCommsDraft(a));
+  if (watchNo) {
+    omniAudit({ actor: owner, via: o.via, action: `approval.${decision}`, approvalId: id, threadId: a.threadId, digest, status: "refused", error: watchNo.error });
+    return c.json(watchNo, 409);
+  }
   if (decision === "cancel" || decision === "revise") {
     if (!closeApproval(id, decision === "cancel" ? "cancelled" : "revised", o.via, o.device, key)) return c.json({ error: "already_decided" }, 409);
     // A discarded draft's files are deleted now; one sent back for revision keeps them for the new draft.
@@ -1383,10 +1581,11 @@ async function decide(c: Context): Promise<Response> {
   // ruling 5). In Comms that is the review sheet. In the Omni app (owner request 2026-12-07) it is the
   // draft card of a build that says it shows the card's conversation block (who, which service, the
   // last messages) above the full text, and asks for device-owner presence like every Omni send; an
-  // older Omni build, or any other client, still shows "Review in Comms". A picture draft stays
-  // Comms-only: only Comms shows the picture before Approve.
+  // older Omni build, or any other client, still shows "Review in Comms". The watch (`watch`: allowed by
+  // the owner's watch settings, just above) shows the same block and text, and offers Approve only after
+  // the end was on screen. A picture draft stays Comms-only: only Comms shows the picture before Approve.
   if (isCommsDraft(a) && requestClientId(c) !== COMMS_CLIENT_ID
-    && !(requestClientId(c) === OMNI_CLIENT_ID && omniShowsCommsDrafts(c) && !draftMediaOf(a.payload))) {
+    && !((watch || (requestClientId(c) === OMNI_CLIENT_ID && omniShowsCommsDrafts(c))) && !draftMediaOf(a.payload))) {
     omniAudit({ actor: owner, via: o.via, action: "approval.send", approvalId: id, threadId: a.threadId, digest, status: "refused", error: "approve_in_comms" });
     return c.json({ error: "approve_in_comms", detail: "Review and approve this reply in Comms." }, 409);
   }
@@ -1984,7 +2183,40 @@ omniApi.get("/hooks/health-summary", async (c) => {
   return c.json({ pushes: pushSummary(owner, now), cards: { createdToday: n }, voice: { ...(await voiceEngineHealth(true)), omniVoice: { engineID: setting.engineID, voiceID: setting.voiceID, chosen: setting.chosen } } });
 });
 
+/** Is Omni answering right now? Batch jobs that share its local model wait while it is. A count, nothing else. */
+omniApi.get("/hooks/busy", (c) => {
+  c.header("Cache-Control", "private, no-store");
+  return c.json({ running: runningThreadIds().length });
+});
+
 /** The Omni voice for integrations on this machine (meeting speech, Hermes' own text-to-speech): routes/omni-voice-hooks.ts. */
+/**
+ * What each AI may see, as the owner chose it, for the agent's own tools on this machine: they pick the vault
+ * connection of each lookup by it (docs/model-access.md). `null` until something is saved. Read only.
+ */
+omniApi.get("/hooks/model-access", (c) => {
+  const p = access.policy();
+  c.header("Cache-Control", "private, no-store");
+  return c.json(p && { watching: p.watching, rules: p.rules, other: p.other });
+});
+
+/**
+ * Of these notes and conversations, the ones every one of these models may see. The agent's tools ask before
+ * they show a search result (they enforce, not Prism). With `thread`, what may not be seen is remembered for
+ * the turn that is running there, so the app can offer another model. Ids only, both ways.
+ */
+omniApi.post("/hooks/model-access/readable", async (c) => {
+  const b = await jsonBody(c);
+  const ids = (v: unknown): string[] | null => (v === undefined ? [] : Array.isArray(v) && v.length <= 100 && v.every((x) => typeof x === "string" && x.length > 0 && x.length <= 300) ? (v as string[]) : null);
+  const notes = ids(b?.notes), chats = ids(b?.chats);
+  const models = Array.isArray(b?.models) && b.models.length <= 20 ? b.models.map(parseChoice) : [];
+  if (!b || !notes || !chats || !models.length || models.some((m) => !m)) return bad(c, "models: [{provider, model}]; notes, chats: up to 100 ids each");
+  const r = await access.readable(models as NonNullable<(typeof models)[number]>[], notes, chats, privateRoute()?.choice ?? null);
+  if (typeof b.thread === "string") noteLeftOut(b.thread, r.held);
+  c.header("Cache-Control", "private, no-store");
+  return c.json({ notes: r.notes, chats: r.chats, leftOut: r.held.length });
+});
+
 omniApi.route("/hooks/voice", omniVoiceHooks);
 
 /** Semantic search for Omni (omni-bridge `omni_semantic_search`): routes/omni-search-hooks.ts. Read only. */

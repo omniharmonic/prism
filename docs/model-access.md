@@ -37,6 +37,30 @@ Sometimes nobody knows what is in a conversation: it began before you started wa
 a scheduled job, a suggestion), a turn in it was not watched, or it was shown something whose tags could not be read.
 Only an AI that sees everything may read those.
 
+## Left out: the offer, labels and search
+
+`OMNI_PRIVATE_CHATS` in the server's settings. Needs Auto and saved choices.
+
+| Value | |
+|---|---|
+| `off` (default) | Nothing |
+| `record` | After each answer that went without private notes, the decision model on this machine judges whether the question was about them. Only the verdict is kept. The report shows how often, and in which conversations |
+| `on` | The app also acts on it, see below. Turn it on once the agent's tools hold notes back; before that, "left out" would not be true |
+
+With `on`:
+
+- **The offer.** Under such an answer the app shows a button to ask the AI private conversations stay on. A tap asks it
+  the same question in the same conversation, which is private from then on. Nothing switches by itself. Most searches
+  pass near some private note, so that alone shows nothing.
+- **Labels.** A conversation is private when something in it is not for every AI in the picker, or when you say so in
+  the model menu. You can also say every AI may read it; what is opened in it later counts again.
+- **Switching.** An AI that may not read a private conversation cannot be switched to there. You get a new one with it,
+  if you like begun with a summary that the private AI writes without private things. You read it before it is sent.
+  The summary needs that AI to run on the `lmstudio` server.
+- **Auto** keeps a conversation on the private AI once a note was opened in it that another AI on Auto may not see.
+
+The verdict is wrong now and then. Measured on invented questions: `apps/server/scripts/left-out-live.ts`.
+
 ## The report
 
 It covers the last 7 days, and applies your choices **as they are now** to what was recorded. Change a choice, save,
@@ -67,6 +91,11 @@ Under `/api/omni`, for the owner's own session or device.
 - `GET /model-access`: the policy and the AIs. `PUT /model-access`: save the policy (a person only; an agent-origin
   request gets 403).
 - `GET /model-access/report`
+- `GET /hooks/model-access`: the choices (`watching`, `rules`, `other`), or `null`, for the agent's tools on the same
+  machine (loopback and the service token). It cannot change them.
+- `POST /hooks/model-access/readable` `{models, notes, chats, thread?}`: which of these ids all of these models may see,
+  for tools that filter what they show. Unknown = not allowed. With `thread`, the rest is remembered for its running turn.
+- `POST /threads/:id/ask-private` `{turnId}`, `PATCH /threads/:id` `{private}`, `POST /threads/:id/summary`: a person only.
 
 ```json
 { "watching": true,
