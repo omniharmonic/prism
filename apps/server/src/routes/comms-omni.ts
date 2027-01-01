@@ -27,7 +27,8 @@ import { assistPrompt, catchUpPrompt, commsDraftIds, commsOmniEnabled, omniThrea
 import { omniConfig } from "../omni/config";
 import { ensureSourceSession } from "../omni/source-session";
 import { activeTurn, ensureThread, eventsAfter, getThread as getOmniThread, lastTurn, omniAudit, type TurnRow } from "../omni/store";
-import { startTurn } from "../omni/turns";
+import { answerShowsOnWatch, startTurn } from "../omni/turns";
+import { watchTokens } from "../omni/watch-settings";
 import { approvalView, expireApprovals, getApproval } from "../omni/approvals";
 import { db } from "../db";
 import { appendEvent } from "../comms/store";
@@ -178,6 +179,7 @@ async function start(c: Context, kind: TurnKind): Promise<Response> {
   recordCommsOmniLink(omniThreadId, g.threadId);
   const r = startTurn(omniThreadId, message, key ? `${KIND_PREFIX[kind]}${key}`.slice(0, 200) : `${KIND_PREFIX[kind]}${crypto.randomUUID()}`);
   if ("active" in r) return c.json({ error: "busy", message: "Omni is still working on this conversation.", omniThreadId, turnId: r.active.id }, 409);
+  if ("turn" in r && watchTokens(c)?.has("reply")) answerShowsOnWatch(r.turn.id);
   const turn = "turn" in r ? r.turn : r.replay;
   omniAudit({ actor: owner, via: "device", action: `comms.omni-${kind}`, threadId: omniThreadId, status: "ok" });
   if ("replay" in r) c.header("Idempotent-Replayed", "true");

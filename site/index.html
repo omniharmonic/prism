@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prism — your own server, four apps</title>
-  <meta name="description" content="Prism Server runs on a Mac you own. Four apps work with it: Prism (workspace), Comms (messenger), Omni (agent) and Minutes (meetings). Self-hosted, open source, no tracking.">
+  <title>Prism: your own server, four apps</title>
+  <meta name="description" content="Prism Server runs on a Mac you own. Four apps work with it: Prism (workspace), Comms (messenger), Omni (agent) and Minutes (meetings). Free, self-hosted, no tracking.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
@@ -12,10 +12,13 @@
   <link rel="canonical" href="https://prism.pub/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Prism">
-  <meta property="og:title" content="Prism — your own server, four apps">
-  <meta property="og:description" content="Prism Server runs on a Mac you own. Four apps work with it: Prism (workspace), Comms (messenger), Omni (agent) and Minutes (meetings). Self-hosted, open source, no tracking.">
+  <meta property="og:title" content="Prism: your own server, four apps">
+  <meta property="og:description" content="Prism Server runs on a Mac you own. Four apps work with it: Prism (workspace), Comms (messenger), Omni (agent) and Minutes (meetings). Free, self-hosted, no tracking.">
   <meta property="og:url" content="https://prism.pub/">
-  <meta property="og:image" content="https://prism.pub/assets/og.png">
+  <meta property="og:image" content="https://prism.pub/assets/og-apps.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Prism: your own server, four apps. Prism, Comms, Omni and Minutes.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
@@ -42,25 +45,119 @@
       <a class="nav-gh" href="https://github.com/omniharmonic/prism" aria-label="Source on GitHub">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg>
       </a>
-      <a class="btn btn-small btn-primary" href="download/">Get the apps</a>
+      <a class="btn btn-small btn-primary" href="#downloads">Get the apps</a>
     </div>
   </header>
 
   <main id="main">
-    <section class="hero" aria-labelledby="hero-title" data-hero>
+    <section class="hero hero-home" aria-labelledby="hero-title" data-hero>
       <div class="mesh" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="blob follow" data-follow></span></div>
       <div class="grid-lines" aria-hidden="true"></div>
       <div class="wrap hero-inner">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span>Open source · Self-hosted · No Prism cloud</span></p>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span>Free, and it runs on your own Mac</span></p>
         <h1 id="hero-title"><span class="h1-line">Your own server.</span> <span class="h1-line grad">Four apps.</span></h1>
-        <p class="lede">Prism Server runs on a Mac <em>you</em> own and keeps your notes, messages and meetings in a vault on that Mac. Four apps work with it: a workspace, a messenger, an agent and a meeting recorder. Nothing goes to a Prism cloud, because there isn't one.</p>
-        <div class="cta-row">
-          <a class="btn btn-primary btn-shine" href="#apps">Meet the apps</a>
-          <a class="btn btn-ghost" href="https://github.com/omniharmonic/prism/blob/main/docs/onboarding.md">Set up your server</a>
-          <a class="link-arrow" href="https://github.com/omniharmonic/prism">Read the source <span aria-hidden="true">→</span></a>
-        </div>
+        <p class="lede">Prism Server runs on a Mac <em>you</em> own and keeps your notes, messages and meetings in a vault on that Mac. Nothing goes to a Prism cloud, because there isn't one.</p>
       </div>
       <div class="wrap">
+        <section class="get-panel" id="downloads" aria-labelledby="downloads-title">
+          <div class="get-head">
+            <h2 id="downloads-title">Downloads</h2>
+            <p>Prism, Comms and Omni connect to a Prism Server, so <a href="#server">set that up first</a>. Minutes works without one.</p>
+          </div>
+          <table class="dl dl-home">
+            <caption class="visually-hidden">Each app, what it needs, and its downloads</caption>
+            <thead class="visually-hidden"><tr><th scope="col">App</th><th scope="col">Needs</th><th scope="col">Mac</th><th scope="col">iPhone and iPad</th></tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="assets/img/app-prism.png" alt="" width="96" height="96"><span><a href="prism/">Prism</a><small>notes, tasks and databases</small></span></span></th>
+                <td class="needs"><b>Needs:</b> a <a href="#server">Prism Server</a>. Also runs in any browser.</td>
+                <td class="get"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/prism/releases/latest/download/Prism-Client.dmg">Download for Mac<span class="visually-hidden">: Prism</span></a><small>Apple silicon</small></td>
+                <td class="get"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/nY74zHwC">Join iPhone beta<span class="visually-hidden">: Prism</span></a><small>iPhone and iPad</small></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="assets/img/app-comms.png" alt="" width="96" height="96"><span><a href="comms/">Comms</a><small>all your messages in one app</small></span></span></th>
+                <td class="needs"><b>Needs:</b> a <a href="#server">Prism Server</a> with <a href="download/?for=comms#messages">your messages connected</a>.</td>
+                <td class="get"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/comms-oss/releases/latest/download/Comms.dmg">Download for Mac<span class="visually-hidden">: Comms</span></a><small>Apple silicon, macOS 26 or newer</small></td>
+                <td class="get"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/vVw4K48q">Join iPhone beta<span class="visually-hidden">: Comms</span></a><small>iPhone, iOS 26 or newer</small></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="assets/img/app-omni.png" alt="" width="96" height="96"><span><a href="omni/">Omni</a><small>your personal agent</small></span></span></th>
+                <td class="needs"><b>Needs:</b> a <a href="#server">Prism Server</a>, <a href="download/?for=omni#agent">a Hermes agent</a> and an AI model.</td>
+                <td class="get"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/omni-oss/releases/latest/download/Omni.dmg">Download for Mac<span class="visually-hidden">: Omni</span></a><small>Apple silicon, macOS 26 or newer</small></td>
+                <td class="get"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/BXNUvYJd">Join iPhone beta<span class="visually-hidden">: Omni</span></a><small>iPhone and iPad, version 26 or newer</small></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="dl-app"><img class="app-icon app-icon-sm" src="assets/img/app-minutes.png" alt="" width="96" height="96"><span><a href="minutes/">Minutes</a><small>meeting notes, on device</small></span></span></th>
+                <td class="needs"><b>Needs:</b> nothing else. It works on its own.</td>
+                <td class="get"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/minutes-releases/releases/latest/download/Minutes.zip">Download for Mac<span class="visually-hidden">: Minutes</span></a><small>Apple silicon, macOS 15 or newer</small></td>
+                <td class="get"><a class="btn btn-small btn-ghost" href="https://testflight.apple.com/join/jWJ68SJV">Join iPhone beta<span class="visually-hidden">: Minutes</span></a><small>iPhone</small></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="get-server" id="server">
+            <div>
+              <h3>Prism Server</h3>
+              <p>The free program that keeps your data, on a Mac you own. It needs Apple silicon and macOS 14 or newer.</p>
+              <p>If someone runs a server for you, skip this and sign in to theirs.</p>
+            </div>
+            <div>
+              <p id="install-how">On that Mac, open <b>Terminal</b> and paste this line:</p>
+              <pre tabindex="0" aria-labelledby="install-how"><code>curl -fsSL https://prism.pub/install.sh | bash</code></pre>
+              <p><a href="download/">Choose your apps and see every step</a></p>
+            </div>
+          </div>
+        </section>
+        <p class="footnote">The iPhone betas use TestFlight, Apple's free beta app. Install it from the App Store, then open a beta link on your iPhone or iPad.</p>
+      </div>
+    </section>
+
+    <section class="section" id="apps" aria-labelledby="apps-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">The apps</p>
+          <h2 id="apps-title" class="section-title">One server. Everything you do on it.</h2>
+          <p class="section-lede">Each app does one job well, and they all write to the same vault: a meeting becomes notes on the people in it, a message thread links to its project, and your agent can see the whole picture.</p>
+        </div>
+        <ul class="apps-grid" role="list">
+          <li class="app-card spot reveal">
+            <img class="app-icon" src="assets/img/app-prism.png" alt="" width="96" height="96">
+            <h3>Prism</h3>
+            <p class="app-tag">The workspace</p>
+            <p class="app-desc">Notion's power, Obsidian's soul: pages, databases and live collaboration over your own vault, with [[wikilinks]], backlinks and a living graph.</p>
+            <div class="app-links"><a class="link-arrow" href="prism/">About Prism <span aria-hidden="true">→</span></a></div>
+          </li>
+          <li class="app-card spot reveal">
+            <img class="app-icon" src="assets/img/app-comms.png" alt="" width="96" height="96">
+            <h3>Comms</h3>
+            <p class="app-tag">An omni-messenger</p>
+            <p class="app-desc">Email, iMessage, WhatsApp, Signal, Telegram, Slack and more in one app that feels like Messages, sorted by what needs you.</p>
+            <div class="app-links"><a class="link-arrow" href="comms/">About Comms <span aria-hidden="true">→</span></a></div>
+          </li>
+          <li class="app-card spot reveal">
+            <img class="app-icon" src="assets/img/app-omni.png" alt="" width="96" height="96">
+            <h3>Omni</h3>
+            <p class="app-tag">Your personal agent</p>
+            <p class="app-desc">An agent that works from your vault and brings you finished work, like a drafted reply or a meeting brief, to approve with one tap.</p>
+            <div class="app-links"><a class="link-arrow" href="omni/">About Omni <span aria-hidden="true">→</span></a></div>
+          </li>
+          <li class="app-card spot reveal">
+            <img class="app-icon" src="assets/img/app-minutes.png" alt="" width="96" height="96">
+            <h3>Minutes</h3>
+            <p class="app-tag">Meeting notes, on device</p>
+            <p class="app-desc">Records a meeting on your Mac or iPhone, transcribes it on the device and tells the speakers apart. No account and no Minutes server.</p>
+            <div class="app-links"><a class="link-arrow" href="minutes/">About Minutes <span aria-hidden="true">→</span></a></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section vault" id="vault" aria-labelledby="vault-title">
+      <div class="wrap">
+        <div class="section-head center reveal">
+          <p class="kicker">Your data, your vault</p>
+          <h2 id="vault-title" class="section-title">Your hardware. Your rules.</h2>
+          <p class="section-lede">The people who make Prism never see your notes or messages. There is no account to make with us, and no analytics in the apps or on this site.</p>
+        </div>
         <figure class="hub reveal" aria-labelledby="hub-cap">
           <div class="flow">
             <div class="flow-col flow-devices"><span class="node appnode"><img class="app-icon" src="assets/img/app-prism.png" alt="" width="96" height="96"><span>Prism<small>pages &amp; databases</small></span></span><span class="node appnode"><img class="app-icon" src="assets/img/app-comms.png" alt="" width="96" height="96"><span>Comms<small>every conversation</small></span></span><span class="node appnode"><img class="app-icon" src="assets/img/app-omni.png" alt="" width="96" height="96"><span>Omni<small>your agent</small></span></span><span class="node appnode"><img class="app-icon" src="assets/img/app-minutes.png" alt="" width="96" height="96"><span>Minutes<small>meetings</small></span></span></div>
@@ -83,82 +180,28 @@
           </div>
           <figcaption id="hub-cap" class="hub-cap">Prism, Comms and Omni talk only to your server. Minutes works on its own and hands its notes to your server when you connect it.</figcaption>
         </figure>
-      </div>
-    </section>
-
-    <section class="section" id="apps" aria-labelledby="apps-title">
-      <div class="wrap">
-        <div class="section-head reveal">
-          <p class="kicker">The apps</p>
-          <h2 id="apps-title" class="section-title">One server. Everything you do on it.</h2>
-          <p class="section-lede">Each app does one job well, and they all write to the same vault: a meeting becomes notes on the people in it, a message thread links to its project, and your agent can see the whole picture.</p>
-        </div>
-        <ul class="apps-grid" role="list">
-          <li class="app-card spot reveal">
-            <div class="app-card-top"><img class="app-icon" src="assets/img/app-prism.png" alt="" width="96" height="96"><span class="pill pill-live">Mac: available</span></div>
-            <h3>Prism</h3>
-            <p class="app-tag">The workspace</p>
-            <p class="app-desc">Notion's power, Obsidian's soul: pages, databases and live collaboration over your own vault, with [[wikilinks]], backlinks and a living graph.</p>
-            <p class="platforms">Mac · iPhone &amp; iPad · Web</p>
-            <div class="app-links"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/prism/releases/latest/download/Prism-Client.dmg">Download for Mac</a><a class="link-arrow" href="prism/">About Prism <span aria-hidden="true">→</span></a></div>
-          </li>
-          <li class="app-card spot reveal">
-            <div class="app-card-top"><img class="app-icon" src="assets/img/app-comms.png" alt="" width="96" height="96"><span class="pill pill-beta">Public TestFlight beta</span></div>
-            <h3>Comms</h3>
-            <p class="app-tag">An omni-messenger</p>
-            <p class="app-desc">Email, iMessage, WhatsApp, Signal, Telegram, Slack and more in one app that feels like Messages, sorted by what needs you.</p>
-            <p class="platforms">Mac · iPhone</p>
-            <div class="app-links"><a class="btn btn-small btn-primary" href="https://testflight.apple.com/join/vVw4K48q">Join the iPhone beta</a><a class="link-arrow" href="comms/">About Comms <span aria-hidden="true">→</span></a></div>
-          </li>
-          <li class="app-card spot reveal">
-            <div class="app-card-top"><img class="app-icon" src="assets/img/app-omni.png" alt="" width="96" height="96"><span class="pill pill-beta">Public TestFlight beta</span></div>
-            <h3>Omni</h3>
-            <p class="app-tag">Your personal agent</p>
-            <p class="app-desc">An agent that works from your vault and brings you finished work, like a drafted reply or a meeting brief, to approve with one tap.</p>
-            <p class="platforms">Mac · iPhone</p>
-            <div class="app-links"><a class="btn btn-small btn-primary" href="https://testflight.apple.com/join/BXNUvYJd">Join the iPhone beta</a><a class="link-arrow" href="omni/">About Omni <span aria-hidden="true">→</span></a></div>
-          </li>
-          <li class="app-card spot reveal">
-            <div class="app-card-top"><img class="app-icon" src="assets/img/app-minutes.png" alt="" width="96" height="96"><span class="pill pill-beta">Mac + iPhone beta</span></div>
-            <h3>Minutes</h3>
-            <p class="app-tag">Meeting notes, on device</p>
-            <p class="app-desc">Records a meeting on your Mac or iPhone, transcribes it on the device and tells the speakers apart. No account and no Minutes server.</p>
-            <p class="platforms">Mac · iPhone</p>
-            <div class="app-links"><a class="btn btn-small btn-primary" href="https://github.com/omniharmonic/minutes-releases/releases/latest/download/Minutes.zip">Download for Mac</a><a class="link-arrow" href="minutes/">About Minutes <span aria-hidden="true">→</span></a></div>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="section vault" id="vault" aria-labelledby="vault-title">
-      <div class="wrap">
-        <div class="section-head center reveal">
-          <p class="kicker">Your data, your vault</p>
-          <h2 id="vault-title" class="section-title">Your hardware. Your rules.</h2>
-          <p class="section-lede">The people who make Prism never see your notes or messages. There is no account to make with us, and no analytics in the apps or on this site.</p>
-        </div>
         <ul class="vault-points vault-points-4" role="list">
           <li class="reveal"><b>Self-hosted.</b> Prism Server and your Parachute vault run on a Mac you own. Back it up, move it, or switch it off.</li>
           <li class="reveal"><b>Apps never hold the vault key.</b> Each device gets its own sign-in that you can revoke from Settings at any time.</li>
           <li class="reveal"><b>One door out.</b> Every message an app sends leaves through your server, behind a switch that stays off until you turn it on.</li>
-          <li class="reveal"><b>Open source.</b> AGPL-3.0. Read, change and run every line yourself.</li>
+          <li class="reveal"><b>Open source.</b> Prism Server, Prism, Comms and Omni are open under the AGPL-3.0. Read, change and run them yourself.</li>
         </ul>
       </div>
     </section>
 
-    <section class="section start" id="start" aria-labelledby="start-title">
+    <section class="section" id="start" aria-labelledby="start-title">
       <div class="wrap">
         <div class="section-head center reveal">
           <p class="kicker">Get started</p>
           <h2 id="start-title" class="section-title">Your own server in an afternoon.</h2>
-          <p class="section-lede">Setup is done by an agent: run <a href="https://claude.com/claude-code">Claude Code</a>, ask it to “set up Prism”, and it walks you through each step while Prism's own checklist ticks them off. Stop and resume any time.</p>
+          <p class="section-lede">Paste one line in Terminal and answer its questions, or let <a href="https://claude.com/claude-code">Claude Code</a> walk you through them. You can stop and go on later.</p>
         </div>
         <ol class="steps" role="list">
           <li class="step spot reveal">
             <span class="step-n" aria-hidden="true">01</span>
-            <h3>Run the host bundle</h3>
-            <p>On an Apple-silicon Mac with macOS 14 or newer, unpack the host bundle and start the setup run.</p>
-            <pre><code>./prism-host-*/bin/prism setup</code></pre>
+            <h3>Install Prism Server</h3>
+            <p>On a Mac with Apple silicon and macOS 14 or newer, paste this line in Terminal. It checks the download's signature before it starts the setup.</p>
+            <pre tabindex="0" aria-label="Install command"><code>curl -fsSL https://prism.pub/install.sh | bash</code></pre>
           </li>
           <li class="step spot reveal">
             <span class="step-n" aria-hidden="true">02</span>
@@ -181,10 +224,10 @@
         <h2 id="final-title">Stop renting your own life.</h2>
         <p>Your notes, your conversations and your meetings, on a server you run, with apps that respect that.</p>
         <div class="cta-row">
-          <a class="btn btn-primary btn-lg btn-shine" href="download/">Get the apps</a>
+          <a class="btn btn-primary btn-lg btn-shine" href="#downloads">Get the apps</a>
           <a class="btn btn-ghost btn-lg" href="https://github.com/omniharmonic/prism/blob/main/docs/onboarding.md">Read the setup guide</a>
         </div>
-        <p class="final-fine"><b>Free and open source</b> under the <a href="https://github.com/omniharmonic/prism/blob/main/LICENSE.md">GNU AGPL-3.0</a>. Use it for anything, including your business. If you run a changed copy for others over a network, share your changes under the same licence.</p>
+        <p class="final-fine"><b>Prism is free and open source</b> under the <a href="https://github.com/omniharmonic/prism/blob/main/LICENSE.md">GNU AGPL-3.0</a>. Use it for anything, including your business. If you run a changed copy for others over a network, share your changes under the same licence.</p>
       </div>
     </section>
   </main>

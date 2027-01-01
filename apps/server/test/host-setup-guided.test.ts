@@ -209,9 +209,11 @@ test("what a person reads says you, in every scenario, and no token; the agent's
   }
 });
 
-test("the app links are the download page's", () => {
-  const page = readFileSync(join(REPO, "site/download/index.html"), "utf8");
-  for (const l of Object.values(APP_LINKS)) for (const u of [l.mac, l.iphone]) assert.ok(!u || page.includes(`href="${u}"`), u);
+test("the app links are the ones on the home page and the download page", () => {
+  for (const file of ["site/index.html", "site/download/index.html"]) {
+    const page = readFileSync(join(REPO, file), "utf8");
+    for (const l of Object.values(APP_LINKS)) for (const u of [l.mac, l.iphone]) assert.ok(!u || page.includes(`href="${u}"`), `${file}: ${u}`);
+  }
 });
 
 test("without a terminal main() asks nothing", async () => {

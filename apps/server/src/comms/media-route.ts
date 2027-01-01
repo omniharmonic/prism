@@ -17,7 +17,7 @@ import { config } from "../config";
 import { requireCommsOwner } from "./guard";
 import { getSecret } from "../secrets";
 import { MatrixClient, type MatrixCreds } from "../worker/matrix";
-import { mediaFetcherFor, parseBbRef, parseLinkImageRef, parseVaultRef, refreshMediaToken, verifyMediaToken, type BbRef, type Thumb } from "./media";
+import { bbAttachmentRef, mediaFetcherFor, parseBbRef, parseLinkImageRef, parseVaultRef, refreshMediaToken, verifyMediaToken, type BbRef, type Thumb } from "./media";
 import { blueBubblesClient } from "../bluebubbles/config";
 import { notePhotoAbsent } from "../bluebubbles/contacts";
 import { BlueBubblesError } from "../bluebubbles/client";
@@ -26,6 +26,8 @@ import { sniffRaster } from "../media/sniff";
 import { mediaCache } from "../routes/media";
 import { openOmniMedia } from "./omni-media";
 import { AUDIO_MAX_INPUT_BYTES, cachedRendition, needsTranscode, sniffAudio, transcodeToM4a, TranscodeError } from "./audio-transcode";
+import { ffmpegPath } from "./ffmpeg";
+import { cachedPoster, isVideo, PosterError, posterFailure, PROBE_BYTES, videoPoster, type PosterSource } from "./video-poster";
 
 export const MEDIA_MAX_BYTES = 200 * 1024 * 1024;
 const HEADERS_TIMEOUT_MS = 30_000;
@@ -154,7 +156,15 @@ commsMediaRoute.get("/:token", async (c) => {
   const bb = parseBbRef(v.claims.mxc);
   // `?format=m4a`: a rendition AVFoundation can play (Ogg/Opus, AMR, WebM → AAC); see audio-transcode.ts.
   if (c.req.query("format") === "m4a" && !v.claims.thumb) return servePlayableAudio(c, g.vaultId, v.claims.mxc, v.claims.exp);
-  if (bb) return serveBlueBubbles(c, bb, v.claims.thumb, v.claims.exp);
+  // A video's thumbnail is a picture of its first frame (video-poster.ts), once made: no upstream call at all.
+  const thumb = v.claims.thumb;
+  if (thumb) {
+    const poster = await cachedPoster(v.claims.mxc, thumb);
+    if (poster) return sendPoster(c, poster, v.claims.exp);
+    const failed = posterFailure(v.claims.mxc);
+    if (failed?.video) return posterRefusal(c, failed);
+  }
+  if (bb) return serveBlueBubbles(c, g.vaultId, bb, v.claims.thumb, v.claims.exp);
 
   let creds: MatrixCreds | null = null;
   try {
@@ -186,6 +196,19 @@ commsMediaRoute.get("/:token", async (c) => {
     ctrl.abort();
     up.body?.cancel().catch(() => {});
   };
+  // A homeserver that sends the movie itself for its thumbnail: a picture, or "no picture", never the movie.
+  if (thumb && up.status === 200 && /^\s*video\//i.test(up.headers.get("content-type") ?? "")) {
+    discard();
+    return (await servePoster(c, g.vaultId, v.claims.mxc, thumb, v.claims.exp, false)) ?? c.json({ error: "media_unavailable" }, 404);
+  }
+  // Synapse makes no thumbnails of movies (400, or 404): is this one? Anything else answers as it always did.
+  if (thumb && (up.status === 404 || up.status === 400) && ffmpegPath()) {
+    const poster = await servePoster(c, g.vaultId, v.claims.mxc, thumb, v.claims.exp, true);
+    if (poster) {
+      discard();
+      return poster;
+    }
+  }
   if (up.status === 404) {
     discard();
     return c.json({ error: "media_unavailable" }, 404);
@@ -278,7 +301,7 @@ async function serveLinkImage(c: import("hono").Context, key: string, exp: numbe
   return c.body(new Uint8Array(hit.body));
 }
 
-async function serveBlueBubbles(c: import("hono").Context, ref: BbRef, thumb: Thumb | null, exp: number): Promise<Response> {
+async function serveBlueBubbles(c: import("hono").Context, vaultId: string, ref: BbRef, thumb: Thumb | null, exp: number): Promise<Response> {
   const client = blueBubblesClient();
   if (!client) return c.json({ error: "source_unconfigured" }, 503);
   if (ref.kind === "contact") {
@@ -359,6 +382,12 @@ async function serveBlueBubbles(c: import("hono").Context, ref: BbRef, thumb: Th
     ctrl.abort();
     reader.cancel().catch(() => {});
     return c.json({ error: "unsupported_type" }, 415);
+  }
+  // BlueBubbles resizes images only: for a movie it ignores the size and sends the whole file.
+  if (thumb && isVideo(sniffed)) {
+    ctrl.abort();
+    reader.cancel().catch(() => {});
+    return (await servePoster(c, vaultId, bbAttachmentRef(ref.value)!, thumb, exp, false)) ?? c.json({ error: "media_unavailable" }, 404);
   }
   const type = sniffed ?? "application/octet-stream";
   let sentHead = false;
@@ -512,22 +541,21 @@ async function readAllCapped(body: ReadableStream<Uint8Array>, max: number, abor
 /** What a source answered when it could not give the bytes: the route's error code and HTTP status. */
 export type MediaBytesError = { error: string; status: 404 | 413 | 415 | 502 | 503 };
 
-/**
- * The original bytes + the type the source declared (a Matrix `mxc://` or a BlueBubbles `bb://attachment/…` ref),
- * or the error the routes answer with. No Hono context, so the loopback hooks reuse it. `maxBytes` lowers the cap.
- */
-export async function originalMediaBytes(vaultId: string, ref: string, maxBytes: number = AUDIO_MAX_INPUT_BYTES): Promise<{ bytes: Buffer; declared: string | null } | MediaBytesError> {
+type OpenedMedia = { res: Response; abort: () => void };
+
+/** Open the original of a Matrix or BlueBubbles ref (a 200, or a 206 when `range` was asked for), or the error the routes answer with. */
+async function openOriginal(vaultId: string, ref: string, range?: string, headersTimeoutMs = HEADERS_TIMEOUT_MS): Promise<OpenedMedia | MediaBytesError> {
   const bb = parseBbRef(ref);
   if (!bb && !ref.startsWith("mxc://")) return { error: "media_unavailable", status: 404 };
   const ctrl = new AbortController();
-  const headersTimer = setTimeout(() => ctrl.abort(), HEADERS_TIMEOUT_MS);
+  const headersTimer = setTimeout(() => ctrl.abort(), headersTimeoutMs);
   let up: Response;
   try {
     if (bb) {
       if (bb.kind === "contact") return { error: "unsupported_type", status: 415 };
       const client = blueBubblesClient();
       if (!client) return { error: "source_unconfigured", status: 503 };
-      up = await client.downloadAttachment(bb.value, { signal: ctrl.signal });
+      up = await client.downloadAttachment(bb.value, { ...(range ? { range } : {}), signal: ctrl.signal });
     } else {
       let creds: MatrixCreds | null = null;
       try {
@@ -536,7 +564,7 @@ export async function originalMediaBytes(vaultId: string, ref: string, maxBytes:
         creds = null;
       }
       if (!creds?.homeserver || !creds.accessToken) return { error: "source_unconfigured", status: 503 };
-      up = await mediaFetcherFor(creds, (cr) => new MatrixClient(cr, withIdentityEncoding(fetch))).downloadMedia(ref, { signal: ctrl.signal });
+      up = await mediaFetcherFor(creds, (cr) => new MatrixClient(cr, withIdentityEncoding(fetch))).downloadMedia(ref, { ...(range ? { range } : {}), signal: ctrl.signal });
     }
   } catch (e) {
     ctrl.abort();
@@ -551,13 +579,84 @@ export async function originalMediaBytes(vaultId: string, ref: string, maxBytes:
   };
   if (up.status === 404) { discard(); return { error: "media_unavailable", status: 404 }; }
   if (up.status === 401 || up.status === 403) { discard(); return { error: "source_unconfigured", status: 503 }; }
-  if (up.status !== 200 || !up.body) { discard(); return { error: "media_upstream", status: 502 }; }
-  const len = up.headers.get("content-length");
-  if (len !== null && /^\d{1,15}$/.test(len) && Number(len) > maxBytes) { discard(); return { error: "too_large", status: 413 }; }
-  const bytes = await readAllCapped(up.body, maxBytes, () => ctrl.abort());
-  if (!bytes) return { error: "too_large", status: 413 };
-  return { bytes, declared: up.headers.get("content-type") };
+  if ((up.status !== 200 && !(range && up.status === 206)) || !up.body) { discard(); return { error: "media_upstream", status: 502 }; }
+  return { res: up, abort: discard };
 }
+
+/** The declared length of a body, when it is a plain number. */
+const declaredLength = (res: Response): number | null => {
+  const len = res.headers.get("content-length");
+  return len !== null && /^\d{1,15}$/.test(len) ? Number(len) : null;
+};
+
+/**
+ * The original bytes + the type the source declared (a Matrix `mxc://` or a BlueBubbles `bb://attachment/…` ref),
+ * or the error the routes answer with. No Hono context, so the loopback hooks reuse it. `maxBytes` lowers the cap.
+ */
+export async function originalMediaBytes(vaultId: string, ref: string, maxBytes: number = AUDIO_MAX_INPUT_BYTES): Promise<{ bytes: Buffer; declared: string | null } | MediaBytesError> {
+  const opened = await openOriginal(vaultId, ref);
+  if ("error" in opened) return opened;
+  const { res, abort } = opened;
+  if ((declaredLength(res) ?? 0) > maxBytes) { abort(); return { error: "too_large", status: 413 }; }
+  const bytes = await readAllCapped(res.body!, maxBytes, abort);
+  if (!bytes) return { error: "too_large", status: 413 };
+  return { bytes, declared: res.headers.get("content-type") };
+}
+
+// ── video previews (video-poster.ts) ─────────────────────────────────────────────────────────
+
+/** The homeserver has just answered for this media: a probe that hangs is not worth holding an answer for. */
+const PROBE_TIMEOUT_MS = 10_000;
+
+/** Is the original a movie? One small ranged read. Throws PosterError when it is not, or cannot be told. */
+async function requireVideo(vaultId: string, ref: string): Promise<void> {
+  const opened = await openOriginal(vaultId, ref, `bytes=0-${PROBE_BYTES - 1}`, PROBE_TIMEOUT_MS);
+  if ("error" in opened) throw new PosterError(opened.status === 404 ? "not_video" : "unknown");
+  let head: Buffer;
+  try {
+    head = await readHead(opened.res, PROBE_BYTES);
+  } catch {
+    throw new PosterError("unknown");
+  } finally {
+    opened.abort();
+  }
+  if (!isVideo(sniffAttachment(head))) throw new PosterError("not_video");
+}
+
+/**
+ * The picture for a video's thumbnail token, or the refusal when none can be made. `probe`: the source
+ * only said it has no thumbnail; null then means "not known to be a video", and the caller answers as if
+ * nothing had been asked.
+ */
+async function servePoster(c: import("hono").Context, vaultId: string, ref: string, thumb: Thumb, exp: number, probe: boolean): Promise<Response | null> {
+  const check = async (): Promise<void> => { if (probe) await requireVideo(vaultId, ref); };
+  const source = async (): Promise<PosterSource> => {
+    const opened = await openOriginal(vaultId, ref);
+    if ("error" in opened) throw new PosterError(opened.status === 404 ? "gone" : "upstream");
+    return { body: opened.res.body!, length: declaredLength(opened.res), abort: opened.abort };
+  };
+  try {
+    return sendPoster(c, await videoPoster(ref, thumb, check, source), exp);
+  } catch (e) {
+    const err = e instanceof PosterError ? e : new PosterError("internal");
+    return err.video ? posterRefusal(c, err) : null;
+  }
+}
+
+function sendPoster(c: import("hono").Context, jpeg: Buffer, exp: number): Response {
+  hardened(c, "image/jpeg", true, exp);
+  c.header("Content-Length", String(jpeg.length));
+  return c.body(new Uint8Array(jpeg), 200);
+}
+
+/** 404 = "no picture", which the apps remember; 502/503 = worth asking again soon. Never the movie. */
+function posterRefusal(c: import("hono").Context, e: PosterError): Response {
+  if (e.code === "busy") return c.json({ error: "busy" }, 503);
+  if (e.code === "upstream") return c.json({ error: "media_upstream" }, 502);
+  return c.json({ error: "media_unavailable" }, 404);
+}
+
+// ── playable audio ───────────────────────────────────────────────────────────────────────────
 
 function sendAudio(c: import("hono").Context, bytes: Buffer, type: string, exp: number): Response {
   hardened(c, type, true, exp);

@@ -3,14 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy — Prism, Comms, Omni and Minutes</title>
+  <title>Privacy: Prism, Comms, Omni and Minutes</title>
   <meta name="description" content="Prism, Comms, Omni and Minutes collect no data. Your notes, messages and meetings stay on a server or device you control. No tracking, no third-party sharing.">
   <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <link rel="canonical" href="https://prism.pub/privacy.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Prism">
+  <meta property="og:title" content="Privacy: Prism, Comms, Omni and Minutes">
+  <meta property="og:description" content="Prism, Comms, Omni and Minutes collect no data. Your notes, messages and meetings stay on a server or device you control. No tracking, no third-party sharing.">
+  <meta property="og:url" content="https://prism.pub/privacy.html">
+  <meta property="og:image" content="https://prism.pub/assets/og-apps.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Prism: your own server, four apps. Prism, Comms, Omni and Minutes.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <header class="site-header site-header-static">
     <div class="wrap header-row">
       <a class="brand" href="./" aria-label="Prism home">
@@ -29,7 +44,7 @@
   </header>
   <main id="main" class="wrap legal">
     <h1>Privacy</h1>
-    <p class="legal-date">Last updated 23 November 2026</p>
+    <p class="legal-date">Last updated 31 December 2026</p>
     <p><b>The short version, for every app:</b> we, the people who make Prism, Comms, Omni and Minutes, do not collect your data. Your notes, messages and meetings stay on a server you run or on your own device. No app has analytics, advertising or tracking, and none shares your data with third parties. Each app has its own section below.</p>
     <ul class="toc" role="list" aria-label="Apps">
       <li><a href="#prism">Prism</a></li>
@@ -66,7 +81,13 @@
       <li><b>The address of your server</b> and your display settings, saved on the device.</li>
       <li><b>A sign-in token</b> for that server, kept in the device's Keychain and sent only to your server. This token can reach the messaging part of your server only.</li>
     </ul>
-    <p>Conversations, photos and contacts are loaded from your server as you read them. Apart from the system's ordinary temporary caches, the app keeps no copy of its own. Signing out removes the token.</p>
+    <p>Conversations, photos and contacts are loaded from your server. So that they open quickly, the app also keeps a copy on the device:</p>
+    <ul>
+      <li><b>Your conversation list and recent messages</b>: up to 30 days of messages from the conversations you use most recently.</li>
+      <li><b>Small versions of pictures</b> from those conversations, for up to 30 days.</li>
+      <li><b>Messages you have started writing</b> and not sent.</li>
+    </ul>
+    <p>These copies are left out of device backups, and messages in conversations marked as spam are not copied. Signing out deletes them and the token.</p>
     <h3>Where your messages go</h3>
     <p>Your server stores conversations in your own vault. It brings them in from the accounts you connect yourself: your mail server, a Mac of yours that runs Messages (for iMessage and SMS), and chat bridges you run for networks like WhatsApp, Signal, Telegram or Slack. A message you send travels over that network as it normally would. Comms cannot send anything until the person who runs the server switches sending on, and every message goes out through that one switch.</p>
     <h3>Notifications</h3>

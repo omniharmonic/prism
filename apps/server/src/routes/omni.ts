@@ -70,7 +70,7 @@ import {
   type ThreadState,
 } from "../omni/store";
 import { spokenOf, stripSpokenGuidance, stripSpokenPreview, withSpokenGuidance } from "../omni/voice-turn";
-import { answerShowsOnWatch, cancelTurn, emit, liveTurnCount, notifyTurnEnded, retryFor, retryRefused, startTurn, stopOrphanedRuns, stripNotes, withNotes } from "../omni/turns";
+import { announceDraft, answerShowsOnWatch, cancelTurn, emit, liveTurnCount, notifyTurnEnded, retryFor, retryRefused, startTurn, stopOrphanedRuns, stripNotes, withNotes } from "../omni/turns";
 import { config } from "../config";
 import { bareToolName } from "../omni/stream";
 import { publishNotice, pushOmni, subscribeNotices, subscribeThread, type ThreadMessage } from "../omni/bus";
@@ -2029,7 +2029,8 @@ omniApi.post("/hooks/propose", async (c) => {
       }
     }
     if (chat) pushOmni("OMNI_THREAD", chat, approvalBody(a) || undefined);
-    else pushOmni("OMNI_APPROVAL", a.id);
+    else if (a.kind === "command") pushOmni("OMNI_APPROVAL", a.id);
+    else announceDraft(threadId, a.id, () => pushOmni("OMNI_APPROVAL", a.id));
   }
   if (a.kind !== "command") void warmOriginalRecipients(owner, [a]).catch(() => undefined);
   // An email draft's files as Prism bound them (the proposer can name the same copies again on a retry).

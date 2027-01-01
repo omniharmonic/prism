@@ -25,7 +25,11 @@ import { makeContactBook } from "../src/bluebubbles/contacts";
 import { secretEquals } from "../src/routes/bluebubbles";
 import { messageOut } from "../src/comms/timeline";
 import { getThread } from "../src/comms/store";
+import { mintMediaToken, bbAttachmentRef } from "../src/comms/media";
+import { ffmpegPath, setFfmpegPathForTests } from "../src/comms/ffmpeg";
+import { _resetPostersForTests, posterStats } from "../src/comms/video-poster";
 import { resetDb, makeSession, sessionCookie } from "./helpers";
+import { jpegPixels, movieFixture, near } from "./video-fixtures";
 
 const PASSWORD = "bb-fixture-password-not-real";
 const SECRET = "f".repeat(16) + "0123456789abcdef0123456789abcdef";
@@ -509,6 +513,65 @@ test("owner report: every iMessage attachment kind opens — HEIC/HEIF/TIFF/odd-
   }
   assert.equal(atts[4]!.mime, "image/heic", "a mime-less Live Photo still is typed from its name");
   assert.equal(atts[7]!.mime, "image/png", "octet-stream mime falls back to the UTI");
+});
+
+test("a movie's thumbnail token answers a picture of its first frame, never the movie; photos and full-size requests are unchanged", { skip: !ffmpegPath() && "ffmpeg not installed" }, async () => {
+  await _resetPostersForTests();
+  const movie = movieFixture({ w: 320, h: 180, rotate: 90 });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 1)]);
+  const broken = Buffer.concat([movie.subarray(0, 64), Buffer.alloc(3000, 9)]);
+  fake.attachments.set("MOVIE", { bytes: movie, type: "video/quicktime" });
+  fake.attachments.set("PHOTO", { bytes: png, type: "image/png" });
+  fake.attachments.set("BROKEN", { bytes: broken, type: "video/mp4" });
+  fake.attachments.set("LATER", { bytes: movie, type: "video/mp4" });
+  const get = (guid: string, thumb = true) => createApp().request(
+    `/api/comms/media/${mintMediaToken(bbAttachmentRef(guid)!, { email: config.ownerEmail }, thumb ? { thumb: { w: 512, h: 512 } } : {})}`,
+    { headers: { cookie: sessionCookie(makeSession(config.ownerEmail)) } });
+  const asked = (guid: string) => fake.requests.filter((p) => p.includes(`/attachment/${guid}/`)).length;
+  try {
+    const runs = posterStats.runs;
+    const all = await Promise.all([get("MOVIE"), get("MOVIE"), get("MOVIE")]);
+    for (const r of all) {
+      assert.equal(r.status, 200);
+      assert.equal(r.headers.get("content-type"), "image/jpeg");
+      assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(r.headers.get("content-security-policy"), "default-src 'none'; sandbox");
+      const jpeg = Buffer.from(await r.arrayBuffer());
+      assert.equal(r.headers.get("content-length"), String(jpeg.length));
+      const px = jpegPixels(jpeg);
+      assert.deepEqual([px.w, px.h], [180, 320], "upright");
+      near(px.at(0.2, 0.5), [255, 0, 0]);
+    }
+    assert.equal(posterStats.runs, runs + 1, "one ffmpeg run for parallel requests");
+    const n = asked("MOVIE");
+    assert.equal((await get("MOVIE")).status, 200);
+    assert.equal(asked("MOVIE"), n, "cached: BlueBubbles is not asked again");
+
+    const full = await get("MOVIE", false);
+    assert.equal(full.headers.get("content-type"), "video/mp4", "typed by its bytes, as before");
+    assert.deepEqual(Buffer.from(await full.arrayBuffer()), movie);
+    const photo = await get("PHOTO");
+    assert.equal(photo.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await photo.arrayBuffer()), png);
+    assert.equal(asked("PHOTO"), 1);
+
+    const bad = await get("BROKEN");
+    assert.equal(bad.status, 404);
+    assert.deepEqual(await bad.json(), { error: "media_unavailable" });
+    const m = asked("BROKEN");
+    assert.equal((await get("BROKEN")).status, 404);
+    assert.equal(asked("BROKEN"), m, "a failure is remembered");
+
+    setFfmpegPathForTests(null);
+    const none = await get("LATER");
+    assert.equal(none.status, 404);
+    assert.deepEqual(await none.json(), { error: "media_unavailable" });
+    setFfmpegPathForTests(undefined);
+    assert.equal((await get("LATER")).status, 200, "a missing ffmpeg is not held against the movie");
+  } finally {
+    setFfmpegPathForTests(undefined);
+    await _resetPostersForTests();
+  }
 });
 
 // ── send transport ──────────────────────────────────────────────────────────

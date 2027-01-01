@@ -16,9 +16,9 @@
 import { hermes, HermesError, type ModelChoice } from "./hermes-client";
 import { HermesNormalizer, toolRowsOf, type OmniEvent, type ToolRow, type WriteSignal } from "./stream";
 import { cardForWrite, watchPendingCreates, buildCard, type PendingCreate } from "./records";
-import { appendEvent, bumpUnread, claimTurn, endTurn, getThread, lastTurn, markThreadModelLocked, omniAudit, saveCard, setThreadState, setTurnRun, touchThread, type ThreadState, type TurnRow } from "./store";
+import { activeTurn, appendEvent, bumpUnread, claimTurn, endTurn, getThread, lastTurn, markThreadModelLocked, omniAudit, saveCard, setThreadState, setTurnRun, touchThread, type ThreadState, type TurnRow } from "./store";
 import { publishNotice, publishThread, pushOmni } from "./bus";
-import { approvalView, closeApproval, listApprovals, pendingTurnCommands } from "./approvals";
+import { approvalView, closeApproval, getApproval, listApprovals, pendingTurnCommands } from "./approvals";
 import { omniConfig } from "./config";
 import { readsImages, reportRuntimeMismatch, runtimeForTurn, runtimeOf, tuningOptions } from "./models";
 import { accessSettled, markChat, mustNotRead, watchTurn, watching } from "./model-access";
@@ -84,6 +84,16 @@ function pushUnlessRead(threadId: string, push: () => void): void {
     const t = getThread(threadId);
     if (t?.unread) push();
   }, omniConfig.watchPushHoldMs()).unref();
+}
+
+/** Drafts proposed by a turn asked from the watch: it shows them with the answer, so their push waits for the turn's end, then like the answer's. */
+const heldDrafts = new Map<string, Array<() => void>>();
+/** Announce a draft. Never for a paused tool call: its turn can't end before the owner decides. */
+export function announceDraft(threadId: string | null, approvalId: string, push: () => void): void {
+  const turnId = threadId ? activeTurn(threadId)?.id : undefined;
+  if (!turnId || !askedOnWatch.has(turnId)) return push();
+  const stillWaiting = () => { if (getApproval(omniConfig.ownerEmail(), approvalId)?.status === "pending") push(); };
+  heldDrafts.set(turnId, [...(heldDrafts.get(turnId) ?? []), stillWaiting]);
 }
 
 export type StartTurn = { turn: TurnRow } | { active: TurnRow } | { replay: TurnRow };
@@ -356,6 +366,9 @@ async function run(threadId: string, turnId: string, message: string, entry: Liv
   if (!cancelled && t && t.source !== "comms") askedOnWatch.has(turnId) ? pushUnlessRead(threadId, push) : push();
   } finally {
     askedOnWatch.delete(turnId);
+    // A turn that was stopped leaves nothing unread for the watch to show: then the draft is announced now.
+    for (const push of heldDrafts.get(turnId) ?? []) getThread(threadId)?.unread ? pushUnlessRead(threadId, push) : push();
+    heldDrafts.delete(turnId);
     notifyTurnEnded(threadId, turnStatus);
     // After everything else, on its own: it only takes notes (omni/model-access.ts). A turn Hermes refused
     // before it ran showed no model anything.
